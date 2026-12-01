@@ -282,6 +282,17 @@ def _public_status(registry, stats, ignored, state='ready'):
         'source_coverage_complete': False, 'review_complete': False}
 
 
+def _sync_operations(folder, candidates, registry):
+    # Only the exact sealed source attempt may enter the secondary event log.
+    # Changed historical statuses are rejected by recovery before logging too.
+    import operations
+    try:
+        operations.sync_candidates(folder, [row for row in candidates
+            if registry['ingested_attempts'].get(row['id']) == row['manifest']])
+    except (OSError, ValueError, __import__('sqlite3').Error):
+        operations.record_warning(folder)
+
+
 def sync_saved_review(folder, review, run, version='unknown'):
     """Sync actual terminal receipts once, under bounded CAS, for server status UI.
 
@@ -299,8 +310,10 @@ def sync_saved_review(folder, review, run, version='unknown'):
             registry = load_registry(path)
             updated, stats = _apply(registry, candidates, folder)
             if updated == registry:
+                _sync_operations(folder, candidates, registry)
                 return _public_status(registry, stats, ignored)
             saved = save_registry(path, updated, expected_revision=registry['revision'])
+            _sync_operations(folder, candidates, saved)
             return _public_status(saved, stats, ignored)
         except FileExistsError:
             continue  # A live owning writer retains the lock; never force it.

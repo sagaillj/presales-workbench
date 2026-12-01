@@ -28,6 +28,8 @@ import workbench_updates
 import runtime_lock
 import failure_reporting
 import review_recovery_adapter
+import operations
+import review_evals
 from time_savings import savings_summary
 if (ROOT/'VERSION').exists():
     product_feedback.VERSION=(ROOT/'VERSION').read_text().strip()
@@ -181,6 +183,7 @@ class Store:
         if any(path.is_symlink() for path in [pending.parent.parent,pending.parent,processed.parent,pending,processed]):
             raise ValueError('Saved review receipts cannot use symlinks')
         if not pending.exists() and not processed.exists():atomic_json(pending,receipt)
+    @operations.instrument('onboarding', 'setup')
     def setup(self,body):
         with self.lock:
             profile=read_json(self.profile_path,read_json(self.root/'profile.example.json'))
@@ -195,6 +198,7 @@ class Store:
             summary=onboarding.handoff(profile)
             (self.root/'workspace/SETUP-HANDOFF.txt').write_text(summary+'\n')
             return {'saved':True,'profile':profile,'handoff':summary,'orientation_status':orientation.orientation_status(profile),'schedule_status':orientation.schedule_status(profile)}
+    @operations.instrument('onboarding', 'orientation')
     def record_orientation(self,receipt):
         if self.mode!='personal':raise ValueError('Record first-run work only in the personal workspace')
         with self.lock:
@@ -300,6 +304,18 @@ class Handler(BaseHTTPRequestHandler):
             try:mode=self.selected_store().mode
             except ValueError as e:return self.send(400,{'error':str(e)})
             self.send_response(302);self.send_header('Location','/?mode='+mode);self.send_header('Content-Length','0');self.send_header('Cache-Control','no-store');self.end_headers();return
+        if route=='/api/operations':
+            store=self.selected_store()
+            try:
+                store.sync_review_recovery()
+                return self.send(200,{'health':operations.health(store.folder),'evals':review_evals.status(store.folder),'maintainer':False,'onboarding':orientation.orientation_status(read_json(store.profile_path,store.profile))})
+            except (OSError,ValueError,__import__('sqlite3').Error):return self.send(503,{'error':'Operations history is unavailable; work and progress are preserved.'})
+        if route=='/api/operations/report':
+            store=self.selected_store()
+            if store.mode!='personal':return self.send(400,{'error':'Sample data cannot be shared as usage'})
+            profile=read_json(store.profile_path,store.profile)
+            report=operations.usage_report(store.folder,read_json(store.progress_path,{}),(store.root/'VERSION').read_text().strip(),profile.get('organization',{}).get('timezone') or 'UTC')
+            return self.send(200,report)
         if route=='/api/workbench-update':return self.send(200,workbench_updates.state(self.selected_store().folder))
         if route=='/api/review-failure-reporting':
             store=self.selected_store();sync=store.sync_review_recovery();result=failure_reporting.settings(store.folder,read_json(store.root/'app/review-recovery-config.json',{}));result['recovery_ingestion_state']=sync['state'];result['maintainer_email']=read_json(store.root/'app/product-contact.json',{}).get('feedback_email');return self.send(200,result)
@@ -321,7 +337,7 @@ class Handler(BaseHTTPRequestHandler):
             if derived:profile=deepcopy(profile);profile['compensation']=derived
             return self.send(200,{'profile':profile,'compensation_catalog':catalog,'handoff':onboarding.handoff(profile),'orientation_status':orientation.orientation_status(profile),'schedule_status':orientation.schedule_status(profile)})
         files={'/cadence-settings.js':('app/cadence-settings.js','text/javascript'),'/cadence-settings.css':('app/cadence-settings.css','text/css'),'/demo-prep-settings.js':('app/demo-prep-settings.js','text/javascript'),'/demo-prep-settings.css':('app/demo-prep-settings.css','text/css'),'/reply-links.js':('app/reply-links.js','text/javascript'),'/reply-cards.css':('app/reply-cards.css','text/css'),'/branding/slack-icon.svg':('app/branding/slack-icon.svg','image/svg+xml'),'/branding/gmail-icon.svg':('app/branding/gmail-icon.svg','image/svg+xml'),'/card-order.js':('app/card-order.js','text/javascript'),'/':('app/index.html','text/html; charset=utf-8'),'/completion.js':('app/completion.js','text/javascript'),'/favicon.svg':('app/favicon.svg','image/svg+xml'),'/favicon.ico':('app/favicon.svg','image/svg+xml'),'/branding/hubspot-sprocket.svg':('app/branding/hubspot-sprocket.svg','image/svg+xml'),'/branding/workbench-hammock.png':('app/branding/workbench-hammock.png','image/png')}
-        for asset in ['task-archive.js','task-archive.css','metrics-focus.js','metrics-focus.css','coaching-focus.js','coaching-focus.css','header-details.js','workbench-updates.js','insight-views.js','insight-views.css','header-variants.css','appearance.js','product-feedback.js','product-feedback.css','presentation.js','automation-settings.js','automation-settings.css','local-changes.js','review-recovery.js','review-recovery.css']:
+        for asset in ['task-archive.js','task-archive.css','metrics-focus.js','metrics-focus.css','coaching-focus.js','coaching-focus.css','header-details.js','workbench-updates.js','insight-views.js','insight-views.css','header-variants.css','appearance.js','product-feedback.js','product-feedback.css','presentation.js','automation-settings.js','automation-settings.css','local-changes.js','review-recovery.js','review-recovery.css','operations.js','operations.css']:
             files['/'+asset]=('app/'+asset,'text/javascript; charset=utf-8' if asset.endswith('.js') else 'text/css; charset=utf-8')
         files['/branding/lexend-deca.ttf']=('app/branding/lexend-deca.ttf','font/ttf')
         if route in files:
