@@ -52,3 +52,27 @@ scope before adding them. Capture app/workflow edits with
 `python3 workbench.py capture-changes`; keep the private Markdown journal out of
 shared material.
 
+
+
+## Quiet deals still receive changed-evidence review
+
+During the existing approved review, include the user’s current assigned/covered
+open deals even when they have no recent SE CALL or active Workbench card. Reuse
+the same CRM roster, approved rep/customer email threads, channel replies and
+Calendar delta; do not add a schedule or duplicate source reads. Compare the
+latest substantive state with the prior source-backed position. Inspect changed
+rep/customer conversations for a renewed technical ask, changed evaluation
+requirement, blocker removed/introduced, accepted validation or changed next
+meeting. Save the exact author, time, excerpt, link, source fingerprint and affected
+deal in private evidence, including unchanged/no-action dispositions where checked.
+Missing access stays an explicit gap; silence never proves no current work.
+
+Only a specific new SE duty creates or reopens a sourced task. Commercial updates
+and context can stay background. Prepare a concise deal-note proposal when new
+substantive evidence changes the technical position or remaining path to close;
+apply only the current user’s actual write authority and exact readback. Do not
+write a fresh note solely to update a date, describe Workbench housekeeping or
+claim engagement. Never auto-complete, reject or reactivate support because two
+weeks passed or another team uses that rule. Keep any desired long-term support
+policy personal and explicit. Existing accepted tasks, user edits and completion
+history survive the review.

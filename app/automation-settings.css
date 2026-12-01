@@ -6,3 +6,6 @@
 .af-guidance{margin:0 0 14px;color:var(--muted);font-size:11px;line-height:1.5}
 
 .af-task-control{display:inline-flex;flex-direction:column;gap:4px;min-width:0}.af-task-toggle{display:inline-flex;align-items:center;gap:7px;font-size:11px;color:var(--muted);cursor:pointer;max-width:100%}.af-task-toggle input{width:16px;height:16px;accent-color:var(--teal);margin:0;flex:none}.af-task-toggle span{overflow-wrap:anywhere}.af-task-status{font-size:11px;color:var(--orange);max-width:300px}.af-task-status:empty{display:none}
+
+/* Keep the Settings glyph a stable target across portable and personal headers. */
+#settings-toggle{display:inline-flex;align-items:center;justify-content:center;min-width:40px;min-height:40px;flex-shrink:0}#settings-toggle svg{display:block;width:18px;height:18px;flex-shrink:0;pointer-events:none}

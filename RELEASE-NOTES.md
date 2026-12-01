@@ -1,6 +1,9 @@
-# Workbench v0.8.1
+# Workbench v0.8.2
 
-- Simplified Workbench Check In: full-width 0–10 scale, prominent comments, Submit feedback and Not this week.
-- Removed email, hours and usage controls from the normal card. Identity is carried from setup.
-- Include aggregate usage metadata and one completion-based hours estimate only on Submit, with coverage and estimation method recorded separately from measured results.
-- Preserve ten-use-day eligibility, optional cadence, saved answers and duplicate-safe retries. No background submissions or customer-content collection.
+- Continue one-prompt setup through source readiness, the first complete review, metrics and coaching, with explicit resumable gaps when a login or permission needs the user.
+- Verify Hex identity, reporting month and deal-level credit rather than leaving metrics empty or substituting CRM amounts.
+- Align Settings with General and Automatic work tabs, preserve existing controls and explain safe opt-in defaults.
+- Keep deal notes focused on customer needs, substantive presales work, outcomes, blockers and the path to close; keep agent logistics in private records.
+- Monitor changed evidence on quiet deals within existing reviews without creating speculative work or new schedules.
+
+Existing progress, source gaps, permissions and schedules are preserved. New installs remain unconfigured and external writes remain off until individually authorized.

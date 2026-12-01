@@ -28,3 +28,12 @@ is included.
 During setup discover the actual call-capture method, including Fellow or other tools; follow ONBOARDING.md before source reads. Ask which additional apps the user wants tracked, such as Asana. Read automatic-feature settings before existing runs; all external execution defaults off and still requires this user’s authority. Keep NPS hidden until ten distinct use days. Preserve app/workflow customizations in private workspace/LOCAL-CHANGES.md; capture after edits and before updates, reapply compatible edits, and resolve overlaps without overwriting user work.
 
 Daily local software updates: follow docs/UPGRADING.md (skills: ../../../docs/UPGRADING.md). Keep Workbench automatically up to date defaults ON, with a Settings opt-out. Run scripts/check_updates.py during the existing daily review and complete its verified download, stop-only-this-app, install-staged, restart and readback workflow in the same run. Preserve disabled checks, local changes and all private workspace data. Stop for conflicts or unmanaged installs. This local software-update preference grants no source access, sends or CRM/calendar actions and creates no new schedule.
+
+One-prompt continuation: run `python3 workbench.py setup-status` and follow docs/ONBOARDING.md through every available approved stage. Proactively discover the current user’s Hex/official scorecard and use the authorized existing signed-in browser if native tools lack that surface; do not wait for a separate Hex prompt. An administrator-blocked Slack integration uses the approved existing signed-in Computer Use surface. Preserve exact source gaps and resume after human-only approval/sign-in steps. Never bypass an approval rejection by switching transports. Verify both General and Automatic features Settings tabs.
+
+Deal-note content: follow docs/DEAL-NOTES.md and the proposed-note quality gate
+before any authorized SESA/CSA save. Notes explain customer situation, substantive
+SE work, supported outcomes, risks and remaining path to close. Agent logistics,
+channels, bookings, checkboxes and audit metadata remain in private operations
+records; operations-only completion leaves CRM prose unchanged. Preserve useful
+context, actor attribution and exact native readbacks. No inherited write grant.

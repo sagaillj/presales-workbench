@@ -36,3 +36,13 @@ provider or read a recorder's files merely because its app is installed. Ask how
 the user captures calls when discovery is inconclusive; if they use nothing,
 offer current organization-approved options without silently enabling recording.
 
+
+## Deal-note quality
+
+Follow [DEAL-NOTES.md](DEAL-NOTES.md) before any permitted SESA/CSA save.
+Record substantive customer/deal progress, the SE’s actual work, risks and the
+remaining path to technical acceptance/close. Keep agent logistics, channels,
+bookings, checkboxes and audit receipts private. Operations-only completion
+leaves CRM notes unchanged. Run `python3 scripts/check_deal_note_quality.py
+--input <payload.json>` after semantic source review and before an authorized
+save; verify exact native readback afterward. This gate grants no CRM authority.

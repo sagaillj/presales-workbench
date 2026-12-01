@@ -282,3 +282,26 @@ def orientation_status(profile):
     elif first.get('state')=='quiet':note='The approved source review is complete. No new assigned tasks were found in the checked scope.'
     else:note='The source review and imported personal tasks have been checked against their original evidence.'
     return {'stage':profile.get('onboarding',{}).get('stage','not_started'),'state':first.get('state','not_run'),'completed':first.get('completed') is True and first.get('state') in {'ready','quiet'},'real_task_count':first.get('real_task_count',0),'verified_task_ids':first.get('verified_task_ids',[]),'unverified_task_ids':first.get('unverified_task_ids',[]),'coverage':first.get('coverage',[]),'missing_sources':first.get('missing_sources',[]),'quiet_reason':first.get('quiet_reason'),'note':note}
+
+
+def setup_status(profile):
+    """Read-only continuation plan. Saved requests/receipts never grant access."""
+    selected=[key for key,row in profile.get('read_requests',{}).items() if row.get('requested')]
+    first=orientation_status(profile)
+    coverage={row['source']:row for row in first['coverage']}
+    pending=[]
+    for source in selected:
+        row=coverage.get(source,{})
+        if row.get('status')=='complete':continue
+        action=('Inspect available native tools first. If they cannot expose the official scorecard, find the existing signed-in Hex tab through Computer Use, verify this user and the current reporting month/quarter, then read the rendered tables. If no authenticated tab exists, ask only for sign-in and resume here automatically after control returns.' if source=='hex' else
+                'Inspect available native tools first. If Slack is unavailable or administrator-blocked, use the approved existing signed-in Slack app/browser through Computer Use; verify the workspace and user, full claimed conversations and latest replies. Do not repeatedly request a blocked integration.' if source=='slack' else
+                'Continue the approved source window through the available supported path. Preserve verified evidence and record exact access or coverage gaps.')
+        pending.append({'source':source,'status':row.get('status','not_reviewed'),'details':row.get('details'),'next_action':action})
+    schedule=schedule_status(profile)
+    return {'orientation':first,'pending_sources':pending,'unverified_task_ids':first['unverified_task_ids'],
+            'recurring_requested':schedule['recurring_requested'],'native_schedule_verified':schedule['enabled'],
+            'next_step':('Confirm the bounded source scope in chat; reuse an existing explicit approval.' if not selected else
+                         'Resume the pending source windows and task checks, import verified results, then record the updated orientation receipt.' if not first['completed'] else
+                         'Verify the approved native daily job and save its exact readback.' if schedule['recurring_requested'] and not schedule['enabled'] else
+                         'Open and verify the actual personal Workbench URL and both Settings sections.'),
+            'authority_note':'This plan is local status only. It grants no source reads, writes, installation or scheduling authority.'}

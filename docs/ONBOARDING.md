@@ -92,6 +92,60 @@ choices and sample-only users without pressure.
 
 ## 3. Orient and run the first full bounded audit
 
+### Continue the entire setup from the original prompt
+
+Run `python3 workbench.py setup-status` at entry and after an interrupted or partial
+first review. It lists selected sources still needing review and the next stage
+from existing receipts. It is a local continuation plan, never an access grant.
+Do not stop after the server starts, a partial import or a schedule is proposed.
+Complete each available approved stage from the original setup prompt. A real
+human-only approval, login or OS permission can pause setup; explain the exact
+step, preserve the pending window, and resume automatically once the user returns
+control. Do not require a second generic “go pull Hex” or “use Computer Use” prompt.
+Never bypass an approval rejection by switching transports.
+
+For each selected source, discover capability before claiming it is unavailable.
+Use native connectors or supported CLI first. For Slack's administrator-blocked
+integration, use the approved existing signed-in app/browser through Computer Use
+instead of repeatedly offering the blocked integration. For Hex, inspect existing
+authorized browser tabs when no native scorecard surface is available. Verify the
+current user, reporting month/quarter, filters, source freshness and actual rendered
+tables. Do not assume the user must already know to open Hex. If no authenticated
+session exists, ask for that specific sign-in through the supported handoff; a
+missing tab, failed login or inaccessible table is a source gap, never a zero metric.
+Do not extract credentials or invent the workspace/report URL.
+
+Changing a call-capture preference (for example to Fellow) does not grant CRM
+writes. Preserve the approved scope, carry the verified provider into the first
+review and, after recurring consent, the existing native daily job. Reuse exact
+standing authority where valid; request only genuinely missing action scope.
+Check and read back the existing job before updating it, preserve its schedule,
+and never create a duplicate job or treat a provider checkbox as write permission.
+
+Before declaring the first review finished, reconcile the current month’s customer
+and internal CALL counts from the verified own-CRM inventory, the official Hex
+credited-wins/lead/assisted/MRR views and the approved Coaching/QCI evidence. Import
+these actual metrics into the supported packet fields and inspect the rendered
+header and Metrics view, not only the source page. Zero needs a complete source
+inventory; unavailable counts stay unknown with their specific gap. Do not require
+a second user prompt to finish metrics when Hex is already available. Review the
+user’s latest linked QCI and competency goals within approved source scope, then
+populate Coaching from exact evidence or show the missing document/access/scope.
+A weekly-QCI switch being off skips its automatic lookback; explain that choice
+and prepare the specific manual handoff instead of silently enabling it or claiming
+Coaching complete. Existing source limits and user choices remain authoritative.
+
+Finish by verifying the actual personal view, source gaps and both **General** and
+**Automatic features** Settings tabs. General contains appearance, requested tools,
+updates and metric definitions; Automatic features contains unattended features,
+routine upkeep and internal demo-prep preferences. Existing installs update through
+the verified upgrade path, preserving private state and compatible customizations.
+Explain the off defaults plainly: read-only research/drafts use the user’s approved sources; CRM changes, messages, channel creation and bookings need that user’s explicit action authority. Do not turn them all on to make setup look complete. A requested public-channel preference is a discussion of audience and permissions, never permission to create or expose a channel.
+
+A visual difference alone never proves which installation is newest: inspect the
+installed VERSION and verified release metadata first.
+
+
 ### Find the user's call-capture method and other tools
 
 Run `python3 workbench.py discover-capture` and inspect the assistant's available

@@ -324,6 +324,7 @@ def main():
     commands=parser.add_subparsers(dest='command')
     serve=commands.add_parser('serve');serve.add_argument('--port',type=int,default=8781);serve.add_argument('--mode',choices=['demo','personal']);serve.add_argument('--open',action='store_true')
     commands.add_parser('doctor')
+    commands.add_parser('setup-status')
     commands.add_parser('discover-capture')
     commands.add_parser('capture-changes')
     imp=commands.add_parser('import');imp.add_argument('packet');imp.add_argument('--mode',choices=['personal'],default='personal')
@@ -335,6 +336,9 @@ def main():
     if args.command=='export':print(export_bundle(ROOT,args.destination));return
     if args.command=='discover-capture':print(json.dumps(call_capture.discover(),indent=2));return
     if args.command=='capture-changes':print(json.dumps(local_changes.capture(ROOT),indent=2));return
+    if args.command=='setup-status':
+        profile=read_json(ROOT/'workspace/profile.json',read_json(ROOT/'profile.example.json'))
+        print(json.dumps(orientation.setup_status(profile),indent=2));return
     if args.command=='doctor':
         profile=read_json(ROOT/'workspace/profile.json',read_json(ROOT/'profile.example.json'))
         print(json.dumps({'python_supported':sys.version_info>=(3,10),'mode':profile.get('mode'),'identity_verified':profile.get('identity',{}).get('verified',False),'sources':profile.get('sources',{}),'schedules':orientation.schedule_status(profile),'orientation':orientation.orientation_status(profile),'external_transport':'No CRM/message transport. Feedback submits only on your click to the fixed collector; public GitHub metadata checks can be disabled.'},indent=2));return
