@@ -15,6 +15,15 @@ Use a customer-facing call type for customer discovery, technical calls or demos
 
 For HubSpot use the matched deal activity timeline: Activities → Calls → Log Call, or a native tool that can prove the equivalent saved CALL association. Do not use a standalone review index as evidence of saving to the deal. After a permitted save, read back the call ID, associated deal, owner, start time, type and body on that deal’s timeline. A draft or submit click is not completion. If the result is uncertain, inspect the existing timeline before retrying.
 
+An AE may bring the SE into a held customer call before a formal SE assignment.
+The current assigned-deal roster must not filter the approved recording inventory
+or matched-call reconciliation. Verify the actual participants, deal and purpose,
+then review the matched deal's notes, Tech Win and SE status even when the CALL
+already exists. Record an evidenced no-change decision or a specific pending
+permission/source gap for each field. A saved CALL alone is not full reconciliation.
+This grants no SE assignment, status change or other CRM write; honor the user's
+existing field permissions and do not displace another SE.
+
 ## SE status, Tech Win and notes
 
 These require separate applicable permission. Discover the new user’s exact property names, option definitions and manager/team rules. Suggested semantics to verify:
