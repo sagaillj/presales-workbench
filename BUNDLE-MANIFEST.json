@@ -1,5 +1,5 @@
 {
-  "release": "0.10.0",
+  "release": "0.10.1",
   "files": {
     ".agents/skills/presales-daily-closeout/SKILL.md": {
       "sha256": "25172351924c8562b1977b1f8f0728ff4919194708523ff9c1d5ad7fab4baee5",
@@ -54,7 +54,7 @@
       "bytes": 1062
     },
     "PACKAGE-REPORT.json": {
-      "sha256": "16a591196e8995b31dc2b37cd23394cd03ecd460350bb7a0f4ba6da99011ce9b",
+      "sha256": "5d3c3653c7eef757ca86846f45dd62c01f8e3206e803b9e65a451cb8322799f0",
       "bytes": 17533
     },
     "README.md": {
@@ -62,8 +62,8 @@
       "bytes": 8782
     },
     "RELEASE-NOTES.md": {
-      "sha256": "757650033dfa1f062376f461bd98c8f950bdfb96f119d6a6c1baa0290788a447",
-      "bytes": 1901
+      "sha256": "3ed001bbc82fb589bb7b0a6bfe29139105e0f4e002dfe28c3a1473551a620e43",
+      "bytes": 456
     },
     "SETUP-PROMPT.txt": {
       "sha256": "e5a55a1119205ecfa496563ebd1102f75b6a5f1746a8f275cde02fe1df538f2b",
@@ -86,7 +86,7 @@
       "bytes": 250
     },
     "VERSION": {
-      "sha256": "dc24feb5bd35084d8ae32a4eafbec12352707d4662401fcbcc9bbd696cde77a9",
+      "sha256": "f4d439e0b523208a09d13862c16820cc3028fd94417310ce1d53a31d14d6a2c4",
       "bytes": 7
     },
     "app/THIRD-PARTY-NOTICES.txt": {
@@ -250,8 +250,8 @@
       "bytes": 6571
     },
     "app/operations.css": {
-      "sha256": "8ced90a53a5a01982df91c304cfcfb1545209f26dfa8a470219bcec63c5accc9",
-      "bytes": 1761
+      "sha256": "2bc41cbec7a86939490be6fa8b84b85bb25c6cd03cdc8de320e7fa2a2c7b52c0",
+      "bytes": 2462
     },
     "app/operations.js": {
       "sha256": "3bae83cc84ce44ca9fa24415beb544a92c236018d4749e9a07c42d1556485387",

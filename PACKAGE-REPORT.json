@@ -1,7 +1,7 @@
 {
-  "version": "0.10.0",
-  "built_at": "2026-12-01T21:31:47.410703+00:00",
-  "input_fingerprint": "da5831e0dfa4066cbf94593d6d4aabdb1c82c9a9689f39efd05694428ce4908f",
+  "version": "0.10.1",
+  "built_at": "2026-12-01T21:37:28.197664+00:00",
+  "input_fingerprint": "fec7bc6683ded3a7c05836f7a83fbe685a8905025f02bf227b5a2cebfd30be9b",
   "source_files": {
     ".agents/skills/presales-daily-closeout/SKILL.md": "25172351924c8562b1977b1f8f0728ff4919194708523ff9c1d5ad7fab4baee5",
     ".agents/skills/presales-demo-prep/SKILL.md": "3159cdbdf18450b8c866cc1c411bf63d7f73eaee13f796412696fae56fefcf72",
@@ -62,7 +62,7 @@
     "app/metrics-focus.js": "e381e6ac32ae943a16ba325defade0229b160587496c07e1ffb7299bca027aff",
     "app/onboarding.py": "f53ee58dd329ea0c54c354e413780d9333b55ea7330a0d026b0a6be2215af210",
     "app/operation-eval-cases.json": "b3947f764168a0e82db9ef29a82406b09c746e29a1876d0193f4f9f1002cc18a",
-    "app/operations.css": "8ced90a53a5a01982df91c304cfcfb1545209f26dfa8a470219bcec63c5accc9",
+    "app/operations.css": "2bc41cbec7a86939490be6fa8b84b85bb25c6cd03cdc8de320e7fa2a2c7b52c0",
     "app/operations.js": "3bae83cc84ce44ca9fa24415beb544a92c236018d4749e9a07c42d1556485387",
     "app/operations.py": "119075b64b47f275e5453229c6741bee68ad617adc3f9dca36c29eeb5e0a89f8",
     "app/operations_cli.py": "a97627f8cce4f053fffc2136a1dbcd290b3a7fa404c2f76d3cabd9a1e285a430",
