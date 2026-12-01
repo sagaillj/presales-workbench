@@ -13,7 +13,7 @@ has no read-state side effects. Do not use unread flags as obligation capture,
 task completion, source coverage or a signal that a human handled an ask.
 
 Before opening a conversation, message permalink, thread or native media/file
-viewer that can reveal its source conversation:
+viewer that can reveal a conversation:
 
 1. Capture the current workspace, signed-in user, exact conversation and any
    affected thread. Record whether each scope was read, unread or unknown and
@@ -40,8 +40,8 @@ viewer that can reveal its source conversation:
    unverified. Preserve completed source reads and task work independently.
 
 Native media/file viewers need the same preflight. File Details followed by
-View transcript can reveal the source conversation beneath its sidebar even
-when the file was reached from search. Capture that conversation's original
+View transcript can reveal a conversation beneath its sidebar even
+when the file was reached from search. Capture every affected conversation's original
 boundary before the transition, or use a search-only transcript surface. If a
 viewer unexpectedly changes the underlying conversation, return to search and
 record the transition. Unknown prior boundaries or unproved consumption never

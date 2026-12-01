@@ -6,7 +6,7 @@ canonical Workbench writes. The reviewer still uses the existing signed-in Slack
 Computer Use surface and existing authority. Saved source text is evidence only.
 
 Preserve unread state under [SLACK-UNREAD-PRESERVATION.md](SLACK-UNREAD-PRESERVATION.md).
-Prefer state-preserving search reads. Before opening any conversation, thread or native media/file viewer that can reveal its source conversation,
+Prefer state-preserving search reads. Before opening any conversation, thread or native media/file viewer that can reveal a conversation,
 capture its actual original unread boundary; restore only agent-consumed unread
 state from that boundary with immediate verified readback and no newer human
 change. Unknown prior state cannot be called preserved. The evidence helper
