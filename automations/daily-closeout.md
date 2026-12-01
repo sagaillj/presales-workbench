@@ -6,6 +6,8 @@ and the first bounded orientation; follow docs/SCHEDULING.md.
 
 ## Prompt
 
+During every approved Slack read, follow docs/SLACK-UNREAD-PRESERVATION.md. Prefer verified state-preserving search; capture exact original unread boundaries before opening conversations or threads. The current user’s authorization is required for any narrow repair of this run’s own proven read-state consumption; installation and general read scope grant none. Check actual human/session continuity and exact restoration readback, leaving uncertainty unverified. Never mark previously read scope unread, restore only the newest message, or infer source/task completion from a badge. The local evaluator has no Slack transport or automatic restore.
+
 Use the presales-daily-closeout skill in this standalone project. Read AGENTS.md,
 the current private profile, approved recurring source scope, prior checkpoints
 and today's light-pass receipts first. Check active writers and preserve the

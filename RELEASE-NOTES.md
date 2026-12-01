@@ -1,7 +1,8 @@
-# Workbench v0.9.1
+# Workbench v0.9.2
 
-- Write concise, natural CALL recaps grounded in the actual conversation, with supported contributions, outcomes, limitations and accepted next steps. Remove transcript labels, raw markup and agent bookkeeping.
-- Preserve complete original evidence privately. A read-only quality check binds the exact proposed recap to reviewed source excerpts and explicit editorial review; automated checks do not replace factual review.
-- Apply the same policy during existing daily and daytime reviews. Keep CALL recaps separate from current deal notes, preserve activity metadata and exact saved verification, and retain the approval gate for editing existing CRM bodies.
+- Add search-first guidance for preserving Slack unread boundaries during approved setup and reviews.
+- Add a local evidence guard for original-boundary preservation and any separately authorized restoration, including checks for stale receipts, changed identities and human activity.
+- Document bounded UI recovery for verified conversation filters, transcript controls and abbreviated/loading message counts.
+- Keep restoration, source coverage and task completion separate. Unknown read-state outcomes remain unverified.
 
-This patch grants no new source access, CRM writes, communications or schedules. Private evidence and maintainer intake records are excluded from the package.
+The guard performs no Slack actions or network calls. Each user retains their own permissions; this update adds no messages, automatic restoration, source access, active jobs or reporting consent. Existing progress and user edits are preserved.

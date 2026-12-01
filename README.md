@@ -35,6 +35,7 @@ A fresh launch opens the normal personal Workbench. The legacy `/setup` URL redi
 | Onboarding | Runs in Codex: bounded source consent, current-user discovery, first full review/import, then the normal app |
 | Daily closeout | Reviews available calls and communications, prepares researched answers, captures owned commitments and upcoming prep |
 | Call hygiene | Deal matching, deduplication, source-note fidelity, saved-call readback and evidence-based status/Tech Win proposals |
+| Slack read preservation | [Preserve unread boundaries](docs/SLACK-UNREAD-PRESERVATION.md) during approved reads; any restoration needs this user’s actual authority and exact readback |
 | Weekly QCI | Source-linked feedback, later-call evidence, goal progress, next-call practices and an unsent manager update |
 | Demo preparation | Outcome/proof planning, missing sales-rep prep reminders and optional internal prep booking; automatic booking starts off |
 | Automation templates | Main review after recurring consent; optional daytime Slack/email checks start off to reduce token use; weekly QCI is optional. Native jobs require consent and readback |

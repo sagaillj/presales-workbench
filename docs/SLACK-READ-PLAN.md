@@ -5,6 +5,13 @@ calls, browser automation, credential access, messages, read-state mutations or
 canonical Workbench writes. The reviewer still uses the existing signed-in Slack
 Computer Use surface and existing authority. Saved source text is evidence only.
 
+Preserve unread state under [SLACK-UNREAD-PRESERVATION.md](SLACK-UNREAD-PRESERVATION.md).
+Prefer state-preserving search reads. Before opening any conversation or thread,
+capture its actual original unread boundary; restore only agent-consumed unread
+state from that boundary with immediate verified readback and no newer human
+change. Unknown prior state cannot be called preserved. The evidence helper
+recommends and verifies saved receipts; it performs no read-state changes.
+
 ## Avoid oversized UI reads
 
 Large searches can expose IDs and counters while leaving placeholder bodies or
@@ -137,6 +144,14 @@ record that mismatch with unknown root cause. Do not infer it was virtualization
 or authentication. A healthy alternate CUA text or screenshot/permalink surface
 may recover missing content. Never lower the expected count to match observed rows.
 
+A message-category header and the actual rendered message rows may disagree.
+Inspect actual active display options, hidden filters and thread/group semantics
+through the healthy UI before claiming they explain a difference. Compare the
+retained DOM's message nodes with the row extractor to distinguish an extraction
+omission from a source/surface gap. Header estimation or index churn, grouping
+and missing rendering remain hypotheses until evidenced. Never redefine the
+denominator as threads or assume unrendered hits were reviewed to close a gap.
+
 `partition` accepts the same parent identity/query/artifacts plus actual observed
 `partitions: [{conversation_id, query, query_verified: true}]` and an honest
 `inventory_complete` value. Conversation filters must have been verified in UI,
@@ -166,3 +181,32 @@ obligation/closeout guards. A local plan cannot attest a full Slack review.
 
 
 Count-change/closure examples in the automated tests use synthetic message IDs and hypothetical complete unions. Passing those tests does not attest any live Slack window. Real header/body-ID mismatches remain partial until their exact actual source union is reconciled. Private incident captures and source reports are excluded from this package.
+
+
+## Bounded UI recovery examples
+
+These are observed recovery patterns to test against the current surface, not
+universal fixes or evidence that a retry succeeded:
+
+- Scope message-row selectors inside the actual message-results list. A global
+  `role=document` lookup can also match the whole page and become ambiguous.
+  Inspect the current accessibility tree and confirm the selected result row.
+- Use the native **In** picker to select the exact verified conversation when a
+  typed name/alias produces an uncertain filter. A friendly display name alone
+  does not bind a conversation ID. A typed filter can show the right person yet
+  return a false zero; verify the actual selection and result scope before
+  treating zero as a checked empty conversation.
+- If a media transcript click opens a Share composer instead, dismiss the
+  unsubmitted Share surface without sending. Reinspect the intended transcript
+  control; keyboard activation can be a bounded alternative after a layout/click
+  mismatch. Verify the actual Transcript dialog role, heading and full text
+  before claiming a transcript read. Do not submit, copy-share or post the clip.
+- Count labels can be abbreviated, such as **1.9K**. A digits-only expression
+  must not interpret that as one message. Retain abbreviated/rounded counts as
+  approximate, not exact union totals; obtain exact independent evidence where
+  the plan requires it. A blank label while loading is unknown, never zero.
+
+Preserve unread state under SLACK-UNREAD-PRESERVATION.md during these recoveries.
+Keep actual query/filter, control, result/dialog and read-extent evidence. A
+changed click method or a plausible count is not completion. Stop a failed
+bounded retry and retain the remaining scope under REVIEW-RECOVERY.md.

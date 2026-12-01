@@ -12,6 +12,8 @@ Follow docs/SCHEDULING.md.
 
 ## Prompt
 
+During every approved Slack read, follow docs/SLACK-UNREAD-PRESERVATION.md. Prefer verified state-preserving search; capture exact original unread boundaries before opening conversations or threads. The current user’s authorization is required for any narrow repair of this run’s own proven read-state consumption; installation and general read scope grant none. Check actual human/session continuity and exact restoration readback, leaving uncertainty unverified. Never mark previously read scope unread, restore only the newest message, or infer source/task completion from a badge. The local evaluator has no Slack transport or automatic restore.
+
 Use this standalone Workbench folder's AGENTS.md, current private profile,
 docs/ONBOARDING.md and docs/DAILY-CLOSEOUT.md. Confirm the relevant workflow and
 recurring source scope are enabled/approved. If schedules.light.enabled is not
