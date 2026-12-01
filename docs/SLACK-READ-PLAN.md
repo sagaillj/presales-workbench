@@ -36,6 +36,15 @@ inspect state. Do not type query text into a message composer or press Return
 without verified search focus. A failed focus check is a UI blocker, not an empty
 result. No additional integration/auth setup or token extraction is prescribed.
 
+After any navigation, including opening a new tab, verify the actual rendered
+query **and selected result category**. Slack can restore an older search or a
+Canvases view even when the URL names the intended query; the URL alone is not
+scope proof. Restore the query in the actual Query editor and submit the native
+search. If its native AX value is not settable, use a supported Computer Use DOM
+locator to fill that verified editor. Wait for the settled counter and matching
+result list, then check known-positive message IDs before claiming coverage. Keep
+keyboard input out of message composers. This grants no access changes or sends.
+
 ## Run a private plan
 
 Standalone Workbench entrypoint:
