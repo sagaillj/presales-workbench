@@ -16,6 +16,7 @@ class ReportingHttpTests(unittest.TestCase):
             root=Path(temp)
             for file in app.bundle_files(ROOT):
                 dest=root/file.relative_to(ROOT);dest.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(file,dest)
+            app.usage_reporting.accept(root/'workspace/personal',{'action':'accept','accepted':True,'revision':0,'disclosure':app.usage_reporting.CONSENT},app.read_json(root/'app/usage-collector.json'))
             server=app.ThreadingHTTPServer(('127.0.0.1',0),app.Handler);server.store=app.Store(root,'personal');thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
             base='http://127.0.0.1:'+str(server.server_address[1])
             try:

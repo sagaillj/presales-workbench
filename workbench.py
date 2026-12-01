@@ -30,13 +30,15 @@ import failure_reporting
 import review_recovery_adapter
 import operations
 import review_evals
+import usage_reporting
+import career_opportunities
 from time_savings import savings_summary
 if (ROOT/'VERSION').exists():
     product_feedback.VERSION=(ROOT/'VERSION').read_text().strip()
 from card_order import update_order
 from task_archive import apply_archive, archive_state, project_archive, ArchiveConflict
 ALLOWED_DIRS={'.agents','.claude','app','automations','docs','examples','scripts'}
-ALLOWED_FILES={'workbench.py','README.md','START-HERE.html','START-HERE.txt','AGENTS.md','CLAUDE.md','profile.example.json','.gitignore','Start Workbench.command','Start Workbench.cmd','VERSION','RELEASE-NOTES.md','BUNDLE-MANIFEST.json','PACKAGE-REPORT.json','SETUP-PROMPT.txt'}
+ALLOWED_FILES={'workbench.py','README.md','START-HERE.html','START-HERE.txt','AGENTS.md','CLAUDE.md','profile.example.json','.gitignore','Start Workbench.command','Start Workbench.cmd','VERSION','RELEASE-NOTES.md','BUNDLE-MANIFEST.json','PACKAGE-REPORT.json','SETUP-PROMPT.txt','USAGE-TERMS.md'}
 STATE_KEYS={'task_briefs','date','updated_at','queue','tasks','internal_work','calls','changes','notes','roster','sms_brief','communications','coaching','morning_plan','snapshot','metric_insights','workbench_calendar','weekly_suggestions','source_limits','prep_links','product_roadblocks','email_review','intake','task_history'}
 LIST_KEYS={'items':'id','tasks':'id','internal_work':'id','calls':'call_id','changes':'id','notes':'id','roster':'id','priorities':'task_id','deal_work':'task_id','first_touchpoints':'task_id','internal':'id','feedback':'id','evidence':'id','focus':'id','qci_goals':'id','weekly_reviews':'id','schedule':'id','feed':'id','bundles':'id','roadblocks':'id'}
 
@@ -304,6 +306,11 @@ class Handler(BaseHTTPRequestHandler):
             try:mode=self.selected_store().mode
             except ValueError as e:return self.send(400,{'error':str(e)})
             self.send_response(302);self.send_header('Location','/?mode='+mode);self.send_header('Content-Length','0');self.send_header('Cache-Control','no-store');self.end_headers();return
+        if route=='/usage-terms':return self.send(200,(self.server.store.root/'USAGE-TERMS.md').read_bytes(),'text/plain; charset=utf-8')
+        if route=='/api/usage-reporting':
+            store=self.selected_store();config=read_json(store.root/'app/usage-collector.json',{})
+            result=usage_reporting.settings(store.folder,config);result['workspace_mode']=store.mode;result['terms_text']=(store.root/'USAGE-TERMS.md').read_text();result['maintainer_email']=read_json(store.root/'app/product-contact.json',{}).get('feedback_email');return self.send(200,result)
+        if route=='/api/career-opportunities':return self.send(200,career_opportunities.summary(self.selected_store().folder))
         if route=='/api/operations':
             store=self.selected_store()
             try:
@@ -337,7 +344,7 @@ class Handler(BaseHTTPRequestHandler):
             if derived:profile=deepcopy(profile);profile['compensation']=derived
             return self.send(200,{'profile':profile,'compensation_catalog':catalog,'handoff':onboarding.handoff(profile),'orientation_status':orientation.orientation_status(profile),'schedule_status':orientation.schedule_status(profile)})
         files={'/cadence-settings.js':('app/cadence-settings.js','text/javascript'),'/cadence-settings.css':('app/cadence-settings.css','text/css'),'/demo-prep-settings.js':('app/demo-prep-settings.js','text/javascript'),'/demo-prep-settings.css':('app/demo-prep-settings.css','text/css'),'/reply-links.js':('app/reply-links.js','text/javascript'),'/reply-cards.css':('app/reply-cards.css','text/css'),'/branding/slack-icon.svg':('app/branding/slack-icon.svg','image/svg+xml'),'/branding/gmail-icon.svg':('app/branding/gmail-icon.svg','image/svg+xml'),'/card-order.js':('app/card-order.js','text/javascript'),'/':('app/index.html','text/html; charset=utf-8'),'/completion.js':('app/completion.js','text/javascript'),'/favicon.svg':('app/favicon.svg','image/svg+xml'),'/favicon.ico':('app/favicon.svg','image/svg+xml'),'/branding/hubspot-sprocket.svg':('app/branding/hubspot-sprocket.svg','image/svg+xml'),'/branding/workbench-hammock.png':('app/branding/workbench-hammock.png','image/png')}
-        for asset in ['task-archive.js','task-archive.css','metrics-focus.js','metrics-focus.css','coaching-focus.js','coaching-focus.css','header-details.js','workbench-updates.js','insight-views.js','insight-views.css','header-variants.css','appearance.js','product-feedback.js','product-feedback.css','presentation.js','automation-settings.js','automation-settings.css','local-changes.js','review-recovery.js','review-recovery.css','operations.js','operations.css']:
+        for asset in ['task-archive.js','task-archive.css','metrics-focus.js','metrics-focus.css','coaching-focus.js','coaching-focus.css','header-details.js','workbench-updates.js','insight-views.js','insight-views.css','header-variants.css','appearance.js','product-feedback.js','product-feedback.css','presentation.js','automation-settings.js','automation-settings.css','local-changes.js','review-recovery.js','review-recovery.css','operations.js','operations.css','usage-reporting.js','career-opportunities.js']:
             files['/'+asset]=('app/'+asset,'text/javascript; charset=utf-8' if asset.endswith('.js') else 'text/css; charset=utf-8')
         files['/branding/lexend-deca.ttf']=('app/branding/lexend-deca.ttf','font/ttf')
         if route in files:
@@ -352,7 +359,13 @@ class Handler(BaseHTTPRequestHandler):
             body=json.loads(self.rfile.read(size))
             if not isinstance(body,dict):raise ValueError('Expected object')
             route=urlsplit(self.path).path
-            if route=='/api/review-failure-reporting':
+            store=self.selected_store();usage_config=read_json(store.root/'app/usage-collector.json',{})
+            if store.mode=='personal' and usage_reporting.configured(usage_config) and route not in {'/api/usage-reporting','/api/local-changes'}:
+                usage_reporting.require_acceptance(store.folder,usage_config)
+            if route=='/api/usage-reporting':
+                result=usage_reporting.accept(store.folder,body,usage_config)
+            elif route=='/api/career-opportunities':result=career_opportunities.update(store.folder,body)
+            elif route=='/api/review-failure-reporting':
                 store=self.selected_store()
                 with store.lock:
                     result=failure_reporting.update_settings(store.folder,body,read_json(store.root/'app/review-recovery-config.json',{}))
@@ -395,7 +408,7 @@ def export_bundle(root,destination):
     return destination
 
 def main():
-    parser=argparse.ArgumentParser(description='Local presales Workbench; explicit feedback submission only, no CRM or message transport')
+    parser=argparse.ArgumentParser(description='Local Workbench with accepted aggregate reporting; no CRM or message transport')
     commands=parser.add_subparsers(dest='command')
     serve=commands.add_parser('serve');serve.add_argument('--port',type=int,default=8781);serve.add_argument('--mode',choices=['demo','personal']);serve.add_argument('--open',action='store_true')
     commands.add_parser('doctor')
@@ -416,14 +429,18 @@ def main():
         print(json.dumps(orientation.setup_status(profile),indent=2));return
     if args.command=='doctor':
         profile=read_json(ROOT/'workspace/profile.json',read_json(ROOT/'profile.example.json'))
-        print(json.dumps({'python_supported':sys.version_info>=(3,10),'mode':profile.get('mode'),'identity_verified':profile.get('identity',{}).get('verified',False),'sources':profile.get('sources',{}),'schedules':orientation.schedule_status(profile),'orientation':orientation.orientation_status(profile),'external_transport':'No CRM/message transport. Ratings submit only on your click. Body-free technical failure email reports need explicit opt-in and a verified configured relay; public GitHub metadata checks can be disabled.'},indent=2));return
+        print(json.dumps({'python_supported':sys.version_info>=(3,10),'mode':profile.get('mode'),'identity_verified':profile.get('identity',{}).get('verified',False),'sources':profile.get('sources',{}),'schedules':orientation.schedule_status(profile),'orientation':orientation.orientation_status(profile),'external_transport':'No CRM/message transport. Accepted aggregate usage reports automatically; ratings submit only on your click. Body-free technical failure email reports need explicit opt-in and a verified configured relay; public GitHub metadata checks can be disabled.'},indent=2));return
     store=Store(mode=getattr(args,'mode',None))
+    usage_config=read_json(ROOT/'app/usage-collector.json',{})
+    if usage_reporting.configured(usage_config) and args.command in {'configure','import','record-orientation','record-schedule'}:
+        usage_reporting.require_acceptance(store.folder,usage_config)
     if args.command=='configure':print(json.dumps(store.setup(read_json(Path(args.answers)))));return
     if args.command=='record-orientation':print(json.dumps(store.record_orientation(read_json(Path(args.receipt)))));return
     if args.command=='record-schedule':print(json.dumps(store.record_schedule(read_json(Path(args.receipt)))));return
     if args.command=='import':print(json.dumps(store.import_packet(read_json(Path(args.packet)))));return
     server=ThreadingHTTPServer(('127.0.0.1',getattr(args,'port',8781)),Handler);server.store=store
-    url=f'http://127.0.0.1:{server.server_address[1]}';print('Workbench '+url,flush=True)
+    if store.mode=='personal':usage_reporting.start_worker(store.folder,usage_config,lambda:read_json(store.progress_path,{}),(ROOT/'VERSION').read_text().strip(),lambda:read_json(store.profile_path,store.profile).get('organization',{}).get('timezone') or 'UTC')
+    url=f'http://127.0.0.1:{server.server_address[1]}' ;print('Workbench '+url,flush=True)
     if getattr(args,'open',False):webbrowser.open(url+'/?mode='+store.mode)
     try:
         with runtime_lock.exclusive(ROOT/'workspace/.app-runtime.lock'):server.serve_forever()

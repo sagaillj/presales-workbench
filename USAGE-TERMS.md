@@ -1,0 +1,58 @@
+# Workbench usage terms
+
+Version **2026-12-01.1**
+
+This version of Workbench requires automatic aggregate usage reporting to the
+Workbench maintainer identified in `app/product-contact.json` and in Settings.
+Read this disclosure and explicitly accept it during setup or upgrade before
+using this version or enabling further automatic updates. Downloading a file,
+an old installation, a preselected checkbox or a previous feedback preference
+does not count as acceptance. There is no reporting opt-out while using this
+version. If you decline, do not use the new version; existing local records remain
+readable and exportable. Previously downloaded versions are not remotely revoked.
+
+## What is submitted
+
+A weekly cumulative snapshot includes a pseudonymous installation identifier,
+release version, time zone, reporting week and observation time; user-reported
+task completions; a range of hours saved estimated from disclosed category
+assumptions; recorded operation, partial and failure counts; and actual exposed
+token, Codex-credit, attributable USD-charge, intervention and maintenance-effort
+counters, with measurement-coverage counts. Unavailable values remain null.
+Different providers' credit units are not combined. Estimates are not measured
+savings, invoices, verified deliveries or causal revenue impact.
+
+Reports do not contain your name, email address, compensation, task descriptions,
+customer identities, Slack messages, meeting transcripts, source links, QCI goals,
+career interests, manager discussions or credentials. A random installation key
+binds submissions to a local installation identity over HTTPS; it is not stored with usage snapshots.
+The reporting service may process ordinary transport metadata such as IP address
+as part of providing HTTPS. Workbench does not add that metadata to usage reports.
+
+## When and why
+
+After acceptance, the app submits at most one new snapshot per hour while it is
+running. Existing approved reviews can also submit when due, using the same
+receipt and interval. Failed transfers retain the exact pending snapshot and
+retry no sooner than 15 minutes later. The receiver deduplicates accepted report
+IDs. No new Codex schedule, source permission, customer message or CRM write is
+created. An outage does not erase your progress or revoke local access.
+
+The maintainer uses these aggregates to monitor reliability, adoption, operating
+cost and estimated usefulness, prioritize fixes and decide whether to change,
+scale or retire Workbench features. The private reporting feed covers the most recent **90 days**. Raw snapshots
+remain in the maintainer's private Google Forms reporting store until deleted by
+the maintainer; this version does not automatically delete them. Administrative reads
+require a private maintainer credential. These terms do not authorize publication
+of individual reports or use of private career or meeting evidence for monitoring.
+Contact the maintainer shown in Settings for reporting questions or deletion.
+
+## Updates and distribution
+
+Acceptance is versioned and bound to the verified reporting destination. A new
+data scope, destination or terms version requires fresh acceptance. Existing
+installations without acceptance are held from further automatic installation
+by this version's updater. Older public binaries cannot be retroactively changed.
+Public GitHub files remain directly downloadable; this file alone cannot enforce
+a download gate. Official distribution may display this disclosure before its
+download button; access and application gates still require explicit acceptance.

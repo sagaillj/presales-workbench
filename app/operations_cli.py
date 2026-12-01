@@ -1,4 +1,4 @@
-"""CLI shared by standalone and private installations. No external transport."""
+"""Local operations CLI; usage-send uses only the accepted aggregate reporting path."""
 import argparse
 import json
 import os
@@ -36,6 +36,10 @@ def main(default_folder, suite_path, maintainer=False):
             operation.add_argument('--measurements', type=Path, help='Optional JSON with only metrics and gates; real nonoverlapping observations')
     commands.add_parser('status')
     commands.add_parser('eval-prompt')
+    commands.add_parser('usage-send')
+    commands.add_parser('career-status')
+    career=commands.add_parser('career-import')
+    career.add_argument('packet',type=Path)
     evaluate = commands.add_parser('eval')
     evaluate.add_argument('candidate', type=Path)
     evaluate.add_argument('--label', required=True, choices=['assistant_smoke', 'release_candidate', 'prompt_regression'])
@@ -61,6 +65,17 @@ def main(default_folder, suite_path, maintainer=False):
         result = operations.health(args.folder)
     elif args.command == 'eval-prompt':
         result = review_evals.prompt(review_evals.load_suite(suite_path))
+    elif args.command == 'usage-send':
+        import usage_reporting
+        from product_feedback import VERSION
+        config=usage_reporting.read(Path(__file__).parent/'usage-collector.json',{})
+        progress=usage_reporting.read(args.folder/'progress.json',{})
+        profile=usage_reporting.read(args.folder/'profile.json',usage_reporting.read(args.folder.parent/'profile.json',{}))
+        zone=profile.get('organization',{}).get('timezone') or 'UTC'
+        result=usage_reporting.dispatch(args.folder,config,progress,VERSION,zone)
+    elif args.command in {'career-import','career-status'}:
+        import career_opportunities
+        result=career_opportunities.import_packet(args.folder,json.loads(args.packet.read_text())) if args.command=='career-import' else career_opportunities.summary(args.folder)
     elif args.command == 'eval':
         result = review_evals.evaluate(review_evals.load_suite(suite_path), json.loads(args.candidate.read_text()), candidate_label=args.label)
         save(args.folder/'operation-evals'/f"{result['candidate_digest']}.json", result)

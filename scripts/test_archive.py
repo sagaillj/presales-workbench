@@ -24,6 +24,7 @@ class ArchiveTests(unittest.TestCase):
         for source in app.bundle_files(ROOT):
             target=self.root/source.relative_to(ROOT);target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(source,target)
         self.store=app.Store(self.root,'personal')
+        app.usage_reporting.accept(self.root/'workspace/personal',{'action':'accept','accepted':True,'revision':0,'disclosure':app.usage_reporting.CONSENT},app.read_json(self.root/'app/usage-collector.json'))
         self.notes={'id':'notes','lane':'internal','title':'Read this later','label':'Full reference notes','time_savings_category':None}
         self.card={**self.notes,'short_action':'Return to this useful reference.'}
         self.brief={'review_notes':{'title':'Saved notes','sections':[{'title':'Useful detail','text':'Keep this exact original text.'}]},'sources':[{'label':'Original','url':'https://example.invalid/reference'}]}

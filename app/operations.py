@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 import sqlite3
 import uuid
+from decimal import Decimal
 from contextlib import contextmanager
 from functools import wraps
 from zoneinfo import ZoneInfo
@@ -25,7 +26,27 @@ HASH = re.compile(r'[a-f0-9]{64}')
 
 
 def digest(value):
-    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()).hexdigest()
+    return hashlib.sha256(canonical_json(value).encode()).hexdigest()
+
+
+def canonical_json(value):
+    """Stable JSON for this bounded schema, matching the receiver's JSON numbers."""
+    if value is None or type(value) in {str, bool, int}:
+        return json.dumps(value, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
+    if type(value) is float:
+        if not math.isfinite(value):
+            raise ValueError('Nonfinite JSON number')
+        if value == 0:
+            return '0'
+        if 1e-6 <= abs(value) < 1e21:
+            result = format(Decimal(str(value)), 'f')
+            return result.rstrip('0').rstrip('.') if '.' in result else result
+        return re.sub(r'e([+-])0+(\d+)$', r'e\1\2', str(value))
+    if isinstance(value, list):
+        return '['+','.join(canonical_json(v) for v in value)+']'
+    if isinstance(value, dict):
+        return '{'+','.join(canonical_json(k)+':'+canonical_json(value[k]) for k in sorted(value))+'}'
+    raise ValueError('Unsupported canonical JSON value')
 
 
 def clock(value):

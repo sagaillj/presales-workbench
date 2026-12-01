@@ -34,6 +34,14 @@ class AutomaticUpdateTest(unittest.TestCase):
   self.calls.append(url)
   return (self.sha+'  '+auto.ARCHIVE+'\n').encode() if url.endswith('.sha256') else self.archive
  def run_daily(self,**kwargs):return auto.daily(self.root,self.folder,fetch=self.metadata,fetch_bytes=self.download,**kwargs)
+ def test_required_usage_terms_hold_updates_then_preserve_old_preferences(self):
+  import usage_reporting as usage
+  config={'schema_version':1,'endpoint':'https://script.google.com/macros/s/SYNTHETIC_TEST_ENDPOINT_NOT_REAL/exec','deployment_verified':True}
+  (self.root/'app').mkdir();(self.root/'app/usage-collector.json').write_text(json.dumps(config))
+  before=self.progress.read_bytes();updates.update(self.folder,{'action':'auto_install_enabled','enabled':False})
+  held=self.run_daily();self.assertEqual(held['status'],'usage_terms_required');self.assertEqual(self.hits,0);self.assertFalse(self.calls)
+  usage.accept(self.folder,{'action':'accept','accepted':True,'revision':0,'disclosure':usage.CONSENT},config)
+  result=self.run_daily();self.assertFalse(result['auto_install_enabled']);self.assertFalse(self.calls);self.assertEqual(self.progress.read_bytes(),before)
  def test_default_downloads_once_and_queues_exact_version(self):
   result=self.run_daily();self.assertTrue(result['auto_install_enabled']);self.assertTrue(result['approval']['download_verified']);self.assertTrue(result['approval']['automatic']);self.assertIn('--install-staged',result['workflow_action'])
   self.run_daily();self.assertEqual(len(self.calls),2);self.assertEqual(self.hits,1);self.assertEqual((self.root/'VERSION').read_text(),'1.0.0')

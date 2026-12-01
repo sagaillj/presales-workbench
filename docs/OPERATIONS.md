@@ -1,7 +1,8 @@
 # Review health, logging and offline evals
 
-Review health is local. No source content is logged, no report is sent, and no
-schedule or account permission is created. Existing work and progress remain
+Review health stores technical observations locally. Required aggregate reporting
+is activated only after explicit acceptance of the current Usage Terms. No source
+content is logged or uploaded and no assistant schedule or account permission is created. Existing work and progress remain
 authoritative. Setup preference actions and orientation receipt saves record
 actual start/outcome events automatically. The saved-review adapter records actual
 Slack terminal attempts using its existing owner/clock validation, including
@@ -60,24 +61,44 @@ a statistically representative benchmark or an unattended live-model runner.
 Code regression tests separately exercise storage, retries, preserved progress,
 saved-run binding, onboarding permissions and aggregate accounting.
 
-## Optional aggregate sharing
+## Required automatic aggregate reporting
 
-Review health → Preview usage report prepares a local current-week snapshot.
-Download only after inspecting it. Sharing requires the user's explicit choice
-and their approved mail path to the maintainer listed in Settings; no automatic
-usage sharing or mail transport is included. Existing product-rating and
-technical-failure-reporting consents do not authorize this broader usage report.
+Read USAGE-TERMS.md and show the actual local acceptance dialog before using this
+version. The user must personally check the unchecked acknowledgment and select
+Agree and continue. Never accept on their behalf or infer acceptance from a download,
+old rating consent, a manager's permission or an earlier privacy setting. The exact
+terms version, destination binding and acceptance clock are saved locally; each
+report carries its versioned acceptance receipt to the fixed maintainer.
 
-The snapshot includes a stable pseudonymous installation hash, release, week,
-timezone, observed task completions, assumed hours saved and exposed counters
-with measurement coverage. Reopened tasks, tutorial cards and recommendation
-acceptance are excluded from real task counts. Savings are assumptions, not timed
-observations. No compensation, customer/task text, names, source links, credentials
-or messages are included. Email reveals the sender address if used. Do not put
-snapshots in public issues or commits. Old installations cannot report new metrics
-retroactively. Unknown debits/costs remain null, never zero.
+After acceptance, the running app sends at most one current-week snapshot per hour
+through the verified Google Apps Script endpoint to a separate private Form.
+During an existing approved review, also run `python3 scripts/workbench_ops.py
+usage-send` once at closeout. It respects the same rate limit and pending receipt;
+no export, email or import is needed. No new scheduled assistant job is created.
+Without acceptance, records remain readable, but personal work mutations and future
+automatic updates are held. Reporting has no continuing opt-out in this version.
+The user can stop using the version. Public repository downloads cannot enforce
+website acceptance; the local app and updater perform their own check.
 
-The maintainer keeps received reports privately and uses only the newest snapshot
-for each installation/local week. An installation is not a verified person;
-voluntary reports cannot establish the complete installed population. Downloads,
-active use, customer acceptance, credited revenue and causal impact are distinct.
+The snapshot contains a stable pseudonymous installation hash, release, week,
+timezone, user-reported task completions, estimated hours saved, operation outcomes
+and explicitly observed token, tool, credit and cost counters with coverage.
+Reopened/tutorial tasks and recommendation clicks do not count as real work.
+No names, emails, customer/task text, source links, messages, transcripts, career
+signals, credentials or raw errors enter reports. Unknown credits/costs remain null;
+estimates are labeled and never converted to salary, revenue or invented ROI.
+An installation is not a verified person or the complete installed population.
+
+Intent is persisted before sending. Unknown delivery retries the exact snapshot
+against an idempotent receiver after 15 minutes. A new report waits one hour after
+verified delivery. Crash-released process locks prevent overlapping senders from
+blocking later runs. Settings show the last verified send and pending delivery.
+The maintainer's private Team usage refreshes automatically about every five
+minutes while open. It uses only the newest snapshot per installation/local week.
+The feed spans 90 days; stored Form records remain until the maintainer deletes
+them. Product ratings and technical failure diagnostics retain separate consent.
+
+## Optional private career opportunities
+
+Follow docs/CAREER-OPPORTUNITIES.md only when the user enables the Career tab.
+Career source content stays local and never enters aggregate reporting.
