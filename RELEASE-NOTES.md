@@ -1,8 +1,7 @@
-# Workbench v0.9.0
+# Workbench v0.9.1
 
-- Automatically ingest actual terminal review/repair receipts on imports and reopen, without turning polls or elapsed time into failures. Keep an interrupted receipt pending until processed; actual stalled stages require explicit terminal status and clocks.
-- Add recovery checks in Settings that distinguish execution failures, source visibility gaps and steps needing user action. The first failure requires substantive diagnosis, a supported fix/test and an affected-phase rerun; a second failure escalates to deep repair immediately. Suggested plans remain separate from verified repairs.
-- Add optional technical failure reporting to the fixed Workbench maintainer. Reports contain only allowlisted diagnostic metadata, retain uncertain send outcomes and consolidate repeats. New installs start off; an explicitly consented existing mail path can work without a new relay or mail permission.
-- Add resumable Slack read planning with bounded date/conversation partitions, exact message/body/thread evidence, stable closing ID/version checks and a separate fresh final delta. Verified conversation-ID filters also cover group DMs and reject drift to a person-name filter. Missing rows or unreadable bodies remain explicit coverage gaps.
+- Write concise, natural CALL recaps grounded in the actual conversation, with supported contributions, outcomes, limitations and accepted next steps. Remove transcript labels, raw markup and agent bookkeeping.
+- Preserve complete original evidence privately. A read-only quality check binds the exact proposed recap to reviewed source excerpts and explicit editorial review; automated checks do not replace factual review.
+- Apply the same policy during existing daily and daytime reviews. Keep CALL recaps separate from current deal notes, preserve activity metadata and exact saved verification, and retain the approval gate for editing existing CRM bodies.
 
-Private progress, source evidence and existing schedules are preserved. Reporting consent stays separate from product ratings, and no source access, customer sends, CRM writes or public publication is granted by installing this release.
+This patch grants no new source access, CRM writes, communications or schedules. Private evidence and maintainer intake records are excluded from the package.

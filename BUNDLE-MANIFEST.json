@@ -1,5 +1,5 @@
 {
-  "release": "0.9.0",
+  "release": "0.9.1",
   "files": {
     ".agents/skills/presales-daily-closeout/SKILL.md": {
       "sha256": "25172351924c8562b1977b1f8f0728ff4919194708523ff9c1d5ad7fab4baee5",
@@ -46,24 +46,24 @@
       "bytes": 71
     },
     "AGENTS.md": {
-      "sha256": "5bb5ca59f0e08ef713ec707a8aec2e38cbed1df3bb46c3296981157d39e8a5e3",
-      "bytes": 8868
+      "sha256": "e1d52e8b2d0717435e4337a4196ad4d0ea55a3e00c4121e7efb8606a45e7dd56",
+      "bytes": 9586
     },
     "CLAUDE.md": {
       "sha256": "d5b6ebd1266886093726d02b3655777f28ada27cd4eaaaf890d67d415c7f8ea8",
       "bytes": 497
     },
     "PACKAGE-REPORT.json": {
-      "sha256": "d6a48f41e5abbb111460f780c8faabf64dc44b49ea9c125ed75615563a4a17f6",
-      "bytes": 15926
+      "sha256": "8de39c8ca64000ba8a6ddf2796fb3a6e34617142da48d11b2247a014f9b21589",
+      "bytes": 16339
     },
     "README.md": {
       "sha256": "fb1b9b9e147e1105dbd30959faf7047b90e1c09540a22e55dee5b8b0c64f3522",
       "bytes": 8593
     },
     "RELEASE-NOTES.md": {
-      "sha256": "5c2a4b2798da2b79b80481612340378af30aa68a7b05f88c381206e81cbcde23",
-      "bytes": 1498
+      "sha256": "be871025fc686041ba3f14d680079335555849cf9bb62a5f1f2aa8d8a4e19d4d",
+      "bytes": 841
     },
     "SETUP-PROMPT.txt": {
       "sha256": "e5a55a1119205ecfa496563ebd1102f75b6a5f1746a8f275cde02fe1df538f2b",
@@ -86,7 +86,7 @@
       "bytes": 250
     },
     "VERSION": {
-      "sha256": "9d8c94f1ad3ea96b1e2ac4914fda4cb93c76b4a3e0d8cc6dd8976d6c0b227d15",
+      "sha256": "179a5390966e85c2071a87c1b31de13df67460665196f6529f8c4986842f81e5",
       "bytes": 6
     },
     "app/THIRD-PARTY-NOTICES.txt": {
@@ -156,6 +156,10 @@
     "app/call_capture.py": {
       "sha256": "516389665a39c533486ac4ebe7a3f6c6e9c6b56a0244facdf3aa27461f78a0a7",
       "bytes": 2396
+    },
+    "app/call_note_quality.py": {
+      "sha256": "e18ec4e77add511ed7c9b8a6831041f4f20f77a60a22b65fb268c6d4e78f102e",
+      "bytes": 7748
     },
     "app/card-order.js": {
       "sha256": "5e59b7e4d3a12d5ec451d37055776b3cdaf5daaaaea69601be54ef02c4474512",
@@ -338,12 +342,12 @@
       "bytes": 4623
     },
     "automations/daily-closeout.md": {
-      "sha256": "6046414432a2a1e187add4bdbbbbd0b295fcf114d9d5333f60bacac156710db9",
-      "bytes": 6964
+      "sha256": "1e95ec0e71977c5b2568c47f8681054a301b378996ee815fbe3fc18b53e96f2e",
+      "bytes": 7385
     },
     "automations/daytime-check.md": {
-      "sha256": "9d66dbaf0bc693156e8402fb8a43af6281717f995ae3ac5ad9a8b6d52e8a23a0",
-      "bytes": 6944
+      "sha256": "5d17b5015416d86f14ade7e4948113bbd33da42ae0693f803d408aff5062a106",
+      "bytes": 7365
     },
     "automations/weekly-qci.md": {
       "sha256": "3c89b4a71c7bffb5709a2d99fb1443583b62e71cd0fa93ce033f4f08cf550928",
@@ -358,8 +362,12 @@
       "bytes": 3394
     },
     "docs/CALL-HYGIENE.md": {
-      "sha256": "2bfcfede8c9f37dd436048d2d95bc8f25c7d061a702baa9c9f415076e4dd1d59",
-      "bytes": 4488
+      "sha256": "739efc12815a7b5fa604f95a583fe57618c2bb9b7bbe729b1ce3063732a0d236",
+      "bytes": 4657
+    },
+    "docs/CALL-NOTES.md": {
+      "sha256": "d623cca14515aa030a46dc3f2cf359c418333b98fdfefd2ec86dddb95d5e525d",
+      "bytes": 3971
     },
     "docs/CONTRIBUTING.md": {
       "sha256": "5abad371a29f79b2ceec9a7f8d966af694ad047cf471b12ce9e51902dc868dc8",
@@ -441,6 +449,10 @@
       "sha256": "7af33890155d026eda58ed9c226a196ecf31ca0a4a91cb3730dad5810854b021",
       "bytes": 3216
     },
+    "scripts/check_call_note_quality.py": {
+      "sha256": "1070a12519488189d589e08b3b5b9e69579ef2a0a746d3fba2fc7dd185d9ca94",
+      "bytes": 597
+    },
     "scripts/check_deal_note_quality.py": {
       "sha256": "19f27a98562e0554b1cd29709826faf1a5900a978b5b2e38a121a6b2ca164617",
       "bytes": 636
@@ -484,6 +496,10 @@
     "scripts/test_cadence_settings.cjs": {
       "sha256": "94c926baba6d45b6e41cbfb3a5d3871c75b5a65b8a5aedfe4302fa78419fa7af",
       "bytes": 7439
+    },
+    "scripts/test_call_note_quality.py": {
+      "sha256": "900c1f37a9e9d901274689a6b32daee97c1e9dbfde4c7760c7fa07ab4255613a",
+      "bytes": 5417
     },
     "scripts/test_card_order.cjs": {
       "sha256": "abfae031dbaaf41ac5dbe2efb9a60785d534c52a5d5456571e8e9b668d474c50",

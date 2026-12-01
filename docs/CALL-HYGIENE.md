@@ -9,7 +9,7 @@ Use the calendar occurrence’s exact start when available; otherwise use the re
 
 ## Preserve the source and save correctly
 
-For Granola, start the body with the actual transcript link in the form `Chat with meeting transcript: https://notes.granola.ai/t/<actual-meeting-id>`, then preserve the provided summary/headings/bullets/wording. Never invent the link. Use equivalent source links and faithful notes for other systems. Put synthesis separately from the raw source note.
+Follow [CALL-NOTES.md](CALL-NOTES.md). Preserve the complete original summary/transcript and exact clocks privately, then publish 1 to 6 source-grounded natural sentences or brief parallel points in the CALL body, usually 3 to 6 when warranted and never padded. Remove speaker/person markup, UUID headers, filler and operational bookkeeping. Keep material uncertainty and accepted next steps faithful. One useful original link is optional. This supersedes older verbatim-paste defaults; no new write authority is granted.
 
 Use a customer-facing call type for customer discovery, technical calls or demos, and the proper internal prep/team-sync type for internal deal work. Resolve valid option values from the connected portal, not a guessed enumeration.
 
