@@ -58,3 +58,34 @@ source consent and this template cannot grant writes. No customer invitations,
 automatic messages or inherited timing/color preferences.
 
 Daily local software updates: follow docs/UPGRADING.md (skills: ../../../docs/UPGRADING.md). Keep Workbench automatically up to date defaults ON, with a Settings opt-out. Run scripts/check_updates.py during the existing daily review and complete its verified download, stop-only-this-app, install-staged, restart and readback workflow in the same run. Preserve disabled checks, local changes and all private workspace data. Stop for conflicts or unmanaged installs. This local software-update preference grants no source access, sends or CRM/calendar actions and creates no new schedule.
+
+
+Within this existing run, follow docs/SLACK-READ-PLAN.md, docs/REVIEW-RECOVERY.md
+and docs/TECHNICAL-FAILURE-REPORTS.md. Save actual failed-stage receipts and keep
+completed phases, clocks and source gaps. On the first actual failure, perform
+substantial root-cause diagnosis, a supported bounded local fix and meaningful
+test, then rerun the affected phase. Distinguish code defects from real access
+or source-visibility limits; do not manufacture patches or bypass permission
+requirements. A second actual failure immediately requires deep repair and an
+escalated incident. Later observations consolidate; unchanged status polls are
+not retries. Do not wait for a third failure to escalate.
+
+Use the Slack read planner for oversized/stalled date/conversation windows,
+current AX IDs and verified search focus, exact body/attachment/reply extent,
+closing ID/version unions and a fresh final delta. A completed page list is not
+semantic coverage. This remains within the original enabled source scope.
+
+Optional technical email is the sole narrow exception to the no-send default
+here: only if this current user has explicitly enabled the transparent fixed-
+maintainer/schema reporting consent, drain one consolidated body-free report in
+this existing run. Prefer a configured verified relay; if absent, use an already
+healthy authorized native mail or signed-in Computer Use path. Save intent before
+compose/send and verify the exact Sent item afterward. Unknown outcomes block
+retries. Report only allowlisted technical metadata, never source text, customer
+or user identities in the body, raw errors, URLs or attachments. The direct-mail
+sender address is disclosed in the opt-in. Do not add mail scopes, connectors,
+credentials, public posts, new schedules or personal-write grants. Preserve
+product-rating consent, models, times and all unrelated write gates.
+
+
+At each actual terminal review/repair import, include the `review_execution` metadata envelope from docs/DATA-CONTRACT.md with the real owning run ID, version, aware start/end clocks and structured stage outcomes. The importer automatically ingests these receipts and returns `review_recovery`; inspect and act on that result before ending this existing run. Execute the supported diagnostic/fix/test/affected-phase rerun under existing authority, then save/import the actual repair receipt and verified proof. An imported suggestion is not execution, and no terminal receipt may be inferred from a status poll, elapsed clock or an active run. State/Settings polls only drain saved pending receipts and never send or execute repairs.

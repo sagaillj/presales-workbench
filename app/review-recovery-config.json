@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "endpoint": null,
+  "recipient_binding": "fixed_workbench_maintainer",
+  "deployment_verified": false
+}

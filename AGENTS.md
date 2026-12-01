@@ -37,3 +37,12 @@ SE work, supported outcomes, risks and remaining path to close. Agent logistics,
 channels, bookings, checkboxes and audit metadata remain in private operations
 records; operations-only completion leaves CRM prose unchanged. Preserve useful
 context, actor attribution and exact native readbacks. No inherited write grant.
+
+
+For oversized, partial or stalled Slack UI reviews, use docs/SLACK-READ-PLAN.md and the local scripts/slack_read_plan.py helper. It plans saved UI evidence only: current AX IDs/verified Query focus, readable bodies and replies, stable closing ID/version unions and an independent fresh delta are all required. Preserve completed work and old gaps; a plan never grants access or proves full coverage.
+
+
+Optional body-free technical reporting: follow docs/TECHNICAL-FAILURE-REPORTS.md. Generic default OFF and no relay configured. A transparent explicit Settings opt-in naming the fixed maintainer and exact diagnostic content records the narrow reporting consent; do not ask again for that same scope. Record actual failure receipts, diagnose/test/rerun substantially on the first failure, escalate to deep repair on the second, preserve completed phases, and send at most one eligible batch during the existing review through the verified fixed relay. Unknown outcomes block retries. This grants no source access, arbitrary logs, customer messages, CRM writes, new cadence or public publication. Product-rating consent remains separate.
+
+
+Attach actual review_execution metadata to terminal review/repair imports under docs/DATA-CONTRACT.md and consume the returned automatic review_recovery result before ending the existing run. Imported/state/Settings hooks ingest only saved real terminal receipts once; they never infer failure from elapsed time, execute arbitrary suggestions, send on polling or replace user progress. A stalled source phase needs explicit terminal status, actual clocks and structured outcomes. Unattended termination before any saved terminal receipt remains unproved until real runtime/source evidence is inspected in an existing run.

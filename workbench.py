@@ -26,6 +26,8 @@ from compensation import catalog_payload, preset_from_verified_profile
 import product_feedback
 import workbench_updates
 import runtime_lock
+import failure_reporting
+import review_recovery_adapter
 from time_savings import savings_summary
 if (ROOT/'VERSION').exists():
     product_feedback.VERSION=(ROOT/'VERSION').read_text().strip()
@@ -130,7 +132,55 @@ class Store:
             state['orientation_status']=orientation.orientation_status(profile)
             state['schedule_status']=orientation.schedule_status(profile)
             state['schedule_note']=state['schedule_status']['note']
+            state['review_recovery']=self.sync_review_recovery()
             return state
+    def sync_review_recovery(self):
+        """Ingest only actual saved review receipts. Reads/polls never send or repair."""
+        empty={'state':'not_recorded','external_write_performed':False,'source_coverage_complete':False,'review_complete':False}
+        if self.mode!='personal':return empty
+        pending=self.folder/'review-executions/pending';processed=self.folder/'review-executions/processed'
+        status_path=self.folder/'review-recovery-sync.json'
+        if any(path.is_symlink() for path in [pending.parent,pending,processed,status_path]):
+            return {**empty,'state':'invalid_saved_receipt'}
+        if not pending.exists() or not any(pending.glob('*.json')):return read_json(status_path,empty)
+        lock=self.folder/'.review-recovery-ingestion.lock'
+        try:descriptor=os.open(lock,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600)
+        except FileExistsError:return {**empty,'state':'writer_contention'}
+        try:
+            os.write(descriptor,json.dumps({'pid':os.getpid(),'created_at':utcnow()}).encode());os.close(descriptor);result=read_json(status_path,empty)
+            for path in sorted(pending.glob('*.json')):
+                try:
+                    if path.is_symlink():raise ValueError('Saved review receipt cannot be a symlink')
+                    receipt=read_json(path)
+                    if hashlib.sha256(json.dumps(receipt,sort_keys=True).encode()).hexdigest()!=path.stem:
+                        raise ValueError('Saved review receipt changed')
+                    result=review_recovery_adapter.sync_saved_review(self.folder,receipt['review'],receipt['run'],receipt.get('version','unknown'))
+                    if result['state']=='ready':
+                        processed.mkdir(parents=True,exist_ok=True);os.replace(path,processed/path.name)
+                except (ValueError,TypeError,KeyError,OSError):result={**empty,'state':'invalid_saved_receipt'}
+            remaining=len(list(pending.glob('*.json')))
+            result={**result,'pending_saved_receipts':remaining}
+            if remaining:result['state']='pending_saved_receipts'
+            if read_json(status_path)!=result:atomic_json(status_path,result)
+            return result
+        finally:lock.unlink(missing_ok=True)
+    def _queue_review_execution(self,receipt,validate_only=False):
+        # This envelope is evidence only. Keep it outside task/view state and
+        # never infer a real attempt from an import time, empty page or toggle.
+        if (not isinstance(receipt,dict) or set(receipt)-{'schema_version','version','review','run'}
+                or receipt.get('schema_version')!=1 or not isinstance(receipt.get('review'),dict)
+                or not isinstance(receipt.get('run'),dict)):
+            raise ValueError('Use the actual review_execution run/review receipt')
+        version=receipt.get('version','unknown')
+        if not isinstance(version,str) or not (version=='unknown' or re.fullmatch(r'\d{1,8}\.\d{1,8}\.\d{1,8}(?:-(?:alpha|beta|rc|dev)\.\d{1,8})?',version)):
+            raise ValueError('Use the actual numeric release version or unknown')
+        if validate_only:return
+        fingerprint=hashlib.sha256(json.dumps(receipt,sort_keys=True).encode()).hexdigest()
+        pending=self.folder/'review-executions/pending'/f'{fingerprint}.json'
+        processed=self.folder/'review-executions/processed'/pending.name
+        if any(path.is_symlink() for path in [pending.parent.parent,pending.parent,processed.parent,pending,processed]):
+            raise ValueError('Saved review receipts cannot use symlinks')
+        if not pending.exists() and not processed.exists():atomic_json(pending,receipt)
     def setup(self,body):
         with self.lock:
             profile=read_json(self.profile_path,read_json(self.root/'profile.example.json'))
@@ -167,12 +217,13 @@ class Store:
             return {'recorded':True,'schedule_status':orientation.schedule_status(saved),'profile':saved,'receipt_fingerprint':fingerprint}
     def import_packet(self,packet):
         if not isinstance(packet,dict):raise ValueError('Import must be a JSON object')
-        bad=set(packet)-STATE_KEYS-{'remove_task_ids'}
+        bad=set(packet)-STATE_KEYS-{'remove_task_ids','review_execution'}
         if bad:raise ValueError('Unsupported import keys: '+', '.join(sorted(bad)))
         if self.mode=='demo':raise ValueError('Use --mode personal to import source-backed work; demo data stays separate')
         remove=packet.get('remove_task_ids',[])
         if not isinstance(remove,list) or any(not isinstance(x,str) for x in remove):raise ValueError('remove_task_ids must be strings')
         with self.lock:
+            if 'review_execution' in packet:self._queue_review_execution(packet['review_execution'],validate_only=True)
             state=read_json(self.state_path);incoming={k:v for k,v in packet.items() if k in STATE_KEYS}
             state=merge(state,incoming)
             if remove:
@@ -182,7 +233,8 @@ class Store:
             atomic_json(self.state_path,state)
             fingerprint=hashlib.sha256(json.dumps(packet,sort_keys=True).encode()).hexdigest()
             atomic_json(self.folder/'imports'/f'{fingerprint}.json',packet)
-            return {'imported':True,'tasks':len(catalog(state)),'fingerprint':fingerprint,'progress_preserved':True}
+            if 'review_execution' in packet:self._queue_review_execution(packet['review_execution'])
+            return {'imported':True,'tasks':len(catalog(state)),'fingerprint':fingerprint,'progress_preserved':True,'review_recovery':self.sync_review_recovery()}
     def progress(self,body):
         spec=importlib.util.spec_from_file_location('task_progress',self.root/'app/task_progress.py');module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
         with self.lock:
@@ -249,6 +301,8 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError as e:return self.send(400,{'error':str(e)})
             self.send_response(302);self.send_header('Location','/?mode='+mode);self.send_header('Content-Length','0');self.send_header('Cache-Control','no-store');self.end_headers();return
         if route=='/api/workbench-update':return self.send(200,workbench_updates.state(self.selected_store().folder))
+        if route=='/api/review-failure-reporting':
+            store=self.selected_store();sync=store.sync_review_recovery();result=failure_reporting.settings(store.folder,read_json(store.root/'app/review-recovery-config.json',{}));result['recovery_ingestion_state']=sync['state'];result['maintainer_email']=read_json(store.root/'app/product-contact.json',{}).get('feedback_email');return self.send(200,result)
         if route=='/api/release':return self.send(200,product_feedback.release_status())
         if route=='/api/automation-features':return self.send(200,automation_preferences.state(read_json(self.server.store.profile_path,self.server.store.profile)))
         if route=='/api/local-changes':
@@ -267,7 +321,7 @@ class Handler(BaseHTTPRequestHandler):
             if derived:profile=deepcopy(profile);profile['compensation']=derived
             return self.send(200,{'profile':profile,'compensation_catalog':catalog,'handoff':onboarding.handoff(profile),'orientation_status':orientation.orientation_status(profile),'schedule_status':orientation.schedule_status(profile)})
         files={'/cadence-settings.js':('app/cadence-settings.js','text/javascript'),'/cadence-settings.css':('app/cadence-settings.css','text/css'),'/demo-prep-settings.js':('app/demo-prep-settings.js','text/javascript'),'/demo-prep-settings.css':('app/demo-prep-settings.css','text/css'),'/reply-links.js':('app/reply-links.js','text/javascript'),'/reply-cards.css':('app/reply-cards.css','text/css'),'/branding/slack-icon.svg':('app/branding/slack-icon.svg','image/svg+xml'),'/branding/gmail-icon.svg':('app/branding/gmail-icon.svg','image/svg+xml'),'/card-order.js':('app/card-order.js','text/javascript'),'/':('app/index.html','text/html; charset=utf-8'),'/completion.js':('app/completion.js','text/javascript'),'/favicon.svg':('app/favicon.svg','image/svg+xml'),'/favicon.ico':('app/favicon.svg','image/svg+xml'),'/branding/hubspot-sprocket.svg':('app/branding/hubspot-sprocket.svg','image/svg+xml'),'/branding/workbench-hammock.png':('app/branding/workbench-hammock.png','image/png')}
-        for asset in ['task-archive.js','task-archive.css','metrics-focus.js','metrics-focus.css','coaching-focus.js','coaching-focus.css','header-details.js','workbench-updates.js','insight-views.js','insight-views.css','header-variants.css','appearance.js','product-feedback.js','product-feedback.css','presentation.js','automation-settings.js','automation-settings.css','local-changes.js']:
+        for asset in ['task-archive.js','task-archive.css','metrics-focus.js','metrics-focus.css','coaching-focus.js','coaching-focus.css','header-details.js','workbench-updates.js','insight-views.js','insight-views.css','header-variants.css','appearance.js','product-feedback.js','product-feedback.css','presentation.js','automation-settings.js','automation-settings.css','local-changes.js','review-recovery.js','review-recovery.css']:
             files['/'+asset]=('app/'+asset,'text/javascript; charset=utf-8' if asset.endswith('.js') else 'text/css; charset=utf-8')
         files['/branding/lexend-deca.ttf']=('app/branding/lexend-deca.ttf','font/ttf')
         if route in files:
@@ -282,7 +336,12 @@ class Handler(BaseHTTPRequestHandler):
             body=json.loads(self.rfile.read(size))
             if not isinstance(body,dict):raise ValueError('Expected object')
             route=urlsplit(self.path).path
-            if route=='/api/workbench-update':result=workbench_updates.update(self.selected_store().folder,body)
+            if route=='/api/review-failure-reporting':
+                store=self.selected_store()
+                with store.lock:
+                    result=failure_reporting.update_settings(store.folder,body,read_json(store.root/'app/review-recovery-config.json',{}))
+                    result['maintainer_email']=read_json(store.root/'app/product-contact.json',{}).get('feedback_email')
+            elif route=='/api/workbench-update':result=workbench_updates.update(self.selected_store().folder,body)
             elif route=='/api/product-feedback':
                 store=self.selected_store();profile=read_json(store.profile_path,store.profile)
                 result=product_feedback.update(store.folder,body,read_json(store.progress_path,{}),read_json(store.root/'app/product-contact.json',{}),profile.get('identity',{}).get('email'),zone=profile.get('organization',{}).get('timezone') or 'UTC')
@@ -341,7 +400,7 @@ def main():
         print(json.dumps(orientation.setup_status(profile),indent=2));return
     if args.command=='doctor':
         profile=read_json(ROOT/'workspace/profile.json',read_json(ROOT/'profile.example.json'))
-        print(json.dumps({'python_supported':sys.version_info>=(3,10),'mode':profile.get('mode'),'identity_verified':profile.get('identity',{}).get('verified',False),'sources':profile.get('sources',{}),'schedules':orientation.schedule_status(profile),'orientation':orientation.orientation_status(profile),'external_transport':'No CRM/message transport. Feedback submits only on your click to the fixed collector; public GitHub metadata checks can be disabled.'},indent=2));return
+        print(json.dumps({'python_supported':sys.version_info>=(3,10),'mode':profile.get('mode'),'identity_verified':profile.get('identity',{}).get('verified',False),'sources':profile.get('sources',{}),'schedules':orientation.schedule_status(profile),'orientation':orientation.orientation_status(profile),'external_transport':'No CRM/message transport. Ratings submit only on your click. Body-free technical failure email reports need explicit opt-in and a verified configured relay; public GitHub metadata checks can be disabled.'},indent=2));return
     store=Store(mode=getattr(args,'mode',None))
     if args.command=='configure':print(json.dumps(store.setup(read_json(Path(args.answers)))));return
     if args.command=='record-orientation':print(json.dumps(store.record_orientation(read_json(Path(args.receipt)))));return

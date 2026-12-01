@@ -76,3 +76,12 @@ claim engagement. Never auto-complete, reject or reactivate support because two
 weeks passed or another team uses that rule. Keep any desired long-term support
 policy personal and explicit. Existing accepted tasks, user edits and completion
 history survive the review.
+
+
+For oversized, partial or stalled Slack UI reviews, use docs/SLACK-READ-PLAN.md and the local scripts/slack_read_plan.py helper. It plans saved UI evidence only: current AX IDs/verified Query focus, readable bodies and replies, stable closing ID/version unions and an independent fresh delta are all required. Preserve completed work and old gaps; a plan never grants access or proves full coverage.
+
+
+Optional body-free technical reporting: follow docs/TECHNICAL-FAILURE-REPORTS.md. Generic default OFF and no relay configured. A transparent explicit Settings opt-in naming the fixed maintainer and exact diagnostic content records the narrow reporting consent; do not ask again for that same scope. Record actual failure receipts, diagnose/test/rerun substantially on the first failure, escalate to deep repair on the second, preserve completed phases, and send at most one eligible batch during the existing review through the verified fixed relay. Unknown outcomes block retries. This grants no source access, arbitrary logs, customer messages, CRM writes, new cadence or public publication. Product-rating consent remains separate.
+
+
+At each actual terminal review/repair import, include the `review_execution` metadata envelope from docs/DATA-CONTRACT.md with the real owning run ID, version, aware start/end clocks and structured stage outcomes. The importer automatically ingests these receipts and returns `review_recovery`; inspect and act on that result before ending this existing run. Execute the supported diagnostic/fix/test/affected-phase rerun under existing authority, then save/import the actual repair receipt and verified proof. An imported suggestion is not execution, and no terminal receipt may be inferred from a status poll, elapsed clock or an active run. State/Settings polls only drain saved pending receipts and never send or execute repairs.

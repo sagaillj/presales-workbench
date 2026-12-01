@@ -1,9 +1,8 @@
-# Workbench v0.8.2
+# Workbench v0.9.0
 
-- Continue one-prompt setup through source readiness, the first complete review, metrics and coaching, with explicit resumable gaps when a login or permission needs the user.
-- Verify Hex identity, reporting month and deal-level credit rather than leaving metrics empty or substituting CRM amounts.
-- Align Settings with General and Automatic work tabs, preserve existing controls and explain safe opt-in defaults.
-- Keep deal notes focused on customer needs, substantive presales work, outcomes, blockers and the path to close; keep agent logistics in private records.
-- Monitor changed evidence on quiet deals within existing reviews without creating speculative work or new schedules.
+- Automatically ingest actual terminal review/repair receipts on imports and reopen, without turning polls or elapsed time into failures. Keep an interrupted receipt pending until processed; actual stalled stages require explicit terminal status and clocks.
+- Add recovery checks in Settings that distinguish execution failures, source visibility gaps and steps needing user action. The first failure requires substantive diagnosis, a supported fix/test and an affected-phase rerun; a second failure escalates to deep repair immediately. Suggested plans remain separate from verified repairs.
+- Add optional technical failure reporting to the fixed Workbench maintainer. Reports contain only allowlisted diagnostic metadata, retain uncertain send outcomes and consolidate repeats. New installs start off; an explicitly consented existing mail path can work without a new relay or mail permission.
+- Add resumable Slack read planning with bounded date/conversation partitions, exact message/body/thread evidence, stable closing ID/version checks and a separate fresh final delta. Verified conversation-ID filters also cover group DMs and reject drift to a person-name filter. Missing rows or unreadable bodies remain explicit coverage gaps.
 
-Existing progress, source gaps, permissions and schedules are preserved. New installs remain unconfigured and external writes remain off until individually authorized.
+Private progress, source evidence and existing schedules are preserved. Reporting consent stays separate from product ratings, and no source access, customer sends, CRM writes or public publication is granted by installing this release.

@@ -56,3 +56,52 @@ bound to its native demo occurrence. Include `automation_feature_id:
 remaining booking action. Store actual saved prep-event readback separately;
 missing source coverage is not proof that a prep is absent. Do not import a
 permission grant or imply that a task toggle creates an event. Follow DEMO-PREP.md.
+
+## Actual review execution and automatic recovery ingestion
+
+Every real review import should include a separate `review_execution` envelope.
+It is stored in private pending/processed review receipts, never merged into
+Customer work, task cards, profile, permissions or task progress:
+
+```json
+{
+  "review_execution": {
+    "schema_version": 1,
+    "version": "0.9.0",
+    "review": {
+      "run_id": "the-actual-owning-review-run",
+      "stage_outcomes": {
+        "slack": {"state": "partial", "recovery_category": "body_unavailable"}
+      }
+    },
+    "run": {
+      "run_id": "the-actual-owning-review-run",
+      "status": "completed_partial",
+      "started_at": "2026-11-30T20:00:00Z",
+      "finished_at": "2026-11-30T20:10:00Z"
+    }
+  }
+}
+```
+
+Replace every example with actual run identity, installed version, aware clocks
+and structured stage outcomes. Missing/unknown facts stay unknown. A report date,
+import timestamp, widget state or elapsed time cannot establish a failed attempt.
+An explicitly terminal `stalled` stage with actual completed clocks is classified
+as an execution failure (`ui_stall`); running/poll markers remain ignored.
+
+The importer automatically calls the saved-review adapter and returns body-free
+`review_recovery` plans/queues. State/Settings reads drain saved pending receipts
+left by interruption or contention, without creating status-poll attempts or
+sending mail. Stable receipts are ingested once; completed task progress stays
+separate. The server never executes a suggested fix or marks coverage complete.
+The already-running assistant review must consume its returned plan, perform
+substantial first-failure diagnosis/fix/test/rerun or second-failure deep repair
+within actual authority, then import the actual repair receipt with its own ID,
+clocks, stage outcomes and verified scoped proof. See REVIEW-RECOVERY.md.
+
+If a process stops before writing any actual terminal receipt, the app cannot
+infer a crash from an old timestamp or silence. A later existing review can
+inspect real source/runtime evidence and record a proved terminal outcome.
+There is no new watchdog, polling loop or schedule. Keep a still-active run as
+its owner rather than inventing a terminal failure or competing writer.

@@ -1,5 +1,5 @@
 {
-  "release": "0.8.2",
+  "release": "0.9.0",
   "files": {
     ".agents/skills/presales-daily-closeout/SKILL.md": {
       "sha256": "25172351924c8562b1977b1f8f0728ff4919194708523ff9c1d5ad7fab4baee5",
@@ -46,24 +46,24 @@
       "bytes": 71
     },
     "AGENTS.md": {
-      "sha256": "71055edda457d2ab987d2e4a650ffdd6f8fbab059d4481a8b81a3d94549e9d16",
-      "bytes": 7105
+      "sha256": "5bb5ca59f0e08ef713ec707a8aec2e38cbed1df3bb46c3296981157d39e8a5e3",
+      "bytes": 8868
     },
     "CLAUDE.md": {
       "sha256": "d5b6ebd1266886093726d02b3655777f28ada27cd4eaaaf890d67d415c7f8ea8",
       "bytes": 497
     },
     "PACKAGE-REPORT.json": {
-      "sha256": "13f408482a088fc73a58afdce7ded90b4a92db97f714ba5ef802d4d9c9cc20fb",
-      "bytes": 13717
+      "sha256": "d6a48f41e5abbb111460f780c8faabf64dc44b49ea9c125ed75615563a4a17f6",
+      "bytes": 15926
     },
     "README.md": {
       "sha256": "fb1b9b9e147e1105dbd30959faf7047b90e1c09540a22e55dee5b8b0c64f3522",
       "bytes": 8593
     },
     "RELEASE-NOTES.md": {
-      "sha256": "3721e4bd0c08cf08c912105eca78901b41b16bd44e912127d75842e343489333",
-      "bytes": 877
+      "sha256": "5c2a4b2798da2b79b80481612340378af30aa68a7b05f88c381206e81cbcde23",
+      "bytes": 1498
     },
     "SETUP-PROMPT.txt": {
       "sha256": "e5a55a1119205ecfa496563ebd1102f75b6a5f1746a8f275cde02fe1df538f2b",
@@ -86,7 +86,7 @@
       "bytes": 250
     },
     "VERSION": {
-      "sha256": "ceb9b2c03afb769df3b1e518520c4e1798e9a3313a1c5ffffcb054fef5d6d6fb",
+      "sha256": "9d8c94f1ad3ea96b1e2ac4914fda4cb93c76b4a3e0d8cc6dd8976d6c0b227d15",
       "bytes": 6
     },
     "app/THIRD-PARTY-NOTICES.txt": {
@@ -193,6 +193,10 @@
       "sha256": "174d0a7dabe48f24b0d682951db9649423fd992414e67d0cee785ca778eed142",
       "bytes": 6293
     },
+    "app/failure_reporting.py": {
+      "sha256": "f6ca2436f6c6217446fb71b7d4da61efa9cb3b90e9819515835d67c0d557c623",
+      "bytes": 10187
+    },
     "app/favicon.svg": {
       "sha256": "7e36fb53082580816f8012a5f062d44b07bc6792a33036a695a940127fe31f92",
       "bytes": 248
@@ -206,8 +210,8 @@
       "bytes": 39854
     },
     "app/index.html": {
-      "sha256": "58e542a2586c00a3317a9417d3a9e6b6933dd9ecc8965deb2a3f327ba02b7133",
-      "bytes": 142002
+      "sha256": "0ba8c6b33e30f5711b53127389c839586d1a246be1ecc57686d37088219dc2e3",
+      "bytes": 142143
     },
     "app/insight-views.css": {
       "sha256": "bca9a9841cab4425ae520a2f6aee1d9e86989f80ea90eafd51f2d5a3ac2d7a79",
@@ -234,8 +238,8 @@
       "bytes": 51288
     },
     "app/onboarding.py": {
-      "sha256": "5e4c804e0bb633f3173fa4dbd4d7951a2d7af4bc3822c13d0700198bd5e854eb",
-      "bytes": 21091
+      "sha256": "f53ee58dd329ea0c54c354e413780d9333b55ea7330a0d026b0a6be2215af210",
+      "bytes": 22362
     },
     "app/orientation.py": {
       "sha256": "095cdf101c13eb63669132a8745a451ac8612101bdabd4cb9cb34760d81ab296",
@@ -269,6 +273,26 @@
       "sha256": "787dee6f24c462263abc1f181942d1bf6220b6204ab7d40d59c3e7d36d2fda76",
       "bytes": 5715
     },
+    "app/review-recovery-config.json": {
+      "sha256": "6ced1080f6ac6fed692f6ad12a00742fa7b58811ca532368b428f31b7514744a",
+      "bytes": 131
+    },
+    "app/review-recovery.css": {
+      "sha256": "41caa8440c63abbfeab8e8ff82879c78aa3979a7d139294182dc738a594ad1d1",
+      "bytes": 909
+    },
+    "app/review-recovery.js": {
+      "sha256": "cc346ce5b7cb4aade1a106e7a90319188b9cf56962b0bc2a81331c344b19e458",
+      "bytes": 6671
+    },
+    "app/review_recovery.py": {
+      "sha256": "061b6456faf6374a03291ff6e38a5f4a5109cd48617c43bf66d315f11866f7da",
+      "bytes": 26097
+    },
+    "app/review_recovery_adapter.py": {
+      "sha256": "aa30806e5b9c83f6d27e52ab9392de9d545682a65443b82b0fad6f5fbc127d42",
+      "bytes": 15520
+    },
     "app/runtime_lock.py": {
       "sha256": "2536d2b83498de9fb13495a70fa49b021dd6c6c82fda9e9c27ef936616233c05",
       "bytes": 1110
@@ -276,6 +300,14 @@
     "app/setup.html": {
       "sha256": "bc6608117646fc33fc86640fc00684e555fbfea5c3115947068c4681fb2d9543",
       "bytes": 289
+    },
+    "app/slack_read_plan.py": {
+      "sha256": "119a6aa2bcff6251055e0acff8e0e9290888b8ba707b6064c4712035834e6058",
+      "bytes": 26209
+    },
+    "app/slack_read_plan_cli.py": {
+      "sha256": "e3d2b3ee3207a7d877740a929d5a12f63f24e55cf12b53c32e43cc2a6a4f2869",
+      "bytes": 3802
     },
     "app/task-archive.css": {
       "sha256": "f3d1ce058858bdda6ed8d66cd95a5a421b9335d6202d9f7a81546be9e5aea07f",
@@ -306,12 +338,12 @@
       "bytes": 4623
     },
     "automations/daily-closeout.md": {
-      "sha256": "a9edb894a19eb2e0688c46003f473e98e0875b45ca68cbd6ed36023d6ecd8e18",
-      "bytes": 4361
+      "sha256": "6046414432a2a1e187add4bdbbbbd0b295fcf114d9d5333f60bacac156710db9",
+      "bytes": 6964
     },
     "automations/daytime-check.md": {
-      "sha256": "c5da3e915ec9cf33cf4cae3bda45d55751ae2ddbd37f31503f7a37123dd78026",
-      "bytes": 4341
+      "sha256": "9d66dbaf0bc693156e8402fb8a43af6281717f995ae3ac5ad9a8b6d52e8a23a0",
+      "bytes": 6944
     },
     "automations/weekly-qci.md": {
       "sha256": "3c89b4a71c7bffb5709a2d99fb1443583b62e71cd0fa93ce033f4f08cf550928",
@@ -334,12 +366,12 @@
       "bytes": 1183
     },
     "docs/DAILY-CLOSEOUT.md": {
-      "sha256": "b2a79f00eeff572fcde3dd166ac43676d15c48cdf35119256003f710a728d990",
-      "bytes": 10197
+      "sha256": "9bb642585b3141d381f39da9c8f20d15097b03bc1a79d5534310e98fac62a7c2",
+      "bytes": 12072
     },
     "docs/DATA-CONTRACT.md": {
-      "sha256": "1719734c6e34822529a6a6278b182f5684b81ed69a89079b739a1a6746f86bd8",
-      "bytes": 5404
+      "sha256": "36eed07bb3e2d239375a039c810ef86cff5245b56b1f2afda1aebd8b8bd353d9",
+      "bytes": 7653
     },
     "docs/DEAL-NOTES.md": {
       "sha256": "04f143536f96ce5e4644bbd58faf7d998e566b093fc9d21715c9bfda7491d6e9",
@@ -358,12 +390,16 @@
       "bytes": 3915
     },
     "docs/ONBOARDING.md": {
-      "sha256": "465a5181da53729c31b83087c1382123f11e733cbb054e96878339386801d886",
-      "bytes": 21598
+      "sha256": "6e1a3c5838fa6d38b0b1b128eabf858e40e40e5ab5e9b23a1d3549ae1a3a5412",
+      "bytes": 22117
     },
     "docs/QCI.md": {
       "sha256": "46a5852aba0ceff2dda2eabd6c3334486558fe9c5a530b80e6789bccdd50b243",
       "bytes": 3383
+    },
+    "docs/REVIEW-RECOVERY.md": {
+      "sha256": "8b5d9a1b4c10e648895c6b0f2f3f1c82ac8a1b9d00fed76b7f1a4fabe1c6038c",
+      "bytes": 10683
     },
     "docs/SCHEDULING.md": {
       "sha256": "9214d1a766700d472e2df3dff4543ed469f9dc810f8c97acab68f77382257022",
@@ -372,6 +408,14 @@
     "docs/SETUP-CONFIG.md": {
       "sha256": "a11625aaed892d57f77e4eada98e9c8fb5f5fc3a4f2652037e07f2538df6d778",
       "bytes": 5038
+    },
+    "docs/SLACK-READ-PLAN.md": {
+      "sha256": "56b87e5f3cf7f1868cc8a09ae85a31bf35de1f8d8e03fffe01fbfd0d60ba89a8",
+      "bytes": 10731
+    },
+    "docs/TECHNICAL-FAILURE-REPORTS.md": {
+      "sha256": "e60dd0f401589a660ce518dbebde841e4c1d87743a867518032ce43078779d28",
+      "bytes": 5703
     },
     "docs/TIME-SAVINGS.md": {
       "sha256": "0086a54d9857c3c9691827354985e6080c94cf430971b2acc80e2f9350ac1515",
@@ -412,6 +456,14 @@
     "scripts/refresh_costs.py": {
       "sha256": "c0da7fe3474b2eb185f475b06e762cce26221f344a1f512f41846ed242b2cc1d",
       "bytes": 2614
+    },
+    "scripts/report_technical_failures.py": {
+      "sha256": "dfbdf5a1e93a9c8bce0c9699251ce4f18b849ea7dc7f7a01cc72225a467bbeb3",
+      "bytes": 745
+    },
+    "scripts/slack_read_plan.py": {
+      "sha256": "b390ff970648c6e237e98074b8558e51331da6498993429255ed32670e466bfe",
+      "bytes": 314
     },
     "scripts/test_appearance.cjs": {
       "sha256": "857c3374a26b5dfd1e51a59cc5a3027e0e7d2f945e3506be237c5906eb1f902f",
@@ -465,6 +517,14 @@
       "sha256": "e2fe98b92c32a5a1af1194f6bb7f93ae1e1ca9c15ed1bccd27234e7066f11ae8",
       "bytes": 4108
     },
+    "scripts/test_failure_reporting.py": {
+      "sha256": "a704176624fa2f4354ac8ef09bbd699fdc7da576c6cf336b002d03e4ed8cfb9a",
+      "bytes": 8397
+    },
+    "scripts/test_failure_reporting_http.py": {
+      "sha256": "131dc5a8b2d3099573bb577c9f679c01d4445c4c29d4c128f43745bf3c9f6150",
+      "bytes": 2497
+    },
     "scripts/test_feedback_collector.cjs": {
       "sha256": "be3d97bc801b1fa9046b2059f59c808c101d2f01f16a7114b33d6b859eb05bc6",
       "bytes": 5489
@@ -489,6 +549,10 @@
       "sha256": "fa61798d0aa9a3bafa0345c99d5bae84c15533805b2d39127a89d474bf82c024",
       "bytes": 11957
     },
+    "scripts/test_recovery_import_hook.py": {
+      "sha256": "9c0fbef4e52b6715fcda7bd161c9e0beadc8681a304087e246968f7067b01116",
+      "bytes": 7492
+    },
     "scripts/test_reply_options.cjs": {
       "sha256": "8f2a40b6eed0f26028ec9dbd70e53f0d0d7bc2420679ec6fda98ffd0c29f807f",
       "bytes": 2917
@@ -497,9 +561,25 @@
       "sha256": "b6f615d1e3382db10d81c208c9207d3ad39e725d3fd478aed2da08571e3991d7",
       "bytes": 1903
     },
+    "scripts/test_review_recovery.py": {
+      "sha256": "3ecbb1b6422829cd564558fb29ab2cfb2cdaaf7e336459d0b53ba3d0fb1e6ce3",
+      "bytes": 18228
+    },
+    "scripts/test_review_recovery_adapter.py": {
+      "sha256": "d3437f26c0faebd93284dde8d991718e21763f5c7ba07dbaf1b91625cc85706f",
+      "bytes": 14922
+    },
+    "scripts/test_review_recovery_ui.cjs": {
+      "sha256": "d43bc876c367bf4ad3dd57c01cfe6904e0eddf9048e8c3dd36b52f5c22f02c8e",
+      "bytes": 5767
+    },
     "scripts/test_setup_continuation.py": {
       "sha256": "b6b7a824ca0d8218217c7e34d0d52703c757ad7fae91929daa2396d29508230d",
       "bytes": 3963
+    },
+    "scripts/test_slack_read_plan.py": {
+      "sha256": "07bd185e9b763cc019ade51b54c065552af66b134a5353d653bda6c2c74bf5a1",
+      "bytes": 16843
     },
     "scripts/test_starter.py": {
       "sha256": "32497c59e0f0e833f9eab958a690ff3d4932e20862db8c74d0add487742b5362",
@@ -529,9 +609,13 @@
       "sha256": "4211fb71a7084332ad45878c16f591fe47b3efb593cb9aeda3621527535e7446",
       "bytes": 4824
     },
+    "scripts/workbench-recovery.py": {
+      "sha256": "4cdd90d2380fd55bb25c0e422e17b15c503c97bce2b870b3d20b9060571ba5a8",
+      "bytes": 3750
+    },
     "workbench.py": {
-      "sha256": "7f2bbc55a84fe3f5b75a66d4f3ff3e69a2e611bd6a2fe4111fd73600d9d655f8",
-      "bytes": 29043
+      "sha256": "a23a528b6a1a8ca5112c8683636a47b49b2e73258c2dc86527dbec92b00e8d8c",
+      "bytes": 34041
     }
   }
 }
