@@ -1,22 +1,16 @@
-# Workbench v0.11.0
+# Workbench v0.11.1
 
-Automatic aggregate usage reporting follows explicit acceptance of versioned Usage
-Terms. The running app reports at most hourly, with the same rate-limited path
-available during an existing approved review. No exports or imports are needed.
-The maintainer dashboard refreshes privately. Reports contain only bounded counts
-and outcomes; messages, customer content, transcripts and career evidence stay
-local. Unknown credits/costs stay unavailable and savings remain estimates.
+Backend activity is recorded automatically in local SQLite: fixed operation names,
+HTTP status, request counts, measured wall time, latency histogram bounds, byte
+counts and recent mutation/failure/reporting traces. The local operations CLI and
+report transport use the same instrumentation. Collection uses no assistant calls.
 
-This version requires personal acceptance before new use and future automatic
-updates. There is no continuing reporting opt-out; existing records stay readable.
-Prior source access, permissions, schedules, edits and update preferences persist.
-Ratings and technical diagnostics retain their separate consent choices.
+Review health exposes these details separately from business operations and task
+completions. Polling does not inflate work counts. No paths/queries, source bodies,
+identities, credentials or raw errors are recorded. Detailed traces stay local;
+the accepted aggregate-report payload remains unchanged. Logging failures preserve
+business outcomes and show an explicit coverage warning. Existing user data,
+acceptance, permissions, schedules and customizations remain intact.
 
-The optional Career tab surfaces internal roles from approved sources and supported
-career/work signals, with original evidence, posting freshness and coverage gaps.
-Saved/dismissed choices persist. No HR eligibility inference, applications or sends.
-
-Reliability checks cover retry deduplication, interrupted senders, destination-bound
-acceptance, private reads, content exclusion, preserved state and updater gating.
-The public repository does not gate downloads; the official site's access hold
-remains unchanged.
+Provider tokens, credits and cost require actual attributable observations. This
+instrumentation does not claim visibility into assistant tools outside Workbench.

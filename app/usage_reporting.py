@@ -141,7 +141,9 @@ def dispatch(folder, config, progress, version, zone='UTC', *, post=None, observ
                 if post is None:
                     from product_feedback import post_feedback
                     post = post_feedback
-                receipt = post(config['endpoint'], pending['envelope'])
+                import backend_metrics
+                receipt = backend_metrics.transport(folder,'usage_delivery',post,config['endpoint'],pending['envelope'],
+                    lambda value:isinstance(value,dict) and value.get('accepted') is True and value.get('report_id')==pending['envelope']['report']['report_id'])
                 if not isinstance(receipt, dict) or set(receipt) != {'schema_version', 'accepted', 'report_id', 'duplicate'} or receipt.get('schema_version') != 1 or receipt.get('accepted') is not True or receipt.get('report_id') != pending['envelope']['report']['report_id'] or type(receipt.get('duplicate')) is not bool:
                     raise ValueError('Unverified aggregate receipt')
             except Exception:

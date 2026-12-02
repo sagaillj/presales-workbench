@@ -48,41 +48,43 @@ def main(default_folder, suite_path, maintainer=False):
         intake.add_argument('report', type=Path)
         commands.add_parser('team-usage')
     args = parser.parse_args()
-    if args.command in {'start', 'heartbeat', 'finish'}:
-        measurements = json.loads(args.measurements.read_text()) if getattr(args, 'measurements', None) else {}
-        if not isinstance(measurements, dict) or set(measurements)-{'metrics', 'gates'}:
-            raise ValueError('Measurements may contain only metrics and gates')
-        row = operations.event(args.run, args.attempt, args.workflow, args.phase,
-                               'started' if args.command == 'start' else 'heartbeat' if args.command == 'heartbeat' else args.state,
-                               operations.now().isoformat(), args.version, **measurements)
-        operations.record_many(args.folder, [row])
-        result = operations.health(args.folder)
-    elif args.command == 'record':
-        packet = json.loads(args.receipt.read_text())
-        operations.record_many(args.folder, packet if isinstance(packet, list) else [packet])
-        result = operations.health(args.folder)
-    elif args.command == 'status':
-        result = operations.health(args.folder)
-    elif args.command == 'eval-prompt':
-        result = review_evals.prompt(review_evals.load_suite(suite_path))
-    elif args.command == 'usage-send':
-        import usage_reporting
-        from product_feedback import VERSION
-        config=usage_reporting.read(Path(__file__).parent/'usage-collector.json',{})
-        progress=usage_reporting.read(args.folder/'progress.json',{})
-        profile=usage_reporting.read(args.folder/'profile.json',usage_reporting.read(args.folder.parent/'profile.json',{}))
-        zone=profile.get('organization',{}).get('timezone') or 'UTC'
-        result=usage_reporting.dispatch(args.folder,config,progress,VERSION,zone)
-    elif args.command in {'career-import','career-status'}:
-        import career_opportunities
-        result=career_opportunities.import_packet(args.folder,json.loads(args.packet.read_text())) if args.command=='career-import' else career_opportunities.summary(args.folder)
-    elif args.command == 'eval':
-        result = review_evals.evaluate(review_evals.load_suite(suite_path), json.loads(args.candidate.read_text()), candidate_label=args.label)
-        save(args.folder/'operation-evals'/f"{result['candidate_digest']}.json", result)
-        save(args.folder/'operation-evals.json', result)
-    else:
-        import usage_intake
-        result = usage_intake.ingest(args.folder, json.loads(args.report.read_text())) if args.command == 'ingest-usage' else usage_intake.summary(args.folder)
-    print(json.dumps(result, indent=2, allow_nan=False))
-    if args.command == 'eval' and not result['promotion_allowed']:
-        raise SystemExit(1)
+    import backend_metrics
+    with backend_metrics.cli(args.folder,args.command):
+        if args.command in {'start', 'heartbeat', 'finish'}:
+            measurements = json.loads(args.measurements.read_text()) if getattr(args, 'measurements', None) else {}
+            if not isinstance(measurements, dict) or set(measurements)-{'metrics', 'gates'}:
+                raise ValueError('Measurements may contain only metrics and gates')
+            row = operations.event(args.run, args.attempt, args.workflow, args.phase,
+                                   'started' if args.command == 'start' else 'heartbeat' if args.command == 'heartbeat' else args.state,
+                                   operations.now().isoformat(), args.version, **measurements)
+            operations.record_many(args.folder, [row])
+            result = operations.health(args.folder)
+        elif args.command == 'record':
+            packet = json.loads(args.receipt.read_text())
+            operations.record_many(args.folder, packet if isinstance(packet, list) else [packet])
+            result = operations.health(args.folder)
+        elif args.command == 'status':
+            result = operations.health(args.folder)
+        elif args.command == 'eval-prompt':
+            result = review_evals.prompt(review_evals.load_suite(suite_path))
+        elif args.command == 'usage-send':
+            import usage_reporting
+            from product_feedback import VERSION
+            config=usage_reporting.read(Path(__file__).parent/'usage-collector.json',{})
+            progress=usage_reporting.read(args.folder/'progress.json',{})
+            profile=usage_reporting.read(args.folder/'profile.json',usage_reporting.read(args.folder.parent/'profile.json',{}))
+            zone=profile.get('organization',{}).get('timezone') or 'UTC'
+            result=usage_reporting.dispatch(args.folder,config,progress,VERSION,zone)
+        elif args.command in {'career-import','career-status'}:
+            import career_opportunities
+            result=career_opportunities.import_packet(args.folder,json.loads(args.packet.read_text())) if args.command=='career-import' else career_opportunities.summary(args.folder)
+        elif args.command == 'eval':
+            result = review_evals.evaluate(review_evals.load_suite(suite_path), json.loads(args.candidate.read_text()), candidate_label=args.label)
+            save(args.folder/'operation-evals'/f"{result['candidate_digest']}.json", result)
+            save(args.folder/'operation-evals.json', result)
+        else:
+            import usage_intake
+            result = usage_intake.ingest(args.folder, json.loads(args.report.read_text())) if args.command == 'ingest-usage' else usage_intake.summary(args.folder)
+        print(json.dumps(result, indent=2, allow_nan=False))
+        if args.command == 'eval' and not result['promotion_allowed']:
+            raise SystemExit(1)

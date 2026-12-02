@@ -31,6 +31,7 @@ import review_recovery_adapter
 import operations
 import review_evals
 import usage_reporting
+import backend_metrics
 import career_opportunities
 from time_savings import savings_summary
 if (ROOT/'VERSION').exists():
@@ -286,7 +287,10 @@ class Store:
                     if not any(x['id']==item['id'] for x in practices):practices.append(item);atomic_json(self.folder/'adopted-practices.json',practices)
             return state['weekly_suggestions']
 
-class Handler(BaseHTTPRequestHandler):
+class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
+    def metrics_folder(self):
+        store=self.selected_store()
+        return store.folder if store.mode=='personal' else None
     def log_message(self,*args):pass
     def send(self,status,value,mime='application/json; charset=utf-8'):
         body=value if isinstance(value,bytes) else json.dumps(value).encode()
@@ -315,7 +319,7 @@ class Handler(BaseHTTPRequestHandler):
             store=self.selected_store()
             try:
                 store.sync_review_recovery()
-                return self.send(200,{'health':operations.health(store.folder),'evals':review_evals.status(store.folder),'maintainer':False,'onboarding':orientation.orientation_status(read_json(store.profile_path,store.profile))})
+                return self.send(200,{'health':operations.health(store.folder),'evals':review_evals.status(store.folder),'maintainer':False,'backend':backend_metrics.summary(store.folder),'onboarding':orientation.orientation_status(read_json(store.profile_path,store.profile))})
             except (OSError,ValueError,__import__('sqlite3').Error):return self.send(503,{'error':'Operations history is unavailable; work and progress are preserved.'})
         if route=='/api/operations/report':
             store=self.selected_store()

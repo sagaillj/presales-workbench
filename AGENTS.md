@@ -57,3 +57,5 @@ During approved Slack reviews and onboarding follow docs/OPERATIONS.md. Record a
 ## Required usage acceptance and optional career discovery
 
 Follow USAGE-TERMS.md and docs/OPERATIONS.md. The user personally accepts the current terms through the unchecked local dialog before use; never accept for them or infer acceptance. During existing approved reviews run the rate-limited `python3 scripts/workbench_ops.py usage-send` at closeout. No new cadence or source permission. For enabled Career, follow docs/CAREER-OPPORTUNITIES.md, preserve decisions and source gaps, and keep all evidence local.
+
+New backend actions must use the local content-free metrics entry points in docs/OPERATIONS.md. Preserve task/source fidelity, distinguish polls from work and record actual attributable provider debits only. Logging must not invoke a model, capture source bodies or turn a successful action into a failure.

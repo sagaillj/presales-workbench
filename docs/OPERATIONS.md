@@ -102,3 +102,24 @@ them. Product ratings and technical failure diagnostics retain separate consent.
 
 Follow docs/CAREER-OPPORTUNITIES.md only when the user enables the Career tab.
 Career source content stays local and never enters aggregate reporting.
+
+## Automatic backend detail
+
+The HTTP dispatcher and reporting transport record content-free technical metrics
+locally without an assistant/model call. Local CLI invocations are instrumented
+at their actual entry point. Review health shows fixed operation names, actual
+HTTP/result status, request count, wall time, mean/max and histogram p95 upper
+bound, serialized byte counts and recent mutation/failure/transport traces.
+Polls remain compact counters and never count as tasks, business reviews, model
+calls or verified outcomes. No query strings, arbitrary paths, bodies, headers,
+identities, source content, endpoint credentials or raw exceptions enter storage.
+
+backend-metrics.sqlite3 retains daily counters for 90 days and traces for at most
+7 days/10,000 entries. Storage problems leave business outcomes intact and show
+an incomplete-logging warning. Details stay local and do not expand the accepted
+aggregate-report schema. Review/source proof and user progress remain separate.
+The dashboard cannot observe assistant tools executed outside these entry points
+or infer provider token/credit/USD debits from HTTP counts. Existing start/finish
+receipts and actual attributable provider measurements remain required for that
+coverage. Do not backfill guessed measurements or equate generic backend success
+with successful Slack/source review.

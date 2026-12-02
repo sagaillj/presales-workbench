@@ -1,5 +1,5 @@
 {
-  "release": "0.11.0",
+  "release": "0.11.1",
   "files": {
     ".agents/skills/presales-daily-closeout/SKILL.md": {
       "sha256": "25172351924c8562b1977b1f8f0728ff4919194708523ff9c1d5ad7fab4baee5",
@@ -46,24 +46,24 @@
       "bytes": 71
     },
     "AGENTS.md": {
-      "sha256": "7ef0aed43170e59a5f7b9e9891d0fc32714ce8034b2fe733face6f719a784b24",
-      "bytes": 11463
+      "sha256": "d2700dfa4de45af6640d599f81362d49e26a541c3670ce08ddd6651da850874e",
+      "bytes": 11771
     },
     "CLAUDE.md": {
-      "sha256": "3ec4a964465e234aec94c7ff9c51aaa1f0ba4a5de2135a420eba5351a03ffb1e",
-      "bytes": 1577
+      "sha256": "8d5931957b07bbbcf456bcd9394a6e09452dfa78dbf789f90e393ce30d3610f9",
+      "bytes": 1885
     },
     "PACKAGE-REPORT.json": {
-      "sha256": "e84e211995695db98fdc08333a0526a19752ff6675f2bfb78a2c5133bcac0aa0",
-      "bytes": 18336
+      "sha256": "2a7d5b912c137945bd8424eb25cbad2c3e8128da7102f4c4cd15977832db6354",
+      "bytes": 18648
     },
     "README.md": {
       "sha256": "2297bdb977e5b9975e20ee85a2b921e572840b8a65a5e076f34373544b07b9ad",
       "bytes": 9214
     },
     "RELEASE-NOTES.md": {
-      "sha256": "48410f20b4407051ab3e4d9778861211487f89cbde02b7119f6533385282c4f8",
-      "bytes": 1336
+      "sha256": "22452e84c7b810262d992a6afaba14b30c1e682f996b64722f46a9b69f2bdecd",
+      "bytes": 988
     },
     "SETUP-PROMPT.txt": {
       "sha256": "27ba2de4c1db600a26d1003eddf9a82ce98e3e064e36c79cfab36ea74de510d1",
@@ -90,7 +90,7 @@
       "bytes": 3585
     },
     "VERSION": {
-      "sha256": "795d6bc79574d2aec03ad9cfec404bb95083c9dd210e6521e0d4199772d28d44",
+      "sha256": "fe8b23410c0d9003e70c141ca726f3c669bbc0bf7e3acb7ba35f23cf7260332b",
       "bytes": 7
     },
     "app/THIRD-PARTY-NOTICES.txt": {
@@ -120,6 +120,10 @@
     "app/automation_preferences.py": {
       "sha256": "81d76e91f1a52026254413dda807cab1642b22197f1ce5191315ce7e058c4405",
       "bytes": 8603
+    },
+    "app/backend_metrics.py": {
+      "sha256": "a93ed91048ec857cf1d6831f9cd6858749b9a74c168e1a7e381c367654efa872",
+      "bytes": 9568
     },
     "app/branding/gmail-icon.svg": {
       "sha256": "826033bfe7bbec90f2beb0ddd5e9f7e65b8469b960cb5272379e93669dfdb631",
@@ -266,16 +270,16 @@
       "bytes": 2462
     },
     "app/operations.js": {
-      "sha256": "5307b97a76dd8e490a35ba4c0e3e13d7404634503f0c1cafe752206903df54e8",
-      "bytes": 14613
+      "sha256": "0abfbf2730ba18ac5254d4563163b5036de129418b03766856ceeeb45f2f62dd",
+      "bytes": 16068
     },
     "app/operations.py": {
       "sha256": "d02f49174cadefcc6c645eb250fca76c0574d741dda00bb5a177541af19ae13f",
       "bytes": 14564
     },
     "app/operations_cli.py": {
-      "sha256": "c8d2b91ba10ae3f18b64cd3bd2eb40b0be49f0c9f1be7ee308d13efe1167b4d0",
-      "bytes": 4965
+      "sha256": "92ce31e276d5ea7efeea832218bec1dd696bafcd724b0337a6cfb14d9ef25eb4",
+      "bytes": 5200
     },
     "app/orientation.py": {
       "sha256": "095cdf101c13eb63669132a8745a451ac8612101bdabd4cb9cb34760d81ab296",
@@ -382,8 +386,8 @@
       "bytes": 4586
     },
     "app/usage_reporting.py": {
-      "sha256": "db1f61d0764e2f624ac2d7aabe67f943cc07c077d254f27ab6796fccd5e248fc",
-      "bytes": 9065
+      "sha256": "e9b23c32d8bd2dd2e22cdf81526a08e6d557f5e95b615c2bb45887379bd0be5f",
+      "bytes": 9315
     },
     "app/workbench-updates.js": {
       "sha256": "1d7fea5ee9b38ccd5591f9c431b306f19eb3eb46cad795ef4c41b668503d120a",
@@ -458,8 +462,8 @@
       "bytes": 23541
     },
     "docs/OPERATIONS.md": {
-      "sha256": "e2b88d0bedc5fd1fa91b499cf0ad2d3eb0d58c5a82fd595417f968c81c6e4e6c",
-      "bytes": 6599
+      "sha256": "9ba3cf73e72e0ab3b2fe35f214e22567186854369e1754e1695ce532e4fd93ed",
+      "bytes": 7952
     },
     "docs/QCI.md": {
       "sha256": "46a5852aba0ceff2dda2eabd6c3334486558fe9c5a530b80e6789bccdd50b243",
@@ -556,6 +560,14 @@
     "scripts/test_automatic_updates.py": {
       "sha256": "b388538cd23c247212e49f9c827f1e605eec2585dc866c7ecb4cca32767fbcda",
       "bytes": 7318
+    },
+    "scripts/test_backend_metrics.py": {
+      "sha256": "27e49cb3a1031d08400c40479af681dbbf3ec2c3ee69b2037251f1b9d435cf98",
+      "bytes": 5211
+    },
+    "scripts/test_backend_panels.cjs": {
+      "sha256": "e49c5d34728db7510e54fce0e6ae2bc14d8aff0b7eba9d04a665c09f478a3c77",
+      "bytes": 804
     },
     "scripts/test_cadence_settings.cjs": {
       "sha256": "94c926baba6d45b6e41cbfb3a5d3871c75b5a65b8a5aedfe4302fa78419fa7af",
@@ -710,8 +722,8 @@
       "bytes": 337
     },
     "workbench.py": {
-      "sha256": "55dd5ac1b5c8c657e856c7acd6f0c68dfe4689f060d43dd774c1924c7ea4ea1c",
-      "bytes": 37190
+      "sha256": "83359cd7257499e7c092c1e70479c16139448d1b22725da1996a31cf6c65c99a",
+      "bytes": 37422
     }
   }
 }
