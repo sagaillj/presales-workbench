@@ -1,7 +1,7 @@
 {
-  "version": "0.12.1",
-  "built_at": "2026-12-02T14:55:09.593371+00:00",
-  "input_fingerprint": "935fe58642087ef868b64de79068ffbf7097dd924dc65393e269b677d7dd9157",
+  "version": "0.12.2",
+  "built_at": "2026-12-02T15:02:40.100792+00:00",
+  "input_fingerprint": "f66e91479971eeffd0b64d5ce77bcb3a4206fc87100e98b3efcaaf5776772f4e",
   "source_files": {
     ".agents/skills/presales-daily-closeout/SKILL.md": "8c33aad349749c009c31b1ef5437ba05b4678ba8fae2b4a6704e9b2924f31c1c",
     ".agents/skills/presales-demo-prep/SKILL.md": "3159cdbdf18450b8c866cc1c411bf63d7f73eaee13f796412696fae56fefcf72",
@@ -24,7 +24,7 @@
     "Start Workbench.command": "3078c753f7bd5499232afbb03a8ea9af548270ced7ffcbbe181c2ca3aedc78ec",
     "USAGE-TERMS.md": "1ca3debe93d72c015b71ed4d8b110dbf8c2e6b08a4851f7331ee436f572e9d21",
     "app/THIRD-PARTY-NOTICES.txt": "f37ba8bc54eab113b3c3b6ab57a339f42d0c8f0edf5039de5f7e9f7a082806d2",
-    "app/appearance.js": "c576f7cd36b1a34d39b5334ae13ec01e2b00ac3de70dd06df7f8cb6d9256e02c",
+    "app/appearance.js": "f24e6d6ff4ab9588ed4320a1943e3674ea0593a407e7172c6710c7f16249b375",
     "app/automatic_updates.py": "8f670692e1e875032d4b7a2cb28eb76f02496f5d5873314d7d8e608ed0834641",
     "app/automation-settings.css": "a98a1b81ea3e4ce5f271d417099fabe13a140e5bb3a05eadd0af2416e39482ea",
     "app/automation-settings.js": "ff7c12e7674b5eef21d40a6e2aee2771bb77de5d0e93d803aeadc363d54f2278",
@@ -149,7 +149,7 @@
     "scripts/refresh_costs.py": "ecb78711bc9f92231002154bd85b3ce82cb416f57ae78757e029a3b59d13fcf0",
     "scripts/report_technical_failures.py": "dfbdf5a1e93a9c8bce0c9699251ce4f18b849ea7dc7f7a01cc72225a467bbeb3",
     "scripts/slack_read_plan.py": "b390ff970648c6e237e98074b8558e51331da6498993429255ed32670e466bfe",
-    "scripts/test_appearance.cjs": "8b216866ece4ccedde983f38d509bf13ea08aece5aecd2e5070d7bcdc34af2f6",
+    "scripts/test_appearance.cjs": "fa335169db342f205adf45d1a5cb32b80445135e52e70d6d17faf2ddc29bd540",
     "scripts/test_archive.cjs": "351f54c47464c1e50e8184b9a6b097c313e20c770baba3519430049d08c1cc93",
     "scripts/test_archive.py": "d5e08e63aed5075aee035430cf0963a463b3573b1246d5ebf6fe840923eb31ad",
     "scripts/test_automatic_updates.py": "37a0460ba3036fb72110ef0013bac68cdabe1b95944abdbc23c85c490fcb21d3",

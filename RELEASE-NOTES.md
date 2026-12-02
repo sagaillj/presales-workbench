@@ -1,6 +1,7 @@
-# Workbench 0.12.1
+# Workbench 0.12.2
 
-- Put the recommended first-setup configuration, GPT-6.1 Sol with High reasoning, at the beginning of the original setup prompt and resumed-setup handoff. Ask once for selection or confirmation when trusted runtime metadata is unavailable; preserve existing confirmations and combine with the initial source-consent question when appropriate.
-- Keep the full setup prompt identical in both start guides. Expose the same read-only recommendation in setup status and a compact General Settings guide. The prompt does not change the active model or global settings. Existing jobs, models, schedules, consent and source permissions stay unchanged.
-- Align the downloadable terms document with the existing 2026-12-01.2 daily-run provider contract. Avoid duplicating its addendum in the rendered terms; preserve legacy schema 1 compatibility. No new reporting scope or acceptance version is introduced.
-- Retain proactive Hex/Computer Use discovery, complete first-review metrics and Coaching checks, safe defaults and customization-preserving automatic updates. Broader team cold-deal rules and public-channel creation remain separate policy decisions.
+Includes the GPT-6.1 Sol / High first-setup guidance shipped in 0.12.1 across the canonical setup prompt, resumed handoff, guides, setup-status and General Settings. Keeps the existing source, schedule and model permissions unchanged.
+
+Fixes the Settings colorway click handler so opening the first-setup help does not match the document colorway attribute, save a colorway or replace the disclosure. Adds a regression test for the accidental ancestor match and normal colorway selection.
+
+Preserves the existing onboarding feedback fixes and current 2026-12-01.2 usage disclosure. Team-wide cold-deal support rules and public-channel creation remain separate policy decisions.

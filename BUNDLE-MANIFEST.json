@@ -1,5 +1,5 @@
 {
-  "release": "0.12.1",
+  "release": "0.12.2",
   "files": {
     ".agents/skills/presales-daily-closeout/SKILL.md": {
       "sha256": "8c33aad349749c009c31b1ef5437ba05b4678ba8fae2b4a6704e9b2924f31c1c",
@@ -54,7 +54,7 @@
       "bytes": 2120
     },
     "PACKAGE-REPORT.json": {
-      "sha256": "942d0dfef422f2979a08723481141fc992ab01ed5259a9b54f135994565e2039",
+      "sha256": "a1db5b8e9e44ecff9c120f8c42a6c577db2f05b83c9712ddf08317ceb92dacee",
       "bytes": 21369
     },
     "README.md": {
@@ -62,8 +62,8 @@
       "bytes": 9214
     },
     "RELEASE-NOTES.md": {
-      "sha256": "515340e23447c21a9217b55b58c9d3bca3ded2f24572bf1ec14b4c3b799f3a2b",
-      "bytes": 1169
+      "sha256": "079425100f5faf04975a3a2f861892f65e0ce7e3e8e1459a9096e50c08ca4e4f",
+      "bytes": 698
     },
     "SETUP-PROMPT.txt": {
       "sha256": "6773682c34a6b4dc9233a8a25df2e3e9183f3feb86f7ac6d3e3b921133857f70",
@@ -90,7 +90,7 @@
       "bytes": 7155
     },
     "VERSION": {
-      "sha256": "f6ee69bf1c4b27a242266ccb5aeb4aa8c8306345b9ebe4ff7335b8c940452b81",
+      "sha256": "f482d06e4ee83158e42999dcf951d5909861dad7e03317deb2b1e2ddd5c46274",
       "bytes": 7
     },
     "app/THIRD-PARTY-NOTICES.txt": {
@@ -98,8 +98,8 @@
       "bytes": 2041
     },
     "app/appearance.js": {
-      "sha256": "c576f7cd36b1a34d39b5334ae13ec01e2b00ac3de70dd06df7f8cb6d9256e02c",
-      "bytes": 7262
+      "sha256": "f24e6d6ff4ab9588ed4320a1943e3674ea0593a407e7172c6710c7f16249b375",
+      "bytes": 7268
     },
     "app/automatic_updates.py": {
       "sha256": "8f670692e1e875032d4b7a2cb28eb76f02496f5d5873314d7d8e608ed0834641",
@@ -598,8 +598,8 @@
       "bytes": 314
     },
     "scripts/test_appearance.cjs": {
-      "sha256": "8b216866ece4ccedde983f38d509bf13ea08aece5aecd2e5070d7bcdc34af2f6",
-      "bytes": 1503
+      "sha256": "fa335169db342f205adf45d1a5cb32b80445135e52e70d6d17faf2ddc29bd540",
+      "bytes": 2652
     },
     "scripts/test_archive.cjs": {
       "sha256": "351f54c47464c1e50e8184b9a6b097c313e20c770baba3519430049d08c1cc93",
