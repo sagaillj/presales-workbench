@@ -4,6 +4,7 @@ Web forms can propose reads and cadence. They cannot grant account access,
 execute installers, create jobs, or record these assistant-only receipts.
 """
 from copy import deepcopy
+from setup_model import recommendation as setup_model_recommendation
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 import json
@@ -298,7 +299,7 @@ def setup_status(profile):
                 'Continue the approved source window through the available supported path. Preserve verified evidence and record exact access or coverage gaps.')
         pending.append({'source':source,'status':row.get('status','not_reviewed'),'details':row.get('details'),'next_action':action})
     schedule=schedule_status(profile)
-    return {'orientation':first,'pending_sources':pending,'unverified_task_ids':first['unverified_task_ids'],
+    return {'first_setup_model':setup_model_recommendation(),'orientation':first,'pending_sources':pending,'unverified_task_ids':first['unverified_task_ids'],
             'recurring_requested':schedule['recurring_requested'],'native_schedule_verified':schedule['enabled'],
             'next_step':('Confirm the bounded source scope in chat; reuse an existing explicit approval.' if not selected else
                          'Resume the pending source windows and task checks, import verified results, then record the updated orientation receipt.' if not first['completed'] else

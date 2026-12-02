@@ -1,9 +1,6 @@
-# Workbench 0.12.0
+# Workbench 0.12.1
 
-- Keep four main tabs: Customer work, Internal work, Coaching and Metrics. Career suggestions appear quietly in Internal work; Archive is available at the bottom of both work lanes.
-- Browse monthly header metrics with an upward-reading month label and hover arrows. The current local month is the default; missing data stays unavailable rather than inheriting last month’s totals.
-- Measure tokens and provider-usage observations only during actual daily-review runs. Setup, onboarding, manual conversations, lifetime totals and account-wide usage are excluded. Run boundaries, heartbeat expiry and coverage limits remain visible.
-- Automatically report accepted, sanitized weekly daily-run aggregates to the fixed maintainer. Native usage dollars and credit estimates stay separate from invoices and observed credit debits. Updated terms require the user’s own acceptance.
-- Install verified stable updates during the existing daily review without per-release approval cards. Preserve private data, completed work and local customizations; show genuine maintenance conflicts in Settings.
-
-No new review schedule, source permissions, CRM authority or messaging access is enabled. Existing progress and saved choices are preserved. Diagnostics lives inside Metrics.
+- Put the recommended first-setup configuration, GPT-6.1 Sol with High reasoning, at the beginning of the original setup prompt and resumed-setup handoff. Ask once for selection or confirmation when trusted runtime metadata is unavailable; preserve existing confirmations and combine with the initial source-consent question when appropriate.
+- Keep the full setup prompt identical in both start guides. Expose the same read-only recommendation in setup status and a compact General Settings guide. The prompt does not change the active model or global settings. Existing jobs, models, schedules, consent and source permissions stay unchanged.
+- Align the downloadable terms document with the existing 2026-12-01.2 daily-run provider contract. Avoid duplicating its addendum in the rendered terms; preserve legacy schema 1 compatibility. No new reporting scope or acceptance version is introduced.
+- Retain proactive Hex/Computer Use discovery, complete first-review metrics and Coaching checks, safe defaults and customization-preserving automatic updates. Broader team cold-deal rules and public-channel creation remain separate policy decisions.

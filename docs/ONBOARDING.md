@@ -1,5 +1,13 @@
 # Codex setup, then straight into Workbench
 
+## Before the first long setup
+
+For the first long setup, select GPT-6.1 Sol in Codex's model picker and set reasoning to High (model ID: gpt-6.1-sol).
+
+Before the long setup, verify the active model and reasoning from trusted runtime metadata when available. If the model or reasoning differs, or cannot be verified, ask me once to select or confirm GPT-6.1 Sol with High reasoning. You may combine that confirmation with the initial bounded-source consent, and reuse a confirmation already given in this chat. This prompt cannot change the active model. Do not edit global Codex model settings or change existing daily-job models, cadence, consent or source permissions.
+
+This is a first-setup recommendation. Read-only `setup-status` reports the same guidance with verification marked not checked; it does not inspect or change the model. The assistant verifies trusted current runtime metadata when available and otherwise bundles one confirmation with the first source-consent question. Preserve existing setup progress and do not repeat an already answered confirmation.
+
 Set up the current user's own Workbench with two or three short checkpoints.
 Orient from approved sources instead of asking for an identity form first. Resume
 saved choices and permissions; do not restart a completed setup or ask twice for

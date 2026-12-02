@@ -106,6 +106,15 @@ def accept(folder, body, config):
         return settings(folder, config)
 
 
+def effective_terms_text(base, state):
+    """Compose current static terms once; retain v2 addenda for older base files."""
+    addendum=state.get('terms_addendum')
+    provider_text=state.get('terms_text')
+    if addendum and not (provider_text and provider_text in base):
+        return base+'\n\n'+addendum
+    return base
+
+
 def require_acceptance(folder, config):
     if not settings(folder, config)['accepted']:
         raise ValueError('usage_terms_required: accept the current usage terms to use this version or install further updates. Existing records remain readable.')

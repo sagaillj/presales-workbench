@@ -312,10 +312,10 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             except ValueError as e:return self.send(400,{'error':str(e)})
             self.send_response(302);self.send_header('Location','/?mode='+mode);self.send_header('Content-Length','0');self.send_header('Cache-Control','no-store');self.end_headers();return
         if route=='/usage-terms':
-            store=self.selected_store();text=(store.root/'USAGE-TERMS.md').read_text();extra=usage_reporting.settings(store.folder,read_json(store.root/'app/usage-collector.json',{})).get('terms_addendum','');return self.send(200,(text+('\n\n'+extra if extra else '')).encode(),'text/plain; charset=utf-8')
+            store=self.selected_store();text=(store.root/'USAGE-TERMS.md').read_text();state=usage_reporting.settings(store.folder,read_json(store.root/'app/usage-collector.json',{}));return self.send(200,usage_reporting.effective_terms_text(text,state).encode(),'text/plain; charset=utf-8')
         if route=='/api/usage-reporting':
             store=self.selected_store();config=read_json(store.root/'app/usage-collector.json',{})
-            result=usage_reporting.settings(store.folder,config);result['workspace_mode']=store.mode;result['terms_text']=(store.root/'USAGE-TERMS.md').read_text()+('\n\n'+result['terms_addendum'] if result.get('terms_addendum') else '');result['maintainer_email']=read_json(store.root/'app/product-contact.json',{}).get('feedback_email');return self.send(200,result)
+            result=usage_reporting.settings(store.folder,config);result['workspace_mode']=store.mode;result['terms_text']=usage_reporting.effective_terms_text((store.root/'USAGE-TERMS.md').read_text(),result);result['maintainer_email']=read_json(store.root/'app/product-contact.json',{}).get('feedback_email');return self.send(200,result)
         if route=='/api/codex-usage':return self.send(200,codex_usage.summary(self.selected_store().folder,week=parse_qs(urlsplit(self.path).query).get('week',[None])[0],zone=read_json(self.server.store.profile_path,self.server.store.profile).get('organization',{}).get('timezone') or 'UTC'))
         if route=='/api/career-opportunities':return self.send(200,career_opportunities.summary(self.selected_store().folder))
         if route=='/api/operations':
