@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "capability": {
+    "schema_version": 2,
+    "enabled": true,
+    "collector_schema": 2,
+    "deployment_verified": true,
+    "terms_version": "2026-12-01.2",
+    "destination_digest": "b0feff0c88415e89a4fef9b6b1af45b80d7744d6e5dca07f25c33c44654923cb"
+  },
+  "verification": {
+    "collector_sha256": "50663179f8809e7699f5ad9ac0b4b7d02c95fcd3186292ad5e2881fe1051e682",
+    "receipt_sha256": "e36c04de828e52cf37aecf921ff130fc25d60023debe9ecaae97c14cb8731ffc",
+    "verified_at": "2026-12-02T01:30:36.778603+00:00",
+    "capability_digest": "a589cdea66a5d89b84deb5feb515141fe777255a5b95c5e78b05b9c4b97d3b51"
+  }
+}

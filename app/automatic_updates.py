@@ -68,6 +68,7 @@ def stage(root,result,fetch_bytes=download):
 def install(root,folder,approval):
     root=Path(root).resolve();version=approval['version'];feedback.version_tuple(version)
     if not (root/'BUNDLE-MANIFEST.json').is_file() or (root/'.git').exists():raise ValueError('Automatic installation requires a managed standalone release, never a development checkout')
+    if updates.local_preview_hold(folder,root):raise ValueError('Local preview is awaiting its requested review and publication; installation is held with all customizations preserved')
     download_dir=root/'workspace/update-downloads'/('v'+version)
     receipt=feedback.read(download_dir/'verified.json',{})
     if receipt.get('release_id')!=approval.get('release_id') or receipt.get('version')!=version:raise ValueError('Staged release identity does not match the queued update')
@@ -97,11 +98,10 @@ def daily(root,folder,*,force=False,fetch=None,fetch_bytes=download,install_now=
             if approval.get('version')==installed and approval.get('status') in {'queued','running','blocked'}:return updates.finish(folder,installed,'installed','Installed VERSION verified on the next daily review.')
             return result
         automatic=result['daily_enabled'] and result['auto_install_enabled']
-        if automatic and approval.get('status')!='running':
-            updates.update(folder,{'action':'approve','version':result['latest']},installed=installed)
-            saved=feedback.read(folder/updates.FILE,{})
-            saved['approval']['automatic']=True;feedback.write(folder/updates.FILE,saved)
-            approval=saved['approval']
+        if automatic:
+            result=updates.queue_automatic(folder,root=root)
+            approval=result.get('approval') or {}
+        if result.get('update_hold'):return result
         if approval.get('automatic') and not automatic:return result
         if approval.get('status') not in {'queued','blocked'}:return result
         try:
@@ -111,6 +111,6 @@ def daily(root,folder,*,force=False,fetch=None,fetch_bytes=download,install_now=
                 outcome=install(root,folder,approval)
                 return {**updates.state(folder,installed=approval['version']), 'installation':outcome}
             saved=feedback.read(folder/updates.FILE,{});saved['approval'].update(status='queued',download_verified=True);feedback.write(folder/updates.FILE,saved)
-            return {**updates.public(saved,root),'workflow_action':'Update downloaded and verified. Without another approval, stop ONLY this Workbench server, run python3 scripts/check_updates.py --install-staged, restart this same installation on its existing URL, and verify VERSION plus saved progress. Record blockers in the single Internal work update card. Do not stop unrelated apps or add source access, schedules or external action grants.'}
+            return {**updates.public(saved,root),'workflow_action':'Update downloaded and verified. Without another approval, stop ONLY this Workbench server, run python3 scripts/check_updates.py --install-staged, restart this same installation on its existing URL, and verify VERSION plus saved progress. Record genuine blockers in Settings update diagnostics, never as normal user work or a manual approval request. Do not stop unrelated apps or add source access, schedules or external action grants.'}
         except Exception as error:
             return updates.finish(folder,approval['version'],'blocked',str(error))

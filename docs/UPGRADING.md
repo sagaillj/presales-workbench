@@ -11,7 +11,7 @@ Overlapping edits stop the upgrade for review. It preserves the
 entire workspace (profile, source approvals, personal state, progress and history)
 and backs up replaced app files under workspace/upgrade-backups. It never grants
 access, installs schedules or sends anything. Restart the existing Workbench and
-verify your version, progress and a request-first card. For a first install use
+verify your version, progress and an existing saved task. For a first install use
 the normal onboarding instead. Keep the prior ZIP for rollback.
 
 ## Daily automatic updates
@@ -20,7 +20,7 @@ Automatic updates are ON by default. During the existing daily review,
 `python3 scripts/check_updates.py` checks the fixed public GitHub release channel
 at most daily, downloads a newer stable release, verifies its checksum, version,
 complete manifest and safe ZIP paths, and queues that exact release. No newer
-version means no download or Internal work card. A network failure leaves the
+version means no download. Normal update status stays quietly in Settings. A network failure leaves the
 current installation in place. No separate schedule is created.
 
 When the command returns `workflow_action`, the assistant completes the update
@@ -29,18 +29,12 @@ this installation's verified server, run `python3 scripts/check_updates.py
 --install-staged`, restart on the existing local URL, and verify VERSION plus saved
 progress. The installer refuses a running app, unmanaged installation or development
 checkout. It uses the local change journal, conflict preflight, backup and rollback
-helper above. Overlapping edits or failed checks leave one Internal work update
-card with the exact blocker. Resolve the blocker and retry; never overwrite edits.
+helper above. Overlapping edits or failed checks remain exact Settings update diagnostics. Resolve the blocker during the existing review and retry; never overwrite edits or turn routine updates into personal tasks.
 An installed receipt records file verification, not proof of restart or UI readback.
 
-Uncheck **Keep Workbench automatically up to date** in Settings to require
-**Approve update** on the single Internal work card instead. This still checks
-GitHub daily but does not download or install without that version approval.
-Turning off automatic release checks also prevents unattended downloads/installs;
-manual Check for updates and exact-version approval remain available.
-Previously disabled daily checks stay disabled. Preferences and the entire private
-workspace, including local customizations, source approvals, schedules and progress,
-are preserved. Update preference changes grant no source access or external actions.
+Explicit acceptance of Workbench terms adopts automatic updates during the existing daily review. A legacy `auto_install_enabled: false` setting is migrated when that policy is explicitly accepted, with prior settings preserved under `update-policy-backups`. Reading Settings never performs this migration. A later deliberate opt-out remains respected; normal pending state never asks for version approval or a copied update request. Legacy exact-version queue APIs remain compatible for existing scripts, but are not the normal user flow. The entire private workspace, local customizations, source approvals, schedules, saved career choices and task progress remain intact. Updates grant no source access, messages or business writes.
+
+An actual local review hold in `data/workbench-local-preview.json` with `active: true` prevents automatic installation until the requested local review and publication are complete. Preserve its reason/provenance, record the hold as diagnostics and continue the business review. Do not fake a version bump or replace a newer private preview with an older published base. Unmanaged or development installations require a verified source-level reconciliation, never a generic installer.
 
 `--check-only` reads metadata only. `--force` refreshes metadata rather than waiting
 for its cache. Legacy `--outcome` reporting remains supported, with exact VERSION

@@ -34,7 +34,7 @@ def source(value):
 
 
 def empty():
-    return {'schema_version': 1, 'revision': 0, 'enabled': False, 'signals': [], 'roles': [],
+    return {'schema_version': 1, 'revision': 0, 'enabled': False, 'desired_hubspot_roles': [], 'signals': [], 'roles': [],
             'decisions': {}, 'coverage': {'state': 'not_reviewed', 'scopes': [], 'checked_at': None}}
 
 
@@ -89,7 +89,7 @@ def import_packet(folder, packet):
 
 @locked
 def update(folder, body):
-    if not isinstance(body, dict) or body.get('action') not in {'enabled', 'decision'}:
+    if not isinstance(body, dict) or body.get('action') not in {'enabled', 'decision', 'preferences'}:
         raise ValueError('Choose a career preference or a role decision')
     path = Path(folder)/'career-opportunities.json'
     saved = read(path, empty())
@@ -99,6 +99,15 @@ def update(folder, body):
         if set(body) != {'action', 'revision', 'enabled'} or type(body['enabled']) is not bool:
             raise ValueError('Choose whether to surface career opportunities')
         saved['enabled'] = body['enabled']
+    elif body['action'] == 'preferences':
+        desired = body.get('desired_hubspot_roles')
+        if (set(body) != {'action', 'revision', 'enabled', 'desired_hubspot_roles'}
+                or type(body['enabled']) is not bool or not isinstance(desired, list)
+                or len(desired) > 12 or any(not isinstance(value, str) or not 1 <= len(value.strip()) <= 160
+                                           or re.search(r'[\x00-\x1f\x7f]', value) for value in desired)):
+            raise ValueError('Choose up to 12 desired HubSpot roles, each at most 160 characters')
+        saved['enabled'] = body['enabled']
+        saved['desired_hubspot_roles'] = list(dict.fromkeys(value.strip() for value in desired))
     else:
         if set(body) != {'action', 'revision', 'role_id', 'decision'} or body['decision'] not in {'interested', 'saved', 'dismissed', 'new'} or body['role_id'] not in {operations.digest([r['employer'], r['url']]) for r in saved['roles']}:
             raise ValueError('Choose an existing role and supported local decision')
@@ -122,20 +131,27 @@ def summary(folder, observed=None):
                         and s['confirmed'] and s['kind'] in {'explicit_goal','demonstrated_work'}]
             manager = [s for s in saved['signals'] if s['kind'] == 'manager_suggestion' and s['source']['url'] == role['source']['url']]
             tentative = [s for s in saved['signals'] if s['kind']=='tentative_interest' and s['topic'].casefold() in {t.casefold() for t in role['topics']}]
-            if not matching and not manager and not tentative:
+            desired = [value for value in saved.get('desired_hubspot_roles', [])
+                       if role['employer'].casefold() == 'hubspot' and value.casefold() in
+                       {role['title'].casefold(), *(topic.casefold() for topic in role['topics'])}]
+            chosen = decision in {'saved', 'interested'}
+            if not matching and not manager and not tentative and not desired and not chosen:
                 continue
             verified = role['verified_open_at']
             fresh = bool(verified and timedelta(0) <= observed-operations.clock(verified) <= timedelta(days=7))
             roles.append({**role, 'id': ident, 'decision': decision,
                           'fit_reasons': list(dict.fromkeys((['Your manager shared this role with you.'] if manager else [])+
                               ['Matches your evidenced '+s['topic']+' work or goal.' for s in matching]+
-                              (['A conversation may suggest interest in '+s['topic']+'. Confirm whether this direction interests you.' for s in tentative] if not matching and not manager else []))),
+                              ['You listed '+value+' as a desired HubSpot role.' for value in desired]+
+                              (['You saved this role for later.' if decision == 'saved' else 'You marked this role as interesting.'] if chosen else [])+
+                              (['A conversation may suggest interest in '+s['topic']+'. Confirm whether this direction interests you.' for s in tentative] if not matching and not manager and not desired else []))),
                           'fit_evidence': [s['source'] for s in matching+tentative],
-                          'interest_confirmation_needed': bool(tentative and not matching and not manager),
+                          'interest_confirmation_needed': bool(tentative and not matching and not manager and not desired),
                           'posting_state': 'open_recently_verified' if fresh else 'recheck_current_posting',
                           'eligibility_state': 'not_assessed',
                           'eligibility_note': 'Confirm internal mobility requirements, tenure, location/work authorization and any good-standing requirement yourself. Workbench does not infer HR standing from QCI, meeting tone or manager feedback.'})
     return {'enabled': saved['enabled'], 'revision': saved['revision'], 'roles': roles,
+            'desired_hubspot_roles': saved.get('desired_hubspot_roles', []),
             'dismissed_count': sum(v == 'dismissed' for v in saved['decisions'].values()),
             'coverage': saved['coverage'], 'private': True, 'external_actions': False,
             'sharing': 'Career signals, excerpts, interests and decisions are local only and excluded from usage reporting.'}

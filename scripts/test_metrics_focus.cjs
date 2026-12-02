@@ -40,3 +40,11 @@ test('forecast freshness suppresses predictions on expired quotes or invalid sna
  const invalid=M.forecastHTML({...f,generated_at:'invalid',rows:[]},range,{actual:0});assert.match(invalid,/Snapshot Unknown/);assert.match(invalid,/Refresh needed/);assert.doesNotMatch(invalid,/NaN/);
  assert.equal(M.forecastHTML(f,{from:'2026-10',through:'2026-10'},{actual:0}),'');
 });
+
+test('month rollover resets legacy selection while current-month navigation retains its source window',()=>{
+ store.set('workbench-metric-range-v1',JSON.stringify({from:'2026-11',through:'2026-11'}));
+ store.set('workbench-metric-range-v2',JSON.stringify({from:'2026-11',through:'2026-11',anchor:'2026-11'}));
+ const d={header_current_month:'2026-12',snapshot:{month:'2026-12',metrics:{calls:{external:1,internal:2},revenue:{month:'2026-12',actual:null}}}};
+ let html=M.render(d,null,'2026-12');assert.match(html,/mf-period-label\"><h2>Dec 2026/);assert.doesNotMatch(html,/mf-period-label\"><h2>Nov 2026/);
+ M.selectSingleMonth('2026-11');html=M.render(d,null,'2026-12');assert.match(html,/mf-period-label\"><h2>Nov 2026/);assert.match(html,/data-metrics-month=\"2026-12\"/);store.clear();
+});

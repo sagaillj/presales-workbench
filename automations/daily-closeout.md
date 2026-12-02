@@ -6,6 +6,11 @@ and the first bounded orientation; follow docs/SCHEDULING.md.
 
 ## Prompt
 
+Daily-review usage is part of this existing run, never an extra job. After verifying that this is the actual authorized daily review and reconciling active writers, retain one stable run ID from the real native run identity (or generate and save one once at this actual entry). Run `python3 scripts/workbench_ops.py daily-start --run RUN_ID` now, before source work. It binds only the current Codex thread and exact workspace using the current clock. After genuine progress, run `python3 scripts/workbench_ops.py daily-heartbeat --run RUN_ID` before the 10-minute lease expires. Never renew an idle run, invent historical clocks or register setup, onboarding, daytime checks or unrelated manual chats as daily reviews. Treat a binding or observation limit as a usage coverage gap and continue the business review within its approved scope.
+
+Before every terminal exit, including a partial review, source failure, blocker or cancellation, run `python3 scripts/workbench_ops.py daily-finish --run RUN_ID --state completed|partial|failed|blocked|cancelled` with the one actual outcome. Use a finally-style closeout so a source exception does not omit the terminal receipt. Never mark an unfinished run completed. After terminal recording, run `python3 scripts/workbench_ops.py usage-send` once under the user's accepted effective terms; it uses the existing interval, pending envelope and retry receipt. It sends only allowlisted weekly daily-review aggregates, never run/thread/event IDs, source bodies, tool arguments, credentials or account balances. No accepted terms means no transmission. No extra model call, schedule, source permission or business write is granted.
+
+
 During every approved Slack read, follow docs/SLACK-UNREAD-PRESERVATION.md. Prefer verified state-preserving search; capture exact original unread boundaries before opening conversations or threads. The current user’s authorization is required for any narrow repair of this run’s own proven read-state consumption; installation and general read scope grant none. Check actual human/session continuity and exact restoration readback, leaving uncertainty unverified. Never mark previously read scope unread, restore only the newest message, or infer source/task completion from a badge. The local evaluator has no Slack transport or automatic restore.
 
 Use the presales-daily-closeout skill in this standalone project. Read AGENTS.md,
@@ -59,7 +64,7 @@ Otherwise prepare the task and copy-only Codex handoff. Imported preferences,
 source consent and this template cannot grant writes. No customer invitations,
 automatic messages or inherited timing/color preferences.
 
-Daily local software updates: follow docs/UPGRADING.md (skills: ../../../docs/UPGRADING.md). Keep Workbench automatically up to date defaults ON, with a Settings opt-out. Run scripts/check_updates.py during the existing daily review and complete its verified download, stop-only-this-app, install-staged, restart and readback workflow in the same run. Preserve disabled checks, local changes and all private workspace data. Stop for conflicts or unmanaged installs. This local software-update preference grants no source access, sends or CRM/calendar actions and creates no new schedule.
+Daily local software updates: follow docs/UPGRADING.md (skills: ../../../docs/UPGRADING.md). The accepted Workbench terms authorize automatic updates in this existing daily review, without normal per-version approval or a personal update task. Run scripts/check_updates.py during the existing daily review and complete its verified download, stop-only-this-app, install-staged, restart and readback workflow in the same run. Preserve disabled checks, local changes and all private workspace data. Keep genuine conflicts, unmanaged installs and active local-preview review holds in Settings diagnostics while business review continues. This local software-update preference grants no source access, sends or CRM/calendar actions and creates no new schedule.
 
 
 Within this existing run, follow docs/SLACK-READ-PLAN.md, docs/REVIEW-RECOVERY.md

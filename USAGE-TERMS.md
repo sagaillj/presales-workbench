@@ -56,3 +56,9 @@ by this version's updater. Older public binaries cannot be retroactively changed
 Public GitHub files remain directly downloadable; this file alone cannot enforce
 a download gate. Official distribution may display this disclosure before its
 download button; access and application gates still require explicit acceptance.
+
+## Automatic updates
+
+Acceptance includes checking for and installing verified stable Workbench releases during your existing daily review, normally at 5:30 PM in your saved local time zone. No additional per-release approval request is needed. Updates verify the fixed official release, checksum and manifest; back up the installation; preserve private workspace data, progress, preferences and local customizations; then verify the saved result after restarting.
+
+A compatibility or verification conflict is recorded as a maintenance diagnostic while the rest of the review continues. A private preview awaiting your review is preserved. This policy does not publish local changes, enable a new schedule, grant new source access or authorize messages or CRM changes. Prior explicit update choices migrate only when you accept the applicable update policy or explicitly enable it.

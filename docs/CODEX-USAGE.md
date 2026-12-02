@@ -1,0 +1,17 @@
+# Daily-review Codex usage
+
+The verified release automatically selects schema 2 daily-review aggregate reporting. Each user still accepts the matching effective disclosure in the existing unchecked terms dialog.
+
+Only actual Workbench daily-review runs are measured. Setup conversations, manual chats, onboarding and account-wide totals are excluded. Legacy whole-chat observations remain private historical diagnostics and are never included in the dashboard or fleet reports. With no measured daily run, the UI shows Not measured yet, not a fabricated zero.
+
+At real review entry, the coordinator records `daily-start --run RUN_ID` using the operations CLI. It verifies the current Codex thread and exact workspace. `daily-heartbeat --run RUN_ID` follows real progress before the 10-minute lease expires; `daily-finish --run RUN_ID --state completed|partial|failed|blocked|cancelled` records the actual terminal outcome. Never infer past runs, register a setup chat as a daily run, renew an idle lease or start an overlapping writer. Expiry and the six-hour hard cap prevent interrupted windows from absorbing later manual work.
+
+The local collector reads only relevant token-count events using byte cursors and ordinary code. It does not invoke a model, read credentials, or persist chat/tool text. Token intervals must be wholly inside a verified daily-run window. The first cumulative observation establishes a baseline and is excluded. Cached input is part of input; reasoning is part of output. Repeated polls do not add counters again. Source-event time and the installation timezone determine the week.
+
+The installed app-bundled CLI exposes read-only `account/usage/read` and `account/rateLimits/read` through app-server, using existing authentication. The current implementation prefers that installed app binary, with PATH fallback. Older unsupported CLIs and unavailable authentication remain explicit gaps; do not change credential stores, start/resume model threads or broaden permissions. Official reference: https://learn.chatgpt.com/docs/app-server . Experimental field availability can change.
+
+Provider native USD is usage, not an invoice. Only observed changes whose two readings fall wholly inside the same daily-run window and reporting week are attributed. Lifetime amounts, account allowance changes and cross-boundary estimates are excluded. Credit estimates remain labeled estimates, and actual credit debits/billed dollars remain unavailable unless the provider supplies them separately.
+
+While the app runs, local sources refresh at most once per minute and native usage at most once per five minutes, bounded to four relevant run chats per cycle. No independent schedule or model job is added. Source checks, pending bytes, run and observation coverage remain visible in Daily review usage inside Metrics and private Team usage.
+
+Shipped app/usage-provider-release.json binds the schema 2 capability to the verified collector destination, terms, deployed code hash and public verification receipt. New and upgraded installations select it automatically even when an old private capability default was false. Only the user accepts the matching new disclosure. Schema 1 consent and exact pending envelopes remain preserved; schema 2 automatically reports allowlisted weekly daily-run aggregates, never thread IDs, bodies, lifetime snapshots, account allowance or inferred invoices. See verification/provider-usage-v0.12.0.json for the actual synthetic end-to-end checks.

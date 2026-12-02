@@ -38,6 +38,14 @@ def main(default_folder, suite_path, maintainer=False):
     commands.add_parser('eval-prompt')
     commands.add_parser('usage-send')
     commands.add_parser('career-status')
+    commands.add_parser('codex-status')
+    binding=commands.add_parser('bind-codex-thread')
+    binding.add_argument('thread_id')
+    for command in ('daily-start','daily-heartbeat','daily-finish'):
+        daily=commands.add_parser(command)
+        daily.add_argument('--run',required=True)
+        if command=='daily-finish':
+            daily.add_argument('--state',required=True,choices=['completed','partial','failed','blocked','cancelled'])
     career=commands.add_parser('career-import')
     career.add_argument('packet',type=Path)
     evaluate = commands.add_parser('eval')
@@ -49,8 +57,27 @@ def main(default_folder, suite_path, maintainer=False):
         commands.add_parser('team-usage')
     args = parser.parse_args()
     import backend_metrics
+    import codex_usage
     with backend_metrics.cli(args.folder,args.command):
-        if args.command in {'start', 'heartbeat', 'finish'}:
+        if args.command in {'daily-start','daily-heartbeat','daily-finish'}:
+            root=Path(default_folder).resolve().parents[1]
+            observation='not_checked'
+            if args.command=='daily-start':
+                result=codex_usage.daily_start(args.folder,args.run,root)
+            elif args.command=='daily-heartbeat':
+                result=codex_usage.daily_heartbeat(args.folder,args.run,root)
+            # Observation failure must never leave a terminal run active or expose
+            # raw provider errors/source text. Expiry still bounds hard termination.
+            try:
+                codex_usage.refresh(args.folder)
+                observation='checked'
+            except Exception:
+                observation='unavailable'
+            finally:
+                if args.command=='daily-finish':
+                    result=codex_usage.daily_finish(args.folder,args.run,root,state=args.state)
+            result={**result,'usage_observation_state':observation}
+        elif args.command in {'start', 'heartbeat', 'finish'}:
             measurements = json.loads(args.measurements.read_text()) if getattr(args, 'measurements', None) else {}
             if not isinstance(measurements, dict) or set(measurements)-{'metrics', 'gates'}:
                 raise ValueError('Measurements may contain only metrics and gates')
@@ -67,6 +94,10 @@ def main(default_folder, suite_path, maintainer=False):
             result = operations.health(args.folder)
         elif args.command == 'eval-prompt':
             result = review_evals.prompt(review_evals.load_suite(suite_path))
+        elif args.command == 'bind-codex-thread':
+            result=codex_usage.register_thread(args.folder,args.thread_id)
+        elif args.command == 'codex-status':
+            result=codex_usage.summary(args.folder)
         elif args.command == 'usage-send':
             import usage_reporting
             from product_feedback import VERSION

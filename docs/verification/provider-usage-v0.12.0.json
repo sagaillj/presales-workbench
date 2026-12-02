@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "service": "workbench_aggregate_usage",
+  "scope": "daily_review_runs_week",
+  "verified_at": "2026-12-02T01:30:36.778603+00:00",
+  "deployment_version": 5,
+  "collector_sha256": "50663179f8809e7699f5ad9ac0b4b7d02c95fcd3186292ad5e2881fe1051e682",
+  "checks": {
+    "submit": true,
+    "duplicate": true,
+    "admin_exact": true,
+    "reject_extra_content": true,
+    "reject_unauthorized_read": true
+  },
+  "synthetic_qa": true,
+  "excluded_from_adoption_metrics": true,
+  "existing_ratings_and_schema1_preserved": true,
+  "new_google_scopes": false,
+  "credentials_source_content_or_user_identifiers_included": false
+}

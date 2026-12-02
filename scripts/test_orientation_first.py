@@ -25,7 +25,9 @@ class OrientationFirstTests(unittest.TestCase):
         for file in app.bundle_files(ROOT):
             target=self.root/file.relative_to(ROOT);target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(file,target)
         self.store=app.Store(self.root,'demo')
-        app.usage_reporting.accept(self.root/'workspace/personal',{'action':'accept','accepted':True,'revision':0,'disclosure':app.usage_reporting.CONSENT},app.read_json(self.root/'app/usage-collector.json'))
+        usage_config=app.read_json(self.root/'app/usage-collector.json')
+        usage_state=app.usage_reporting.settings(self.root/'workspace/personal',usage_config)
+        app.usage_reporting.accept(self.root/'workspace/personal',{'action':'accept','accepted':True,'revision':usage_state['revision'],'disclosure':usage_state['disclosure']},usage_config)
 
     def request(self,**extra):
         return self.store.setup({'action':'orientation_request','sources':DEFAULT_SOURCES,'recurring_requested':True,**extra})

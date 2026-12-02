@@ -61,7 +61,7 @@ def configured(config):
             and bool(re.fullmatch(r'https://script\.google\.com/macros/s/[A-Za-z0-9_-]{15,}/exec', config['endpoint'])))
 
 
-def settings(folder, config):
+def _settings_v1(folder, config):
     current = read(Path(folder)/'usage-reporting.json', {'revision': 0, 'consent': None})
     consent = current.get('consent')
     accepted = (isinstance(consent, dict) and all(consent.get(k) == v for k, v in CONSENT.items())
@@ -74,10 +74,21 @@ def settings(folder, config):
             'last_accepted_at': consent.get('accepted_at') if isinstance(consent, dict) else None,
             'last_sent_at': delivery.get('last_sent_at'), 'pending': bool(delivery.get('pending')),
             'delivery_state': delivery.get('state', 'not_started'),
+            'disclosure': dict(CONSENT),
             'automatic_reporting': bool(accepted), 'opt_out_available': False}
 
 
+def settings(folder, config):
+    import usage_reporting_v2
+    if usage_reporting_v2.enabled(folder, config):
+        return usage_reporting_v2.settings(folder, config)
+    return _settings_v1(folder, config)
+
+
 def accept(folder, body, config):
+    import usage_reporting_v2
+    if usage_reporting_v2.enabled(folder, config):
+        return usage_reporting_v2.accept(folder, body, config)
     if not isinstance(body, dict) or set(body) != {'action', 'accepted', 'revision', 'disclosure'} or body['action'] != 'accept' or body['accepted'] is not True or body['disclosure'] != CONSENT:
         raise ValueError('Explicit acceptance of the current usage disclosure is required')
     with _LOCK, edit_lock(folder,'.usage-preferences.lock'):
@@ -90,6 +101,8 @@ def accept(folder, body, config):
             save(Path(folder)/'usage-reporting.json', {'revision': current['revision']+1,
                  'consent': {**CONSENT, 'method': 'explicit_acceptance', 'accepted_at': operations.now().isoformat(),
                              'destination_digest': operations.digest(config)}})
+        import workbench_updates
+        workbench_updates.adopt_automatic_policy(folder, authority='accepted_terms', terms_version=TERMS_VERSION)
         return settings(folder, config)
 
 
@@ -106,10 +119,17 @@ def installation_key(folder):
 
 def dispatch(folder, config, progress, version, zone='UTC', *, post=None, observed=None):
     """One exact pending snapshot is retried against an idempotent receiver."""
+    # Schema 2 remains off unless its separately reviewed exact capability is on.
+    # Drain an existing v1 intent unchanged before switching reporting contracts.
+    import usage_reporting_v2
+    if (usage_reporting_v2.enabled(folder, config)
+            and not read(Path(folder)/'usage-delivery.json', {}).get('pending')):
+        return usage_reporting_v2.dispatch(folder, config, progress, version, zone,
+                                           post=post, observed=observed)
     observed = observed or operations.now()
     folder = Path(folder)
     with _LOCK:
-        status = settings(folder, config)
+        status = _settings_v1(folder, config)
         if not status['accepted']:
             return {'state': 'acceptance_required', 'sent': False}
         # A process-level lock covers app and existing-review CLI senders.
@@ -137,7 +157,8 @@ def dispatch(folder, config, progress, version, zone='UTC', *, post=None, observ
             save(path, delivery)  # Persist exact intent before network I/O.
             try:
                 # Recheck the exact consent/destination immediately before sending.
-                require_acceptance(folder, config)
+                if not _settings_v1(folder, config)['accepted']:
+                    raise ValueError('Existing schema 1 usage acceptance is required for this pending report')
                 if post is None:
                     from product_feedback import post_feedback
                     post = post_feedback

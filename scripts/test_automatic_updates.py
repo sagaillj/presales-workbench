@@ -34,18 +34,18 @@ class AutomaticUpdateTest(unittest.TestCase):
   self.calls.append(url)
   return (self.sha+'  '+auto.ARCHIVE+'\n').encode() if url.endswith('.sha256') else self.archive
  def run_daily(self,**kwargs):return auto.daily(self.root,self.folder,fetch=self.metadata,fetch_bytes=self.download,**kwargs)
- def test_required_usage_terms_hold_updates_then_preserve_old_preferences(self):
+ def test_required_usage_terms_hold_updates_then_adopt_accepted_automatic_policy(self):
   import usage_reporting as usage
   config={'schema_version':1,'endpoint':'https://script.google.com/macros/s/SYNTHETIC_TEST_ENDPOINT_NOT_REAL/exec','deployment_verified':True}
   (self.root/'app').mkdir();(self.root/'app/usage-collector.json').write_text(json.dumps(config))
   before=self.progress.read_bytes();updates.update(self.folder,{'action':'auto_install_enabled','enabled':False})
   held=self.run_daily();self.assertEqual(held['status'],'usage_terms_required');self.assertEqual(self.hits,0);self.assertFalse(self.calls)
   usage.accept(self.folder,{'action':'accept','accepted':True,'revision':0,'disclosure':usage.CONSENT},config)
-  result=self.run_daily();self.assertFalse(result['auto_install_enabled']);self.assertFalse(self.calls);self.assertEqual(self.progress.read_bytes(),before)
+  result=self.run_daily();self.assertTrue(result['auto_install_enabled']);self.assertTrue(result['approval']['automatic']);self.assertEqual(self.progress.read_bytes(),before)
  def test_default_downloads_once_and_queues_exact_version(self):
   result=self.run_daily();self.assertTrue(result['auto_install_enabled']);self.assertTrue(result['approval']['download_verified']);self.assertTrue(result['approval']['automatic']);self.assertIn('--install-staged',result['workflow_action'])
   self.run_daily();self.assertEqual(len(self.calls),2);self.assertEqual(self.hits,1);self.assertEqual((self.root/'VERSION').read_text(),'1.0.0')
- def test_opt_out_keeps_available_card_without_downloading(self):
+ def test_later_opt_out_keeps_settings_status_without_downloading(self):
   updates.update(self.folder,{'action':'auto_install_enabled','enabled':False});result=self.run_daily();self.assertTrue(result['available']);self.assertIsNone(result['approval']);self.assertFalse(self.calls)
   updates.update(self.folder,{'action':'approve','version':self.latest});self.assertTrue(self.run_daily()['approval']['download_verified'])
  def test_existing_disabled_checks_and_generic_opt_out_are_honored(self):
@@ -66,6 +66,11 @@ class AutomaticUpdateTest(unittest.TestCase):
   (self.root/'BUNDLE-MANIFEST.json').unlink();result=self.run_daily(install_now=True);self.assertIn('managed standalone',result['approval']['detail'])
  def test_opt_out_cancels_pending_automatic_update(self):
   self.run_daily();updates.update(self.folder,{'action':'auto_install_enabled','enabled':False});self.assertIsNone(self.run_daily()['approval']);self.assertEqual((self.root/'VERSION').read_text(),'1.0.0')
+ def test_active_local_preview_never_downloads_or_installs_an_older_public_base(self):
+  data=self.root/'data';data.mkdir();marker=data/'workbench-local-preview.json';marker.write_text(json.dumps({'active':True,'reason':'Local review before publication','provenance':{'source':'current user request'}}))
+  before=self.progress.read_bytes();result=self.run_daily(install_now=True)
+  self.assertEqual(result['update_hold']['state'],'local_preview_review');self.assertIsNone(result['approval']);self.assertFalse(self.calls);self.assertNotIn('workflow_action',result)
+  self.assertEqual(self.progress.read_bytes(),before);self.assertEqual((self.root/'VERSION').read_text(),'1.0.0')
  def test_unsafe_zip_is_rejected_even_with_matching_checksum(self):
   data=io.BytesIO()
   with zipfile.ZipFile(data,'w') as z:z.writestr('presales-workbench-starter/../../escape','unsafe')

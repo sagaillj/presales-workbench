@@ -1,16 +1,9 @@
-# Workbench v0.11.1
+# Workbench 0.12.0
 
-Backend activity is recorded automatically in local SQLite: fixed operation names,
-HTTP status, request counts, measured wall time, latency histogram bounds, byte
-counts and recent mutation/failure/reporting traces. The local operations CLI and
-report transport use the same instrumentation. Collection uses no assistant calls.
+- Keep four main tabs: Customer work, Internal work, Coaching and Metrics. Career suggestions appear quietly in Internal work; Archive is available at the bottom of both work lanes.
+- Browse monthly header metrics with an upward-reading month label and hover arrows. The current local month is the default; missing data stays unavailable rather than inheriting last month’s totals.
+- Measure tokens and provider-usage observations only during actual daily-review runs. Setup, onboarding, manual conversations, lifetime totals and account-wide usage are excluded. Run boundaries, heartbeat expiry and coverage limits remain visible.
+- Automatically report accepted, sanitized weekly daily-run aggregates to the fixed maintainer. Native usage dollars and credit estimates stay separate from invoices and observed credit debits. Updated terms require the user’s own acceptance.
+- Install verified stable updates during the existing daily review without per-release approval cards. Preserve private data, completed work and local customizations; show genuine maintenance conflicts in Settings.
 
-Review health exposes these details separately from business operations and task
-completions. Polling does not inflate work counts. No paths/queries, source bodies,
-identities, credentials or raw errors are recorded. Detailed traces stay local;
-the accepted aggregate-report payload remains unchanged. Logging failures preserve
-business outcomes and show an explicit coverage warning. Existing user data,
-acceptance, permissions, schedules and customizations remain intact.
-
-Provider tokens, credits and cost require actual attributable observations. This
-instrumentation does not claim visibility into assistant tools outside Workbench.
+No new review schedule, source permissions, CRM authority or messaging access is enabled. Existing progress and saved choices are preserved. Diagnostics lives inside Metrics.

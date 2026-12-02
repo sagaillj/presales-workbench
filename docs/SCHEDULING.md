@@ -59,3 +59,5 @@ identity, folder and approved scope. Preserve edits, stable IDs and completion;
 keep quiet passes quiet and report material gaps honestly. The local folder,
 runtime and tools must be available when the job runs. Do not promise execution
 from a sleeping/unavailable computer.
+
+When creating or refreshing the agreed main daily job, include the entire Daily-review usage entry/heartbeat/terminal contract from automations/daily-closeout.md in its actual native prompt, including failure and cancellation exits. A link to an omitted prompt or profile flag is not verified wiring. Read back the actual saved prompt as well as its existing time zone, recurrence and context. Do not insert this daily-run contract into daytime checks or initial onboarding, add a separate telemetry job, or change unrelated model/permission settings.

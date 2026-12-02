@@ -123,3 +123,7 @@ or infer provider token/credit/USD debits from HTTP counts. Existing start/finis
 receipts and actual attributable provider measurements remain required for that
 coverage. Do not backfill guessed measurements or equate generic backend success
 with successful Slack/source review.
+
+## Daily-run provider capture
+
+For an actual existing daily-review run, follow CODEX-USAGE.md. At verified entry use `python3 scripts/workbench_ops.py daily-start --run RUN_ID`. After real progress and before the 10-minute lease expires use `daily-heartbeat --run RUN_ID`. Record `daily-finish --run RUN_ID --state completed|partial|failed|blocked|cancelled` at the actual terminal outcome, including failure paths. These commands do not create a run or schedule on their own. Do not register setup, onboarding or manual chats as daily reviews. Only whole in-run token and provider-reading intervals count; missing or expired intervals remain gaps.

@@ -24,6 +24,6 @@ for tid,aid,created,updated in rows:
   if int(start.timestamp()*1000)<=created<int(end.timestamp()*1000):run['gaps']=['No recorded token total for registered run']
   else:continue
  run.update(thread_id=tid,automation_id=aid,created_at=datetime.fromtimestamp(created/1000,timezone.utc).isoformat());runs.append(run)
-a.close();b.close();summary=cost_summary(runs,args.month)
+a.close();b.close();summary=cost_summary(runs,args.month);summary['reporting_scope']='daily_review_initial_turn_estimate' if scope.get('reporting_scope')=='daily_review_runs' else 'legacy_configured_workflows'
 p=ROOT/'workspace/personal/automation-costs.json';saved=json.loads(p.read_text()) if p.exists() else {'months':{}};saved.setdefault('months',{})[args.month]=summary;p.write_text(json.dumps(saved,indent=2)+'\n')
 print(json.dumps({k:v for k,v in summary.items() if k!='records'},indent=2))

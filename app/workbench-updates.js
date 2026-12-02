@@ -1,14 +1,36 @@
-(function(){
-'use strict';let state=null,busy=false;
-const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-async function request(body){const r=await fetch('/api/workbench-update'+(new URLSearchParams(location.search).get('mode')?'?mode='+encodeURIComponent(new URLSearchParams(location.search).get('mode')):''),body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{}),s=await r.json();if(!r.ok)throw new Error(s.error||'Could not save the update choice.');return s}
-function render(s){state=s;let card=$('#workbench-update');if(!card){card=document.createElement('div');card.id='workbench-update';$('#internal-panel')?.prepend(card)}const a=s.approval,queued=a&&['queued','running','blocked'].includes(a.status),visible=s.available||queued;card.hidden=!visible;
-if(visible)card.innerHTML='<section class="workbench-update-card"><div><span class="update-kicker">Workbench update</span><h2>'+esc(queued?'Version '+a.version+(a.status==='blocked'?' needs a quick review':a.status==='running'?' is updating':(a.automatic?' will update automatically':' is approved')):'Version '+s.latest+' is ready')+'</h2><p>'+esc(queued?(a.status==='blocked'?a.detail:'Queued for the next daily workflow. Your setup and completed work are preserved.'):s.auto_install_enabled?'This update will download and install during the next daily review. Your setup and local edits are preserved.':'Automatic updates are off. Approve this version for the next daily review, or copy the prompt to update now.')+'</p></div><div class="update-actions">'+(!queued&&!s.auto_install_enabled?'<button type="button" class="update-approve" data-update-action="approve">Approve update</button>':'')+(!a?.automatic&&(a?.status==='queued'||a?.status==='blocked')?'<button type="button" data-update-action="cancel">Cancel approval</button>':'')+'<button type="button" data-update-copy>Copy prompt</button><a href="https://github.com/sagaillj/presales-workbench/releases" target="_blank" rel="noopener">What’s new ↗</a></div><p class="update-status" role="status"></p></section>';
-const target=$('#release-result');if(target){target.textContent=s.status==='unavailable'?s.message:queued?'Version '+a.version+' '+(a.status==='blocked'?'needs review.':'approved for the next workflow.'):s.ahead?'This build ('+s.installed+') is ahead of the published release ('+s.latest+').':s.available?'Version '+s.latest+' is available in Internal work.':s.status==='checked'?'You’re up to date · '+s.installed:'Not checked yet.'}
-if(typeof s.auto_install_enabled==='boolean'){let control=$('#release-install-auto');if(!control&&$('#release-settings h3')){$('#release-settings h3').insertAdjacentHTML('afterend','<label class="feedback-counts"><input id="release-install-auto" type="checkbox">Keep Workbench automatically up to date</label><p class="settings-hint">On by default. During your daily review, download and verify new GitHub releases, preserve local changes, then install and restart. Conflicts stay in Internal work for review. Turn off to approve updates individually.</p>');control=$('#release-install-auto');control.addEventListener('change',e=>act({action:'auto_install_enabled',enabled:e.target.checked}))}if(control)control.checked=s.auto_install_enabled;}const checkbox=$('#release-auto');if(checkbox)checkbox.checked=s.daily_enabled;const gear=$('#settings-toggle');if(gear){gear.dataset.updateAvailable=String(visible);gear.title=visible?'Settings · Workbench update':'Settings'}
+(function(root){
+'use strict';
+function summary(state){
+ if(state.update_hold)return 'Automatic installation is held while this local preview awaits its requested review and publication. The daily business review continues.';
+ const update=state.approval||{},pending=['queued','running'].includes(update.status);
+ if(update.status==='blocked')return 'Version '+update.version+' could not update automatically. Your existing setup and data are preserved. See update diagnostics below.';
+ if(state.status==='unavailable')return state.message||'The update check is unavailable. The existing installation is preserved.';
+ if(pending)return 'Version '+update.version+(update.status==='running'?' is updating.':' will update during the existing daily review.')+' No approval is needed.';
+ if(state.ahead)return 'This local build ('+state.installed+') is ahead of the published release ('+state.latest+').';
+ if(state.available)return state.daily_enabled!==false&&state.auto_install_enabled!==false?'Version '+state.latest+' will update during the existing daily review. No approval is needed.':'Version '+state.latest+' is available. Automatic updates are paused in saved settings.';
+ return state.status==='checked'?'You’re up to date · '+state.installed:'Updates run during the existing daily review.';
 }
-async function act(body){if(busy)return;busy=true;try{render(await request(body))}catch(e){const n=$('#workbench-update .update-status')||$('#release-result');if(n)n.textContent=e.message}finally{busy=false}}
-document.addEventListener('click',async e=>{const action=e.target.closest('[data-update-action]');if(action)await act({action:action.dataset.updateAction,version:state?.latest});const copy=e.target.closest('[data-update-copy]');if(copy){try{await navigator.clipboard.writeText(state?.approval?.prompt||state?.upgrade_prompt||'');copy.textContent='Copied'}catch(_){const status=$('#workbench-update .update-status');if(status)status.textContent='Clipboard unavailable. Open Settings and try again.'}}});
-async function mount(){try{render(await request())}catch(_){if($('#release-result'))$('#release-result').textContent='Update check unavailable. Try again later.'}$('#release-check')?.addEventListener('click',()=>act({action:'check'}));$('#release-auto')?.addEventListener('change',e=>act({action:'daily_enabled',enabled:e.target.checked}));setInterval(async()=>{if(document.visibilityState==='visible')try{render(await request())}catch(_){}},3600000)}
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);else mount();
-})();
+function render(state,doc=root.document){
+ // Remove the former normal-work card, including obsolete approval/copy controls.
+ doc.getElementById('workbench-update')?.remove();
+ const target=doc.getElementById('release-result');if(target)target.textContent=summary(state);
+ const automatic=doc.getElementById('release-install-auto');automatic?.closest('label')?.remove();
+ let diagnostics=doc.getElementById('release-update-diagnostics');
+ const blocked=Boolean(state.update_hold)||state.approval?.status==='blocked';
+ if(!diagnostics&&blocked&&target){diagnostics=doc.createElement('details');diagnostics.id='release-update-diagnostics';const heading=doc.createElement('summary');heading.textContent='Update diagnostics';const detail=doc.createElement('p');detail.id='release-update-detail';diagnostics.append(heading,detail);target.after(diagnostics);}
+ if(diagnostics){diagnostics.hidden=!blocked;const detail=doc.getElementById('release-update-detail');if(detail)detail.textContent=blocked?(state.update_hold?.reason||state.approval?.detail||'The updater stopped before replacing local changes. The assistant should diagnose the saved blocker during the existing review.'):'';}
+ const checkbox=doc.getElementById('release-auto');if(checkbox)checkbox.checked=state.daily_enabled;
+ const gear=doc.getElementById('settings-toggle');if(gear){gear.dataset.updateAvailable='false';gear.title='Settings';}
+}
+async function install(doc){
+ let busy=false;
+ async function request(body){const mode=new URLSearchParams(root.location.search).get('mode'),response=await root.fetch('/api/workbench-update'+(mode?'?mode='+encodeURIComponent(mode):''),body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{}),state=await response.json();if(!response.ok)throw Error(state.error||'Update status is unavailable.');return state;}
+ async function act(body){if(busy)return;busy=true;try{render(await request(body),doc);}catch(error){const target=doc.getElementById('release-result');if(target)target.textContent=error.message;}finally{busy=false;}}
+ await act();
+ doc.getElementById('release-check')?.addEventListener('click',()=>act({action:'check'}));
+ doc.getElementById('release-auto')?.addEventListener('change',event=>act({action:'daily_enabled',enabled:event.target.checked}));
+ root.setInterval(()=>{if(doc.visibilityState==='visible')void act();},3600000);
+}
+root.WorkbenchUpdates={summary,render,install};if(typeof module!=='undefined')module.exports=root.WorkbenchUpdates;
+if(root.document){if(root.document.readyState==='loading')root.document.addEventListener('DOMContentLoaded',()=>install(root.document));else void install(root.document);}
+})(typeof globalThis!=='undefined'?globalThis:this);

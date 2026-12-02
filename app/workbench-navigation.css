@@ -1,0 +1,14 @@
+.metrics-secondary{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 22px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.metrics-secondary button{font-size:12px;padding:8px 12px;background:var(--surface);color:var(--detail);border:1px solid var(--line);border-radius:8px}
+.metrics-secondary button[aria-pressed=true]{color:var(--teal);border-color:var(--teal)}
+.work-lane-footer{margin:28px 0 10px;padding-top:14px;border-top:1px solid var(--line)}
+.work-lane-footer .archive-link{color:var(--link);padding:8px 0}
+.archive-navigation{display:flex;gap:12px;align-items:center;margin:0 0 20px}
+.archive-navigation #tab-archive{background:transparent;color:var(--muted);font-size:12px;padding:8px}
+.career-easter-eggs{margin:26px 0 0}.career-easter-eggs>header{display:flex;gap:12px;align-items:baseline;justify-content:space-between}.career-easter-eggs h2{font-size:17px;margin:0 0 6px}.career-easter-eggs>p,.career-easter-eggs details{font-size:12px;color:var(--muted)}
+.career-suggestion{margin:12px 0;padding:16px 18px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.career-suggestion h3{font-size:15px;margin:3px 0 8px}.career-suggestion p,.career-suggestion li{font-size:13px;line-height:1.55}.career-suggestion blockquote{margin:12px 0;padding-left:12px;border-left:2px solid var(--line)}.career-decisions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.career-decisions button{font-size:12px}.career-decisions button[aria-pressed=true]{outline:2px solid var(--teal);outline-offset:2px}
+.career-settings{margin:18px 0;padding-top:18px;border-top:1px solid var(--line)}.career-settings summary{font-size:14px;font-weight:650}.career-settings p,.career-settings label{font-size:12px;line-height:1.6}.career-settings label{display:block;margin:12px 0 6px}.career-settings textarea{width:100%;box-sizing:border-box;min-height:72px;font:inherit;font-size:12px}.career-status:empty{display:none}
+@media(max-width:650px){.metrics-secondary{gap:6px}.metrics-secondary button{font-size:11px;padding:8px}.career-suggestion{padding:14px}.career-easter-eggs>header{align-items:center}}
+
+.codex-provider-details>summary{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline}.codex-provider-details>summary span{font-size:12px;color:var(--muted)}.codex-provider-details .ops-grid{margin-top:18px}.codex-provider-details p{font-size:12px;line-height:1.6}
