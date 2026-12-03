@@ -202,5 +202,10 @@ def start_worker(folder, config, progress_reader, version, zone_reader=lambda: '
                 dispatch(folder, config, progress_reader(), version, zone_reader())
             except Exception:
                 pass  # Pending receipt remains intact; UI exposes the saved state.
+            try:
+                import adoption_reporting
+                adoption_reporting.dispatch(folder,config,progress_reader(),version,zone_reader())
+            except Exception:
+                pass
             threading.Event().wait(60)
     threading.Thread(target=work, name='workbench-usage-reporting', daemon=True).start()

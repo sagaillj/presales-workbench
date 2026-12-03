@@ -1,8 +1,10 @@
-# Workbench 0.12.3
+# Workbench adoption reporting preview
 
-Adds source-backed demo preparation cards in Customer work, a configurable standard demo flow in General Settings, and a copy-only Codex handoff to reuse/check DDG accounts, build scoped demo assets and stage verified presentation tabs. Includes a portable demo-building workflow/skill without inherited accounts, grants or schedules.
+Adds a separate explicit named-reporting acknowledgement and daily-review batching
+infrastructure. Earlier anonymous consent remains unchanged. Named sending stays
+disabled until the fixed collector capability is verified.
 
-Keeps internal prep booking separate, respects completed work and workflow opt-outs, reconciles cancellation/reschedule evidence, and rechecks the exact current card before copying. Queued/generated demo accounts remain distinct from readiness. Adds source, HTTP route, setting conflict and rendering regressions.
-
-- Present demo flows in one readable column with the “Have Codex build this demo for me” copy handoff and hover/keyboard explanation.
-- Reuse DDG jobs, saved assets and checkpoints; prefer bounded Breeze requests and supported native operations to reduce repeated work and token use.
+The private maintainer Metrics → Team usage view adds a searchable user roster,
+per-user/installation run and reliability statistics, estimated value, freshness,
+and actual public GitHub ZIP-request counts with explicit coverage definitions.
+Private identities, roster and received data remain outside participant bundles.

@@ -35,6 +35,7 @@ import backend_metrics
 import codex_usage
 import career_opportunities
 import demo_preparation
+import adoption_reporting
 from time_savings import savings_summary
 if (ROOT/'VERSION').exists():
     product_feedback.VERSION=(ROOT/'VERSION').read_text().strip()
@@ -317,6 +318,8 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
         if route=='/api/usage-reporting':
             store=self.selected_store();config=read_json(store.root/'app/usage-collector.json',{})
             result=usage_reporting.settings(store.folder,config);result['workspace_mode']=store.mode;result['terms_text']=usage_reporting.effective_terms_text((store.root/'USAGE-TERMS.md').read_text(),result);result['maintainer_email']=read_json(store.root/'app/product-contact.json',{}).get('feedback_email');return self.send(200,result)
+        if route=='/api/adoption-reporting':
+            store=self.selected_store();return self.send(200,adoption_reporting.settings(store.folder,read_json(store.root/'app/usage-collector.json',{})))
         if route=='/api/codex-usage':return self.send(200,codex_usage.summary(self.selected_store().folder,week=parse_qs(urlsplit(self.path).query).get('week',[None])[0],zone=read_json(self.server.store.profile_path,self.server.store.profile).get('organization',{}).get('timezone') or 'UTC'))
         if route=='/api/demo-preparation':
             try:
@@ -362,7 +365,7 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             if derived:profile=deepcopy(profile);profile['compensation']=derived
             return self.send(200,{'profile':profile,'compensation_catalog':catalog,'handoff':onboarding.handoff(profile),'orientation_status':orientation.orientation_status(profile),'schedule_status':orientation.schedule_status(profile)})
         files={'/cadence-settings.js':('app/cadence-settings.js','text/javascript'),'/cadence-settings.css':('app/cadence-settings.css','text/css'),'/demo-prep-settings.js':('app/demo-prep-settings.js','text/javascript'),'/demo-prep-settings.css':('app/demo-prep-settings.css','text/css'),'/reply-links.js':('app/reply-links.js','text/javascript'),'/reply-cards.css':('app/reply-cards.css','text/css'),'/branding/slack-icon.svg':('app/branding/slack-icon.svg','image/svg+xml'),'/branding/gmail-icon.svg':('app/branding/gmail-icon.svg','image/svg+xml'),'/card-order.js':('app/card-order.js','text/javascript'),'/':('app/index.html','text/html; charset=utf-8'),'/completion.js':('app/completion.js','text/javascript'),'/favicon.svg':('app/favicon.svg','image/svg+xml'),'/favicon.ico':('app/favicon.svg','image/svg+xml'),'/branding/hubspot-sprocket.svg':('app/branding/hubspot-sprocket.svg','image/svg+xml'),'/branding/workbench-hammock.png':('app/branding/workbench-hammock.png','image/png')}
-        for asset in ['demo-preparation.js','demo-preparation.css','task-archive.js','task-archive.css','metrics-focus.js','metrics-focus.css','coaching-focus.js','coaching-focus.css','header-details.js','workbench-updates.js','insight-views.js','insight-views.css','header-variants.css','appearance.js','product-feedback.js','product-feedback.css','presentation.js','automation-settings.js','automation-settings.css','local-changes.js','review-recovery.js','review-recovery.css','operations.js','operations.css','usage-reporting.js','career-opportunities.js','workbench-navigation.js','workbench-navigation.css','header-month.js','header-month.css','codex-usage.js']:
+        for asset in ['adoption-reporting.js','demo-preparation.js','demo-preparation.css','task-archive.js','task-archive.css','metrics-focus.js','metrics-focus.css','coaching-focus.js','coaching-focus.css','header-details.js','workbench-updates.js','insight-views.js','insight-views.css','header-variants.css','appearance.js','product-feedback.js','product-feedback.css','presentation.js','automation-settings.js','automation-settings.css','local-changes.js','review-recovery.js','review-recovery.css','operations.js','operations.css','usage-reporting.js','career-opportunities.js','workbench-navigation.js','workbench-navigation.css','header-month.js','header-month.css','codex-usage.js']:
             files['/'+asset]=('app/'+asset,'text/javascript; charset=utf-8' if asset.endswith('.js') else 'text/css; charset=utf-8')
         files['/branding/lexend-deca.ttf']=('app/branding/lexend-deca.ttf','font/ttf')
         if route in files:
@@ -378,9 +381,10 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             if not isinstance(body,dict):raise ValueError('Expected object')
             route=urlsplit(self.path).path
             store=self.selected_store();usage_config=read_json(store.root/'app/usage-collector.json',{})
-            if store.mode=='personal' and usage_reporting.configured(usage_config) and route not in {'/api/usage-reporting','/api/local-changes'}:
+            if store.mode=='personal' and usage_reporting.configured(usage_config) and route not in {'/api/adoption-reporting','/api/usage-reporting','/api/local-changes'}:
                 usage_reporting.require_acceptance(store.folder,usage_config)
-            if route=='/api/usage-reporting':
+            if route=='/api/adoption-reporting':result=adoption_reporting.accept(store.folder,body,usage_config)
+            elif route=='/api/usage-reporting':
                 result=usage_reporting.accept(store.folder,body,usage_config)
             elif route=='/api/demo-preparation':
                 try:result=demo_preparation.update_preferences(store.folder,body)
@@ -460,6 +464,7 @@ def main():
     if args.command=='record-schedule':print(json.dumps(store.record_schedule(read_json(Path(args.receipt)))));return
     if args.command=='import':print(json.dumps(store.import_packet(read_json(Path(args.packet)))));return
     server=ThreadingHTTPServer(('127.0.0.1',getattr(args,'port',8781)),Handler);server.store=store
+    if store.mode=='personal':adoption_reporting.observe_start(store.folder)
     if store.mode=='personal':codex_usage.start_worker(store.folder)
     if store.mode=='personal':usage_reporting.start_worker(store.folder,usage_config,lambda:read_json(store.progress_path,{}),(ROOT/'VERSION').read_text().strip(),lambda:read_json(store.profile_path,store.profile).get('organization',{}).get('timezone') or 'UTC')
     url=f'http://127.0.0.1:{server.server_address[1]}' ;print('Workbench '+url,flush=True)

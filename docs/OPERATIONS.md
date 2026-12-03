@@ -127,3 +127,14 @@ with successful Slack/source review.
 ## Daily-run provider capture
 
 For an actual existing daily-review run, follow CODEX-USAGE.md. At verified entry use `python3 scripts/workbench_ops.py daily-start --run RUN_ID`. After real progress and before the 10-minute lease expires use `daily-heartbeat --run RUN_ID`. Record `daily-finish --run RUN_ID --state completed|partial|failed|blocked|cancelled` at the actual terminal outcome, including failure paths. These commands do not create a run or schedule on their own. Do not register setup, onboarding or manual chats as daily reviews. Only whole in-run token and provider-reading intervals count; missing or expired intervals remain gaps.
+
+## Named adoption reporting addendum
+
+General Settings → Team reporting provides a separate, initially unchecked
+2026-12-02.1 acknowledgement linking a confirmed work email to aggregate usage and
+runtime/run-outcome observations. Earlier anonymous terms never authorize that
+identity link. Sending stays disabled until the fixed collector's named capability
+is verified. Never accept for a user or infer email from source content. The
+existing daily-finish/usage-send path batches reporting without a new model run or
+schedule. Keep tokens/costs limited to actual Workbench daily reviews. The private
+maintainer roster is not included in participant releases.

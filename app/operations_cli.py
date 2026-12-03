@@ -77,6 +77,14 @@ def main(default_folder, suite_path, maintainer=False):
                 if args.command=='daily-finish':
                     result=codex_usage.daily_finish(args.folder,args.run,root,state=args.state)
             result={**result,'usage_observation_state':observation}
+            if args.command=='daily-finish':
+                try:
+                    import adoption_reporting, usage_reporting
+                    from product_feedback import VERSION
+                    config=usage_reporting.read(Path(__file__).parent/'usage-collector.json',{})
+                    profile=usage_reporting.read(args.folder/'profile.json',usage_reporting.read(args.folder.parent/'profile.json',{}))
+                    result['adoption_reporting']=adoption_reporting.dispatch(args.folder,config,usage_reporting.read(args.folder/'progress.json',{}),VERSION,profile.get('organization',{}).get('timezone') or 'UTC',after_run=True)
+                except Exception:result['adoption_reporting']={'state':'unavailable','sent':False}
         elif args.command in {'start', 'heartbeat', 'finish'}:
             measurements = json.loads(args.measurements.read_text()) if getattr(args, 'measurements', None) else {}
             if not isinstance(measurements, dict) or set(measurements)-{'metrics', 'gates'}:
@@ -106,6 +114,10 @@ def main(default_folder, suite_path, maintainer=False):
             profile=usage_reporting.read(args.folder/'profile.json',usage_reporting.read(args.folder.parent/'profile.json',{}))
             zone=profile.get('organization',{}).get('timezone') or 'UTC'
             result=usage_reporting.dispatch(args.folder,config,progress,VERSION,zone)
+            try:
+                import adoption_reporting
+                result['adoption_reporting']=adoption_reporting.dispatch(args.folder,config,progress,VERSION,zone)
+            except Exception:result['adoption_reporting']={'state':'unavailable','sent':False}
         elif args.command in {'career-import','career-status'}:
             import career_opportunities
             result=career_opportunities.import_packet(args.folder,json.loads(args.packet.read_text())) if args.command=='career-import' else career_opportunities.summary(args.folder)

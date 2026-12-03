@@ -81,3 +81,23 @@ The following is the exact effective provider disclosure shown by this release, 
 <!-- BEGIN CANONICAL PROVIDER TERMS -->
 Automatic aggregate usage reporting sends the fixed Workbench maintainer a pseudonymous installation identifier, release version, local week/time zone, user-reported task counts, estimated savings ranges, operation outcomes and exposed usage measurements. Schema 2 reports only verified Workbench daily review runs: weekly token deltas and cache/reasoning subsets, aggregate daily run/chat/event/source coverage, and provider usage changes whose complete observation interval lies within one daily run and the reported week. Onboarding, manual setup, unrelated chat activity and lifetime usage are excluded. Expiring heartbeat and terminal bounds prevent interrupted runs extending indefinitely. Native USD is provider dollar usage, not an invoice or billed charge. Estimated USD and credits remain estimates, separate from actual billed USD and observed credit debits; unsupported values remain unknown. Provider and operation observations can overlap and must not be added. Chat/thread/event IDs, prompts, messages, tool arguments, customer records, credentials, lifetime usage snapshots, account identity, account allowance and credit balances are excluded. Reports run automatically at the existing hourly limit after explicit acceptance. Acceptance does not authorize source access, external business writes, a new assistant schedule, or publication of private records. Stable Workbench software updates run during existing daily reviews after acceptance, preserving private records and stopping for conflicts or unverified releases. Earlier schema 1 consent remains separate.
 <!-- END CANONICAL PROVIDER TERMS -->
+
+## Separately acknowledged named adoption reporting
+
+Earlier anonymous reporting terms, including version 2026-12-01.2, do not authorize
+sharing or linking your work email. The separate named adoption acknowledgement
+2026-12-02.1 appears under General Settings → Team reporting. It requires your
+confirmed work email and an initially unchecked acceptance. It is inactive until
+its fixed collector deployment is verified. Existing anonymous reporting remains
+unchanged if this acknowledgement has not been made.
+
+If explicitly accepted, this additional report links your work email and random
+installation ID to existing and future history for that installation: runtime/release observations, recorded daily-review run counts
+and outcomes, fixed workflow/phase failure categories and the existing usage
+snapshot. It batches after recorded daily reviews, plus one initial reporting
+confirmation, and retries pending transfers on existing review/app paths. Last app
+start and last report are not continuous online tracking. No messages, transcripts,
+customer/task text, raw exceptions, chat IDs, screen recordings, device fingerprint
+or credentials are included. This grants no new source access, business messages,
+assistant schedule or automated email notifications. See the exact disclosure in
+Settings before accepting. Older acceptance never implies this identity link.
