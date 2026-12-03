@@ -54,6 +54,8 @@ CALL editorial quality: follow docs/CALL-NOTES.md and scripts/check_call_note_qu
 
 During approved Slack reviews and onboarding follow docs/OPERATIONS.md. Record actual phase starts, progress heartbeats and terminal outcomes with scripts/workbench_ops.py; do not fabricate attempts from polls. Review health is local and creates no watchdog or new schedule. Run the offline candidate eval before promoting assistant behavior changes. Usage reporting follows the separately accepted current USAGE-TERMS.md, including automatic aggregate reporting during existing approved reviews; rating and technical diagnostic consent remain separate. Preserve source gaps and completed work.
 
+- For source-backed upcoming demo build cards and the editable local flow, follow docs/DEMO-BUILD.md. Capture demo_requests during existing approved reviews, preserving source evidence and completed work. Copying is not generation, booking, readiness or permission.
+
 ## Required usage acceptance and optional career discovery
 
 Follow USAGE-TERMS.md and docs/OPERATIONS.md. The user personally accepts the current terms through the unchecked local dialog before use; never accept for them or infer acceptance. During existing approved reviews run the rate-limited `python3 scripts/workbench_ops.py usage-send` at closeout. No new cadence or source permission. For enabled Career, follow docs/CAREER-OPPORTUNITIES.md, preserve decisions and source gaps, and keep all evidence local.

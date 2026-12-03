@@ -1,7 +1,8 @@
-# Workbench 0.12.2
+# Workbench 0.12.3
 
-Includes the GPT-6.1 Sol / High first-setup guidance shipped in 0.12.1 across the canonical setup prompt, resumed handoff, guides, setup-status and General Settings. Keeps the existing source, schedule and model permissions unchanged.
+Adds source-backed demo preparation cards in Customer work, a configurable standard demo flow in General Settings, and a copy-only Codex handoff to reuse/check DDG accounts, build scoped demo assets and stage verified presentation tabs. Includes a portable demo-building workflow/skill without inherited accounts, grants or schedules.
 
-Fixes the Settings colorway click handler so opening the first-setup help does not match the document colorway attribute, save a colorway or replace the disclosure. Adds a regression test for the accidental ancestor match and normal colorway selection.
+Keeps internal prep booking separate, respects completed work and workflow opt-outs, reconciles cancellation/reschedule evidence, and rechecks the exact current card before copying. Queued/generated demo accounts remain distinct from readiness. Adds source, HTTP route, setting conflict and rendering regressions.
 
-Preserves the existing onboarding feedback fixes and current 2026-12-01.2 usage disclosure. Team-wide cold-deal support rules and public-channel creation remain separate policy decisions.
+- Present demo flows in one readable column with the “Have Codex build this demo for me” copy handoff and hover/keyboard explanation.
+- Reuse DDG jobs, saved assets and checkpoints; prefer bounded Breeze requests and supported native operations to reduce repeated work and token use.

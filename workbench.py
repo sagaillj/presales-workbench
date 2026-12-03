@@ -34,6 +34,7 @@ import usage_reporting
 import backend_metrics
 import codex_usage
 import career_opportunities
+import demo_preparation
 from time_savings import savings_summary
 if (ROOT/'VERSION').exists():
     product_feedback.VERSION=(ROOT/'VERSION').read_text().strip()
@@ -41,8 +42,8 @@ from card_order import update_order
 from task_archive import apply_archive, archive_state, project_archive, ArchiveConflict
 ALLOWED_DIRS={'.agents','.claude','app','automations','docs','examples','scripts'}
 ALLOWED_FILES={'workbench.py','README.md','START-HERE.html','START-HERE.txt','AGENTS.md','CLAUDE.md','profile.example.json','.gitignore','Start Workbench.command','Start Workbench.cmd','VERSION','RELEASE-NOTES.md','BUNDLE-MANIFEST.json','PACKAGE-REPORT.json','SETUP-PROMPT.txt','USAGE-TERMS.md'}
-STATE_KEYS={'task_briefs','date','updated_at','queue','tasks','internal_work','calls','changes','notes','roster','sms_brief','communications','coaching','morning_plan','snapshot','metric_insights','workbench_calendar','weekly_suggestions','source_limits','prep_links','product_roadblocks','email_review','intake','task_history'}
-LIST_KEYS={'items':'id','tasks':'id','internal_work':'id','calls':'call_id','changes':'id','notes':'id','roster':'id','priorities':'task_id','deal_work':'task_id','first_touchpoints':'task_id','internal':'id','feedback':'id','evidence':'id','focus':'id','qci_goals':'id','weekly_reviews':'id','schedule':'id','feed':'id','bundles':'id','roadblocks':'id'}
+STATE_KEYS={'demo_requests','demo_calendar','task_briefs','date','updated_at','queue','tasks','internal_work','calls','changes','notes','roster','sms_brief','communications','coaching','morning_plan','snapshot','metric_insights','workbench_calendar','weekly_suggestions','source_limits','prep_links','product_roadblocks','email_review','intake','task_history'}
+LIST_KEYS={'demo_requests':'id','items':'id','tasks':'id','internal_work':'id','calls':'call_id','changes':'id','notes':'id','roster':'id','priorities':'task_id','deal_work':'task_id','first_touchpoints':'task_id','internal':'id','feedback':'id','evidence':'id','focus':'id','qci_goals':'id','weekly_reviews':'id','schedule':'id','feed':'id','bundles':'id','roadblocks':'id'}
 
 def utcnow():return datetime.now(timezone.utc).isoformat()
 def read_json(path,default=None):return json.loads(path.read_text()) if path.exists() else deepcopy(default)
@@ -317,6 +318,16 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             store=self.selected_store();config=read_json(store.root/'app/usage-collector.json',{})
             result=usage_reporting.settings(store.folder,config);result['workspace_mode']=store.mode;result['terms_text']=usage_reporting.effective_terms_text((store.root/'USAGE-TERMS.md').read_text(),result);result['maintainer_email']=read_json(store.root/'app/product-contact.json',{}).get('feedback_email');return self.send(200,result)
         if route=='/api/codex-usage':return self.send(200,codex_usage.summary(self.selected_store().folder,week=parse_qs(urlsplit(self.path).query).get('week',[None])[0],zone=read_json(self.server.store.profile_path,self.server.store.profile).get('organization',{}).get('timezone') or 'UTC'))
+        if route=='/api/demo-preparation':
+            try:
+                store=self.selected_store();packet=demo_preparation.snapshot(store.folder,store.state())
+                ids=parse_qs(urlsplit(self.path).query).get('id',[])
+                if ids:
+                    if len(ids)!=1:raise ValueError('Use one demo prep ID')
+                    return self.send(200,demo_preparation.handoff(packet,ids[0]))
+                return self.send(200,packet)
+            except LookupError as e:return self.send(404,{'error':str(e)})
+            except (OSError,ValueError,TypeError):return self.send(503,{'error':'Demo preparation unavailable. Saved work is preserved.'})
         if route=='/api/career-opportunities':return self.send(200,career_opportunities.summary(self.selected_store().folder))
         if route=='/api/operations':
             store=self.selected_store()
@@ -351,7 +362,7 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             if derived:profile=deepcopy(profile);profile['compensation']=derived
             return self.send(200,{'profile':profile,'compensation_catalog':catalog,'handoff':onboarding.handoff(profile),'orientation_status':orientation.orientation_status(profile),'schedule_status':orientation.schedule_status(profile)})
         files={'/cadence-settings.js':('app/cadence-settings.js','text/javascript'),'/cadence-settings.css':('app/cadence-settings.css','text/css'),'/demo-prep-settings.js':('app/demo-prep-settings.js','text/javascript'),'/demo-prep-settings.css':('app/demo-prep-settings.css','text/css'),'/reply-links.js':('app/reply-links.js','text/javascript'),'/reply-cards.css':('app/reply-cards.css','text/css'),'/branding/slack-icon.svg':('app/branding/slack-icon.svg','image/svg+xml'),'/branding/gmail-icon.svg':('app/branding/gmail-icon.svg','image/svg+xml'),'/card-order.js':('app/card-order.js','text/javascript'),'/':('app/index.html','text/html; charset=utf-8'),'/completion.js':('app/completion.js','text/javascript'),'/favicon.svg':('app/favicon.svg','image/svg+xml'),'/favicon.ico':('app/favicon.svg','image/svg+xml'),'/branding/hubspot-sprocket.svg':('app/branding/hubspot-sprocket.svg','image/svg+xml'),'/branding/workbench-hammock.png':('app/branding/workbench-hammock.png','image/png')}
-        for asset in ['task-archive.js','task-archive.css','metrics-focus.js','metrics-focus.css','coaching-focus.js','coaching-focus.css','header-details.js','workbench-updates.js','insight-views.js','insight-views.css','header-variants.css','appearance.js','product-feedback.js','product-feedback.css','presentation.js','automation-settings.js','automation-settings.css','local-changes.js','review-recovery.js','review-recovery.css','operations.js','operations.css','usage-reporting.js','career-opportunities.js','workbench-navigation.js','workbench-navigation.css','header-month.js','header-month.css','codex-usage.js']:
+        for asset in ['demo-preparation.js','demo-preparation.css','task-archive.js','task-archive.css','metrics-focus.js','metrics-focus.css','coaching-focus.js','coaching-focus.css','header-details.js','workbench-updates.js','insight-views.js','insight-views.css','header-variants.css','appearance.js','product-feedback.js','product-feedback.css','presentation.js','automation-settings.js','automation-settings.css','local-changes.js','review-recovery.js','review-recovery.css','operations.js','operations.css','usage-reporting.js','career-opportunities.js','workbench-navigation.js','workbench-navigation.css','header-month.js','header-month.css','codex-usage.js']:
             files['/'+asset]=('app/'+asset,'text/javascript; charset=utf-8' if asset.endswith('.js') else 'text/css; charset=utf-8')
         files['/branding/lexend-deca.ttf']=('app/branding/lexend-deca.ttf','font/ttf')
         if route in files:
@@ -371,6 +382,9 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
                 usage_reporting.require_acceptance(store.folder,usage_config)
             if route=='/api/usage-reporting':
                 result=usage_reporting.accept(store.folder,body,usage_config)
+            elif route=='/api/demo-preparation':
+                try:result=demo_preparation.update_preferences(store.folder,body)
+                except (demo_preparation.Conflict,FileExistsError) as e:return self.send(409,{'error':str(e)})
             elif route=='/api/career-opportunities':result=career_opportunities.update(store.folder,body)
             elif route=='/api/review-failure-reporting':
                 store=self.selected_store()

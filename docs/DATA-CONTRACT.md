@@ -105,3 +105,7 @@ infer a crash from an old timestamp or silence. A later existing review can
 inspect real source/runtime evidence and record a proved terminal outcome.
 There is no new watchdog, polling loop or schedule. Keep a still-active run as
 its owner rather than inventing a terminal failure or competing writer.
+
+## Demo preparation
+
+Optional demo_requests is a list of source-backed future demo preparation records. Optional demo_calendar contains verified event metadata. Follow DEMO-BUILD.md for fields, source clocks, cancellation/deduplication and permissions. Calls/tasks can carry a nested demo_request; never infer one solely from a logged demo type. These aids do not earn completion metrics from a copy action.

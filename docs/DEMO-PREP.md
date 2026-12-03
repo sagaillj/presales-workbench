@@ -9,7 +9,7 @@ Discover the current user’s available demo-building plugin, DDG, Breeze access
 
 Portal generation, admin selection, asset creation, workflow activation and external uploads require applicable user authorization. Do not inherit a previous person’s default admins or special generation exception. Check existing portal associations and queued/running jobs before attempting generation; an uncertain running job must not be duplicated. A kickoff is not readiness or verified admin access.
 
-When browser tabs are useful, open verified screens in the agreed presentation order using the user’s existing preferences. For example: customer website → relevant contact/company records → segment/filter → workflow → reporting. Do not invent record URLs or treat a demo portal as the real deal record.
+When browser tabs are useful, open verified screens in the agreed presentation order using the user's saved flow. DEMO-BUILD.md describes the outcome-first agenda/reporting pattern and editable demo-flow settings. Preserve a deal-specific agenda, and do not invent record URLs or treat a demo portal as the real deal record.
 
 Return the prepared story, available assets, direct links, proof/limitations, and remaining checks. After the call, hand off the held meeting to CALL-HYGIENE.md. Sharing a synthetic proof is not evidence of production rollout, customer acceptance or revenue.
 
@@ -80,3 +80,7 @@ start/end/zone, title, notes/deal link and color. Only this verification resolve
 the booking task. Never claim attendance, prep completion or a send from a local
 checkbox, copied prompt or scheduled time. This feature creates no customer
 invitation and authorizes no unrelated calendar edit, message or external write.
+
+## Demo build cards
+
+Use DEMO-BUILD.md for the Customer work demo-flow card, source-backed capture, editable standard flow and copy-only DDG/build/tab handoff. This is separate from booking the internal prep sync.
