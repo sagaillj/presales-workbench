@@ -35,6 +35,9 @@ def main(default_folder, suite_path, maintainer=False):
             operation.add_argument('--state', choices=['completed', 'partial', 'failed', 'blocked'], required=True)
             operation.add_argument('--measurements', type=Path, help='Optional JSON with only metrics and gates; real nonoverlapping observations')
     commands.add_parser('status')
+    commands.add_parser('feature-status')
+    feature_record=commands.add_parser('feature-record')
+    feature_record.add_argument('receipt',type=Path)
     commands.add_parser('eval-prompt')
     commands.add_parser('usage-send')
     commands.add_parser('career-status')
@@ -59,7 +62,20 @@ def main(default_folder, suite_path, maintainer=False):
     import backend_metrics
     import codex_usage
     with backend_metrics.cli(args.folder,args.command):
-        if args.command in {'daily-start','daily-heartbeat','daily-finish'}:
+        if args.command in {'feature-status','feature-record'}:
+            import feature_execution
+            if args.command=='feature-record':
+                result=feature_execution.record(args.folder,json.loads(args.receipt.read_text()))
+            else:
+                profile_path=args.folder.parent/'profile.json'
+                if profile_path.exists():
+                    import automation_preferences
+                    profile=json.loads(profile_path.read_text());settings=automation_preferences.state(profile)
+                else:
+                    import automation_features
+                    profile=None;settings=automation_features.state(args.folder)
+                result=feature_execution.status(args.folder,settings,profile)
+        elif args.command in {'daily-start','daily-heartbeat','daily-finish'}:
             root=Path(default_folder).resolve().parents[1]
             observation='not_checked'
             if args.command=='daily-start':

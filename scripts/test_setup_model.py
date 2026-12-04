@@ -18,9 +18,9 @@ class FirstSetupModelTests(unittest.TestCase):
     def test_canonical_prompt_starts_with_model_and_safe_once_only_confirmation(self):
         prompt=(ROOT/'SETUP-PROMPT.txt').read_text().strip()
         self.assertTrue(prompt.startswith(setup_model.MODEL_PRELUDE+'\n\n'))
-        self.assertIn('GPT-6.1 Sol',prompt.splitlines()[0])
+        self.assertIn('GPT-6.2 Sol',prompt.splitlines()[0])
         self.assertIn('High',prompt.splitlines()[0])
-        self.assertIn('gpt-6.1-sol',prompt.splitlines()[0])
+        self.assertIn('gpt-6.2-sol',prompt.splitlines()[0])
         for phrase in ['trusted runtime metadata','ask me once','initial bounded-source consent','reuse a confirmation','cannot change the active model','Do not edit global Codex model settings','existing daily-job models, cadence, consent or source permissions']:
             self.assertIn(phrase,setup_model.MODEL_PRELUDE)
 
@@ -32,8 +32,8 @@ class FirstSetupModelTests(unittest.TestCase):
         text=(ROOT/'START-HERE.txt').read_text()
         block=re.search(r'BEGIN SETUP-PROMPT.txt\n([\s\S]*?)\nEND SETUP-PROMPT.txt',text)
         self.assertIsNotNone(block);self.assertEqual(block[1].strip(),canonical)
-        self.assertIn('GPT-6.1 Sol',text[:500]);self.assertIn('High reasoning',text[:500])
-        self.assertLess(source.index('GPT-6.1 Sol'),source.index('<pre>'))
+        self.assertIn('GPT-6.2 Sol',text[:500]);self.assertIn('High reasoning',text[:500])
+        self.assertLess(source.index('GPT-6.2 Sol'),source.index('<pre>'))
 
     def test_runtime_handoff_and_status_recommend_same_model_without_changing_profile(self):
         profile=json.loads((ROOT/'profile.example.json').read_text())
@@ -44,7 +44,7 @@ class FirstSetupModelTests(unittest.TestCase):
         self.assertIn('General and Automatic features Settings tabs',onboarding.handoff(profile))
         recommendation=orientation.setup_status(profile)['first_setup_model']
         self.assertEqual(recommendation['instructions'],setup_model.MODEL_PRELUDE)
-        self.assertEqual(recommendation['model_id'],'gpt-6.1-sol')
+        self.assertEqual(recommendation['model_id'],'gpt-6.2-sol')
         self.assertEqual(recommendation['reasoning_effort'],'high')
         self.assertEqual(recommendation['verification'],'not_checked')
         self.assertEqual(recommendation['scope'],'first_long_setup_only')

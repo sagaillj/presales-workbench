@@ -98,3 +98,15 @@ product-rating consent, models, times and all unrelated write gates.
 At each actual terminal review/repair import, include the `review_execution` metadata envelope from docs/DATA-CONTRACT.md with the real owning run ID, version, aware start/end clocks and structured stage outcomes. The importer automatically ingests these receipts and returns `review_recovery`; inspect and act on that result before ending this existing run. Execute the supported diagnostic/fix/test/affected-phase rerun under existing authority, then save/import the actual repair receipt and verified proof. An imported suggestion is not execution, and no terminal receipt may be inferred from a status poll, elapsed clock or an active run. State/Settings polls only drain saved pending receipts and never send or execute repairs.
 
 CALL body quality: follow docs/CALL-NOTES.md and run scripts/check_call_note_quality.py before any separately authorized CALL save. Preserve complete raw sources privately; use a concise faithful recap with actual attribution and accepted next steps, not provider markup or raw transcript paste. Keep activity clocks, matching, deduplication and native verification unchanged. This adds no CRM authority or new cadence.
+
+
+## Enabled feature execution
+
+At entry and before closeout follow docs/FEATURE-EXECUTION.md. Read effective
+preferences.automatic_features.features live and run feature-status. Complete
+currently authorized enabled CALL saves and private-channel work with exact native
+verification; report missing source/write authority explicitly. Prepare the due
+weekly QCI packet/Coaching update within this existing daily review, including a
+missing current-week catch-up. Save feature-record receipts for actual outcomes
+(including no matches/not due/blocked), never just a checkbox. Preserve completed
+work and custom settings. No new cadence or messages.

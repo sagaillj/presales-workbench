@@ -49,7 +49,7 @@ allows native creation after live availability/dedup checks and exact readback.
 
 Read `workspace/profile.json` preferences, including `automatic_features`, before
 each existing review. Honor off switches, current modules and approved source
-scope. Outside-world actions default off for new users. An enabled preference is
+scope. Routine preparation, call-logging and private-channel preferences default on; other external actions remain off. An enabled preference is
 not approval, a connector installation or a native schedule. If the user requests
 other sources, such as Asana or Fellow, check actual capability and agree the read
 scope before adding them. Capture app/workflow edits with
@@ -91,3 +91,15 @@ Optional body-free technical reporting: follow docs/TECHNICAL-FAILURE-REPORTS.md
 At each actual terminal review/repair import, include the `review_execution` metadata envelope from docs/DATA-CONTRACT.md with the real owning run ID, version, aware start/end clocks and structured stage outcomes. The importer automatically ingests these receipts and returns `review_recovery`; inspect and act on that result before ending this existing run. Execute the supported diagnostic/fix/test/affected-phase rerun under existing authority, then save/import the actual repair receipt and verified proof. An imported suggestion is not execution, and no terminal receipt may be inferred from a status poll, elapsed clock or an active run. State/Settings polls only drain saved pending receipts and never send or execute repairs.
 
 For local review health and actual phase receipts follow [OPERATIONS.md](OPERATIONS.md). Starts, real-progress heartbeats and terminal outcomes supplement existing source/recovery guards. Setup actions record local content-free runtime outcomes automatically. Usage exports require a separate explicit user sharing decision and create no background reporting.
+
+
+## Enabled feature execution
+
+At entry and before closeout follow docs/FEATURE-EXECUTION.md. Read effective
+preferences.automatic_features.features live and run feature-status. Complete
+currently authorized enabled CALL saves and private-channel work with exact native
+verification; report missing source/write authority explicitly. Prepare the due
+weekly QCI packet/Coaching update within this existing daily review, including a
+missing current-week catch-up. Save feature-record receipts for actual outcomes
+(including no matches/not due/blocked), never just a checkbox. Preserve completed
+work and custom settings. No new cadence or messages.

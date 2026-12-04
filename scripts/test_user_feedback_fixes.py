@@ -15,12 +15,12 @@ import onboarding
 
 
 class UserFeedbackTests(unittest.TestCase):
-    def test_all_outside_world_features_default_off_and_stale_saves_fail(self):
+    def test_selected_defaults_on_without_write_grants_and_stale_saves_fail(self):
         initial = features.state({})
         self.assertGreater(len(initial['catalog']), 20)
         for row in initial['catalog']:
             if row['kind'] == 'write':
-                self.assertFalse(row['enabled'], row['id'])
+                self.assertEqual(row['enabled'], row['id'] in features.DEFAULT_ON_WRITES, row['id'])
         saved = features.update({}, {'action': 'set', 'revision': 0, 'changes': {'call_logging': True}})
         self.assertTrue(features.state(saved)['features']['call_logging'])
         self.assertNotIn('authorization', json.dumps(saved))

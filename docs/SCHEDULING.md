@@ -29,9 +29,9 @@ verify the native change before claiming it stopped. Keep prior receipts as
 history until the requested native state is verified.
 
 Missing/conflicting time-zone evidence is a precise setup gap, not permission
-to guess from geography or the device clock. Weekly QCI is optional, not an
-automatically installed job; add it only when that recurring workflow is
-separately included in the user's explicit choice.
+to guess from geography or the device clock. Enabled weekly QCI local preparation runs when due inside the existing approved
+daily review, including a missing current-week catch-up. It needs no extra job.
+A separate weekly job remains optional and needs its own explicit recurring choice.
 
 Discover the host's real native scheduling tool first. For Codex use its
 `automation_update` action, inspect current-user jobs, and reuse a suitable job

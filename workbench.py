@@ -19,7 +19,7 @@ import zipfile
 
 ROOT=Path(__file__).resolve().parent
 sys.path.insert(0,str(ROOT/'app'))
-import local_changes, call_capture, automation_preferences
+import local_changes, call_capture, automation_preferences, feature_execution
 import onboarding
 import orientation
 from compensation import catalog_payload, preset_from_verified_profile
@@ -128,6 +128,7 @@ class Store:
             if derived:profile=deepcopy(profile);profile['compensation']=derived
             state['profile']=deepcopy(profile)
             state['automation_features']=automation_preferences.state(profile)
+            state['automation_features']['execution']=feature_execution.status(self.folder,state['automation_features'],profile)
             state['customization_journal']=local_changes.capture_status(self.root,force=False)
             state['time_savings']=savings_summary(state['progress'],zone=profile.get('organization',{}).get('timezone') or 'UTC',retrospective=read_json(self.folder/'time-savings-ledger.json',{}))
             state['workbench_calendar']=read_json(self.folder/'personal-calendar-days.json',state.get('workbench_calendar',{}))
@@ -348,7 +349,8 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
         if route=='/api/review-failure-reporting':
             store=self.selected_store();sync=store.sync_review_recovery();result=failure_reporting.settings(store.folder,read_json(store.root/'app/review-recovery-config.json',{}));result['recovery_ingestion_state']=sync['state'];result['maintainer_email']=read_json(store.root/'app/product-contact.json',{}).get('feedback_email');return self.send(200,result)
         if route=='/api/release':return self.send(200,product_feedback.release_status())
-        if route=='/api/automation-features':return self.send(200,automation_preferences.state(read_json(self.server.store.profile_path,self.server.store.profile)))
+        if route=='/api/automation-features':
+            store=self.selected_store();profile=read_json(store.profile_path,store.profile);result=automation_preferences.state(profile);result['execution']=feature_execution.status(store.folder,result,profile);return self.send(200,result)
         if route=='/api/local-changes':
             root=self.server.store.root;return self.send(200,{**local_changes.capture_status(root),'ui_preferences':read_json(root/'workspace/ui-preferences.json',{})})
         if route=='/api/product-feedback':
@@ -400,10 +402,10 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
                 store=self.selected_store();profile=read_json(store.profile_path,store.profile)
                 result=product_feedback.update(store.folder,body,read_json(store.progress_path,{}),read_json(store.root/'app/product-contact.json',{}),profile.get('identity',{}).get('email'),zone=profile.get('organization',{}).get('timezone') or 'UTC')
             elif route=='/api/automation-features':
-                store=self.server.store
+                store=self.selected_store()
                 with store.lock:
                     profile=automation_preferences.update(read_json(store.profile_path,store.profile),body)
-                    atomic_json(store.profile_path,profile);local_changes.capture_status(store.root,True);result=automation_preferences.state(profile)
+                    atomic_json(store.profile_path,profile);local_changes.capture_status(store.root,True);result=automation_preferences.state(profile);result['execution']=feature_execution.status(store.folder,result,profile)
             elif route=='/api/local-changes':
                 store=self.server.store;ui=body.get('ui_preferences')
                 if not isinstance(ui,dict) or set(ui)-{'workbench-appearance','workbench-month-trail'} or any(not isinstance(v,str) or len(v)>16000 for v in ui.values()):raise ValueError('Invalid appearance preferences')
