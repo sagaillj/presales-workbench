@@ -323,3 +323,10 @@ For local review health and actual phase receipts follow [OPERATIONS.md](OPERATI
 Show USAGE-TERMS.md and the local terms dialog first. The user personally accepts using its initially unchecked acknowledgment. This is separate from the chat-based source orientation: no source access, writes, schedules or rating/diagnostic consent follows from accepting usage terms. Never accept on the user's behalf. Declining keeps existing records readable and holds new use and future automatic updates. Once accepted, aggregate reporting runs automatically per docs/OPERATIONS.md. The optional Career lane follows docs/CAREER-OPPORTUNITIES.md and keeps all source evidence private.
 
 Daily-review measurement starts with the first real authorized daily run, not this onboarding chat or its initial audit. When installing or refreshing the already authorized daily job, copy the actual daily-start, real-progress daily-heartbeat, finally-style daily-finish and accepted-terms usage-send contract from automations/daily-closeout.md into the native prompt and read it back. Never backfill made-up run windows or rely on a private capability file edited by the new user. A verified release supplies its own digest-bound schema 2 capability; the existing unchecked terms dialog still requires the user’s fresh matching acceptance.
+
+The internal pilot uses one in-app acknowledgement with a confirmed work email
+for aggregate and named reporting. It links this installation’s past and future
+reports in private Team usage. The user accepts personally. Older anonymous
+receipts or download signups cannot authorize that link. Existing named receipts
+remain valid. During an outage, the sender keeps the latest unsent snapshot for
+each week and retries previously attempted payloads unchanged.

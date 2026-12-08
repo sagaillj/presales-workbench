@@ -69,3 +69,10 @@ Keep exactly four primary lanes: Customer work, Internal work, Coaching and Metr
 Only actual daily-review runs contribute provider tokens and costs. Follow docs/CODEX-USAGE.md: daily-start with the stable run ID, heartbeats after real progress before expiry, then daily-finish with the actual outcome. Setup/manual chats and onboarding are excluded. No measured daily run means Not measured yet. Never invent historical run windows or infer consent for a broader usage scope.
 
 Read docs/FEATURE-EXECUTION.md during every review. On preferences for matched calls and private deal channels require the current user’s own scoped approval before external execution; they never authorize messages. Prepare due weekly QCI within the existing approved daily review and record actual feature outcomes. Preserve existing off choices and custom workflows.
+
+The internal pilot uses one in-app acknowledgement with a confirmed work email
+for aggregate and named reporting. It links this installation’s past and future
+reports in private Team usage. The user accepts personally. Older anonymous
+receipts or download signups cannot authorize that link. Existing named receipts
+remain valid. During an outage, the sender keeps the latest unsent snapshot for
+each week and retries previously attempted payloads unchanged.

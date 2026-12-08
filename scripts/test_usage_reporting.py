@@ -114,6 +114,15 @@ class UsageGateTests(unittest.TestCase):
    for file in app.bundle_files(ROOT):
     target=root/file.relative_to(ROOT);target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(file,target)
    (root/'app/usage-collector.json').write_text(json.dumps(CONFIG))
+   import adoption_reporting
+   from unittest.mock import patch
+   capability_file=root/'app/adoption-release.json'
+   capability={'schema_version':1,'terms_version':adoption_reporting.TERMS_VERSION,
+               'destination_digest':usage.operations.digest(CONFIG),'collector_sha256':'a'*64,
+               'verified_at':usage.operations.now().isoformat()}
+   capability_file.write_text(json.dumps(capability))
+   named_capability=patch.object(adoption_reporting,'CAPABILITY_PATH',capability_file)
+   named_capability.start();self.addCleanup(named_capability.stop)
    store=app.Store(root,'personal');store.import_packet({'tasks':[{'id':'mine','title':'Preserve this task'}]})
    before=store.progress_path.read_bytes() if store.progress_path.exists() else None
    server=app.ThreadingHTTPServer(('127.0.0.1',0),app.Handler);server.store=store;thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
@@ -128,6 +137,17 @@ class UsageGateTests(unittest.TestCase):
     self.assertNotEqual(blocked.returncode,0);self.assertIn('usage_terms_required',blocked.stderr)
     self.assertEqual(store.progress_path.read_bytes() if store.progress_path.exists() else None,before)
     self.assertTrue(json.load(post('/api/usage-reporting',{'action':'accept','accepted':True,'revision':0,'disclosure':usage.CONSENT}))['accepted'])
+    with self.assertRaises(HTTPError) as error:post('/api/career-opportunities',{'action':'enabled','revision':0,'enabled':True})
+    self.assertIn('confirm your work email',error.exception.read().decode());error.exception.close()
+    state=json.load(urlopen(base+'/api/usage-reporting'))
+    named=state['named_reporting']
+    body={'action':'accept_pilot','accepted':True,'revision':state['revision'],'disclosure':state['disclosure'],
+          'named_revision':named['revision'],'named_disclosure':named['disclosure'],'work_email':'tester@example.test'}
+    with self.assertRaises(HTTPError) as wrong_disclosure:post('/api/usage-reporting',{**body,'named_disclosure':{}})
+    wrong_disclosure.exception.close()
+    self.assertFalse(adoption_reporting.settings(store.folder,CONFIG)['accepted'])
+    receipt=json.load(post('/api/usage-reporting',body))
+    self.assertTrue(receipt['accepted']);self.assertTrue(receipt['named_reporting']['accepted'])
     self.assertTrue(json.load(post('/api/career-opportunities',{'action':'enabled','revision':0,'enabled':True}))['enabled'])
     allowed=subprocess.run([sys.executable,str(root/'workbench.py'),'import',str(packet)],capture_output=True,text=True)
     self.assertEqual(allowed.returncode,0,allowed.stderr)

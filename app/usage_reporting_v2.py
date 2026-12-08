@@ -6,6 +6,7 @@ schema 1 receipts remain intact; no setup or user acceptance is inferred.
 from datetime import timedelta
 from pathlib import Path
 import operations
+import usage_outbox
 import usage_reporting as legacy
 import usage_provider_contract as contract
 
@@ -96,7 +97,7 @@ def settings(folder, config, capability=None):
             'last_accepted_at': consent.get('accepted_at') if isinstance(consent, dict) else None,
             'delivery_state': delivery.get('state', 'not_started'),
             'state': delivery.get('state', 'not_started') if accepted else 'acceptance_required' if active else 'disabled',
-            'pending': bool(delivery.get('pending')), 'last_sent_at': delivery.get('last_sent_at')}
+            'pending': usage_outbox.pending(delivery), 'last_sent_at': delivery.get('last_sent_at')}
 
 
 def accept(folder, body, config, capability=None):
@@ -132,7 +133,7 @@ def preview(folder, progress, version, zone='UTC', *, observed=None, provider_sn
 
 
 def dispatch(folder, config, progress, version, zone='UTC', *, capability=None, post=None,
-             observed=None, provider_snapshot=None):
+             observed=None, provider_snapshot=None, after_run=False, queue_only=False):
     """Automatic sender with exact pending retries and explicit effective consent.
 
     Verified release metadata selects schema 2 for new and upgraded installs.
@@ -144,7 +145,7 @@ def dispatch(folder, config, progress, version, zone='UTC', *, capability=None, 
         return {'state': 'disabled', 'sent': False}
     if not state['accepted']:
         return {'state': 'acceptance_required', 'sent': False}
-    lock = legacy.edit_lock(folder, '.usage-provider-send.lock')
+    lock = legacy.edit_lock(folder, '.usage-provider-send.lock', wait=after_run)
     try:
         lock.__enter__()
     except FileExistsError:
@@ -152,22 +153,23 @@ def dispatch(folder, config, progress, version, zone='UTC', *, capability=None, 
     try:
         path = folder / DELIVERY_FILE
         delivery = legacy.read(path, {})
-        due = delivery.get('retry_after') or delivery.get('next_send_at')
-        if due and observed < operations.clock(due):
-            return {'state': delivery.get('state', 'not_due'), 'sent': False}
-        pending = delivery.get('pending')
-        if pending and pending.get('destination_digest') != operations.digest(config):
+        if not usage_outbox.destination_matches(delivery, config):
             return {'state': 'destination_changed', 'sent': False}
-        if pending:
-            contract.validate(pending['envelope']['report'])
-        else:
+        if usage_outbox.capture_due(delivery, observed, after_run=after_run):
             report = preview(folder, progress, version, zone, observed=observed, provider_snapshot=provider_snapshot)
             consent = legacy.read(folder / CONSENT_FILE, {})['consent']
-            pending = {'destination_digest': operations.digest(config), 'envelope': {
+            entry = {'destination_digest': operations.digest(config), 'envelope': {
                 'schema_version': 2, 'kind': 'workbench_usage_submit',
                 'terms_version': contract.TERMS_VERSION, 'installation_key': legacy.installation_key(folder),
                 'acceptance': {k: consent[k] for k in ('terms_version', 'accepted_at', 'method')},
                 'report': report}}
+            if usage_outbox.enqueue(delivery, entry):
+                legacy.save(path, delivery)
+        due = delivery.get('retry_after') or delivery.get('next_send_at')
+        if queue_only or not usage_outbox.pending(delivery) or due and observed < operations.clock(due):
+            return {'state': delivery.get('state', 'not_due'), 'sent': False}
+        pending = usage_outbox.take(delivery)
+        contract.validate(pending['envelope']['report'])
         delivery.update(pending=pending, state='pending')
         legacy.save(path, delivery)
         try:
@@ -188,9 +190,8 @@ def dispatch(folder, config, progress, version, zone='UTC', *, capability=None, 
             delivery.update(state='pending_retry', retry_after=(observed + timedelta(minutes=15)).isoformat())
             legacy.save(path, delivery)
             return {'state': 'pending_retry', 'sent': False}
-        legacy.save(path, {'state': 'accepted', 'last_sent_at': observed.isoformat(),
-                          'last_report_id': receipt['report_id'], 'pending': None,
-                          'next_send_at': (observed + timedelta(hours=1)).isoformat()})
+        usage_outbox.settled(delivery, receipt, observed, interval=timedelta(hours=1))
+        legacy.save(path, delivery)
         return {'state': 'accepted', 'sent': True}
     finally:
         lock.__exit__(None, None, None)

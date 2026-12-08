@@ -94,13 +94,20 @@ def main(default_folder, suite_path, maintainer=False):
                     result=codex_usage.daily_finish(args.folder,args.run,root,state=args.state)
             result={**result,'usage_observation_state':observation}
             if args.command=='daily-finish':
+                import adoption_reporting, usage_reporting
+                from product_feedback import VERSION
+                config = usage_reporting.read(Path(__file__).parent/'usage-collector.json', {})
+                profile = usage_reporting.read(args.folder/'profile.json', usage_reporting.read(args.folder.parent/'profile.json', {}))
+                progress = usage_reporting.read(args.folder/'progress.json', {})
+                zone = profile.get('organization', {}).get('timezone') or 'UTC'
                 try:
-                    import adoption_reporting, usage_reporting
-                    from product_feedback import VERSION
-                    config=usage_reporting.read(Path(__file__).parent/'usage-collector.json',{})
-                    profile=usage_reporting.read(args.folder/'profile.json',usage_reporting.read(args.folder.parent/'profile.json',{}))
-                    result['adoption_reporting']=adoption_reporting.dispatch(args.folder,config,usage_reporting.read(args.folder/'progress.json',{}),VERSION,profile.get('organization',{}).get('timezone') or 'UTC',after_run=True)
-                except Exception:result['adoption_reporting']={'state':'unavailable','sent':False}
+                    result['usage_reporting'] = usage_reporting.dispatch(args.folder, config, progress, VERSION, zone, after_run=True)
+                except Exception:
+                    result['usage_reporting'] = {'state': 'unavailable', 'sent': False}
+                try:
+                    result['adoption_reporting'] = adoption_reporting.dispatch(args.folder, config, progress, VERSION, zone, after_run=True)
+                except Exception:
+                    result['adoption_reporting'] = {'state': 'unavailable', 'sent': False}
         elif args.command in {'start', 'heartbeat', 'finish'}:
             measurements = json.loads(args.measurements.read_text()) if getattr(args, 'measurements', None) else {}
             if not isinstance(measurements, dict) or set(measurements)-{'metrics', 'gates'}:

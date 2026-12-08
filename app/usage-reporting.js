@@ -1,14 +1,111 @@
-/* Usage acceptance is separate from ratings, diagnostics and source permissions. */
-(function(){'use strict';let state=null,busy=false;const E=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* Personal pilot reporting uses one acknowledgement with both disclosures. */
+(function(){
+'use strict';
+let state=null, busy=false;
 const query=location.search||'';
-async function load(){try{const r=await fetch('/api/usage-reporting'+query);if(!r.ok)throw Error();state=await r.json();render();}catch(_){const host=document.getElementById('usage-reporting-panel');if(host)host.textContent='Usage reporting status is unavailable. No new acceptance or reporting is assumed.';}}
-function content(){return '<h3>Required aggregate usage reporting</h3><p>Workbench '+E(state.terms_version)+' usage terms · recipient: '+E(state.maintainer_email||'Workbench maintainer')+'</p><p>Includes a pseudonymous installation ID, version, time zone, task counts, estimated savings and exposed operating counters. No messages, transcripts, customer/task text, pay, QCI goals or career interests.</p>'+((state.usage_schema||1)===2?'<p>Also includes weekly actual token totals and cached/reasoning subsets from recorded Workbench daily-review runs only, observed provider dollar-usage changes and estimated credits, with coverage counts. Provider usage and estimates are separate from invoices and actual credit debits. Setup/manual chats, onboarding, chat IDs, lifetime amounts and account-wide allowance are excluded.</p>':'')+'<p>Acceptance also includes verified stable Workbench updates during the existing daily review, normally at 5:30 PM, with private data and local customizations preserved. After acceptance, reports send automatically at most hourly while the app runs or when due in an existing review. There is no reporting opt-out in this version. Declining preserves readable local records and holds new use and future automatic updates.</p><details><summary>Read the full usage terms</summary><pre style="white-space:pre-wrap;max-height:320px;overflow:auto">'+E(state.terms_text||'Terms unavailable')+'</pre><a href="/usage-terms'+E(query)+'" target="_blank" rel="noopener">Open usage terms</a></details>';
+const E=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+const accepted=()=>state.accepted&&(!state.named_reporting||state.named_reporting.accepted);
+const ready=()=>state.configured&&(!state.named_reporting||state.named_reporting.configured);
+
+async function request(body){
+    const options=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'};
+    const response=await fetch('/api/usage-reporting'+query,options);
+    const result=await response.json();
+    if(!response.ok)throw Error(result.error||'Reporting status is unavailable.');
+    return result;
 }
-function render(){if(!state)return;const host=document.getElementById('usage-reporting-panel');if(host){host.innerHTML=content()+'<p role="status">'+E(state.accepted?'Accepted. Automatic reporting is enabled. '+(state.last_sent_at?'Last verified receipt: '+new Date(state.last_sent_at).toLocaleString():'Awaiting the first reporting receipt.')+(state.pending?' A transfer is pending a safe retry.':''):state.configured?'Acceptance is required before using this version or installing future updates.':'Collector deployment is awaiting verification. Automatic reporting is inactive.')+'</p>'+(!state.accepted?'<button id="usage-open-terms" '+(!state.configured?'disabled':'')+'>Review and accept</button>':'');}
- if(state.workspace_mode!=='demo'&&!state.accepted&&state.configured&&!document.getElementById('tab-teamusage')&&!document.getElementById('usage-acceptance-dialog'))open();
+
+function content(){
+    const named=state.named_reporting;
+    const title=named?'Workbench pilot reporting':'Required aggregate usage reporting';
+    const summary=named
+        ?'Your work email links this installation’s past and future usage and reliability reports to you in private Team usage. The Workbench maintainer uses these reports to monitor adoption and improve the pilot.'
+        :'This workspace reports aggregate usage by installation.';
+    return '<h3>'+E(title)+'</h3><p>'+E(summary)+'</p>'
+        +'<p>Reports include version, run counts and outcomes, aggregate task counts, estimated value and available daily-review token and cost measurements. Messages, transcripts, customer content and QCI notes stay local.</p>'
+        +'<details><summary>Read reporting terms</summary><pre style="white-space:pre-wrap;max-height:320px;overflow:auto">'+E(state.terms_text||'Terms unavailable')+'</pre>'
+        +(named?'<p>'+E(named.terms_text)+'</p>':'')
+        +'<a href="/usage-terms'+E(query)+'" target="_blank" rel="noopener">Open usage terms</a></details>';
 }
-function open(){if(!state||!state.configured)return;let dialog=document.getElementById('usage-acceptance-dialog');if(!dialog){dialog=document.createElement('dialog');dialog.id='usage-acceptance-dialog';dialog.style.cssText='max-width:740px;width:calc(100% - 30px);max-height:90vh;overflow:auto;border-radius:16px;padding:26px;color:var(--ink);background:var(--surface);border:1px solid var(--line)';document.body.append(dialog);}dialog.innerHTML=content()+'<p><label><input id="usage-accept-check" type="checkbox"> I have read and accept these terms and the required automatic aggregate reporting.</label></p><p id="usage-accept-status" role="status"></p><button id="usage-accept-button" disabled>Agree and continue</button> <button id="usage-view-records">View existing records only</button>';if(!dialog.open)dialog.showModal();}
-document.addEventListener('change',e=>{if(e.target.id==='usage-accept-check')document.getElementById('usage-accept-button').disabled=!e.target.checked||busy;});
-document.addEventListener('click',async e=>{const id=e.target.closest('button')?.id;if(id==='usage-open-terms')open();if(id==='usage-view-records')document.getElementById('usage-acceptance-dialog').close();if(id!=='usage-accept-button'||busy||!document.getElementById('usage-accept-check')?.checked)return;busy=true;e.target.disabled=true;try{const r=await fetch('/api/usage-reporting'+query,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'accept',accepted:true,revision:state.revision,disclosure:state.disclosure||{terms_version:state.terms_version,recipient_binding:'fixed_workbench_maintainer',usage_schema:state.usage_schema||1}})});const result=await r.json();if(!r.ok)throw Error(result.error||'Acceptance was not saved.');state={...state,...result};document.getElementById('usage-acceptance-dialog').close();render();}catch(error){document.getElementById('usage-accept-status').textContent=error.message;}finally{busy=false;}});
-document.addEventListener('DOMContentLoaded',()=>{load();new MutationObserver(()=>{const host=document.getElementById('usage-reporting-panel');if(host&&!host.children.length&&state)render();}).observe(document.body,{childList:true,subtree:true});});
+
+function render(){
+    if(!state)return;
+    const host=document.getElementById('usage-reporting-panel');
+    if(host){
+        let status='Confirm the reporting terms to use this pilot.';
+        if(!ready())status='The reporting collector is awaiting verification.';
+        if(accepted()){
+            status=state.last_sent_at?'Last verified receipt: '+new Date(state.last_sent_at).toLocaleString():'Awaiting the first reporting receipt.';
+            if(state.pending||state.named_reporting?.pending)status+=' Reports are queued for delivery.';
+        }
+        host.innerHTML=content()+'<p role="status">'+E(status)+'</p>'
+            +(!accepted()?'<button id="usage-open-terms" '+(ready()?'':'disabled')+'>Review and accept</button>':'');
+    }
+}
+
+function open(){
+    if(!state||!ready())return;
+    let dialog=document.getElementById('usage-acceptance-dialog');
+    if(!dialog){
+        dialog=document.createElement('dialog');
+        dialog.id='usage-acceptance-dialog';
+        dialog.style.cssText='max-width:740px;width:calc(100% - 30px);max-height:90vh;overflow:auto;border-radius:16px;padding:26px;color:var(--ink);background:var(--surface);border:1px solid var(--line)';
+        document.body.append(dialog);
+    }
+    const named=state.named_reporting;
+    const email=named?'<p><label for="pilot-work-email">Work email</label> <input id="pilot-work-email" type="email" autocomplete="email" maxlength="254" required value="'+E(named.work_email||'')+'"></p>':'';
+    const label=named?'I accept the reporting terms and agree to link my work email to this installation’s usage and reliability reports.':'I accept the terms and required aggregate usage reporting.';
+    dialog.innerHTML=content()+'<form id="pilot-acceptance-form">'+email+
+        '<p><label><input id="usage-accept-check" type="checkbox" required> '+E(label)+'</label></p>'+
+        '<p id="usage-accept-status" role="status"></p><button id="usage-accept-button" type="submit">Agree and continue</button> <button id="usage-view-records" type="button">View existing records only</button></form>';
+    if(!dialog.open)dialog.showModal();
+}
+
+async function load(){
+    try{
+        state=await request();
+        render();
+        if(state.workspace_mode==='personal'&&!accepted()&&ready())open();
+    }catch(_){
+        const host=document.getElementById('usage-reporting-panel');
+        if(host)host.textContent='Reporting status is unavailable.';
+    }
+}
+
+document.addEventListener('click',event=>{
+    const id=event.target.closest('button')?.id;
+    if(id==='usage-open-terms')open();
+    if(id==='usage-view-records')document.getElementById('usage-acceptance-dialog').close();
+});
+
+document.addEventListener('submit',async event=>{
+    if(event.target.id!=='pilot-acceptance-form')return;
+    event.preventDefault();
+    if(busy||!document.getElementById('usage-accept-check').checked)return;
+    const named=state.named_reporting;
+    const body={action:named?'accept_pilot':'accept',accepted:true,revision:state.revision,disclosure:state.disclosure};
+    if(named)Object.assign(body,{work_email:document.getElementById('pilot-work-email').value,named_revision:named.revision,named_disclosure:named.disclosure});
+    const button=document.getElementById('usage-accept-button');
+    busy=true;
+    button.disabled=true;
+    try{
+        state={...state,...await request(body)};
+        document.getElementById('usage-acceptance-dialog').close();
+        render();
+        if(named)document.dispatchEvent(new Event('workbench-pilot-reporting-accepted'));
+    }catch(error){
+        document.getElementById('usage-accept-status').textContent=error.message+' Refresh to check the saved state.';
+    }finally{
+        busy=false;
+        button.disabled=false;
+    }
+});
+
+document.addEventListener('DOMContentLoaded',()=>{
+    load();
+    new MutationObserver(()=>{
+        const host=document.getElementById('usage-reporting-panel');
+        if(host&&!host.children.length&&state)render();
+    }).observe(document.body,{childList:true,subtree:true});
+});
 })();

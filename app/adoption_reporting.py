@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import operations as ops
 import usage_reporting as usage
+import usage_outbox
 
 TERMS_VERSION = '2026-12-02.1'
 DISCLOSURE = {'terms_version': TERMS_VERSION, 'recipient_binding': 'fixed_workbench_maintainer',
@@ -72,7 +73,7 @@ def settings(folder, config):
             'terms_version': TERMS_VERSION, 'disclosure': DISCLOSURE, 'terms_text': TERMS_TEXT,
             'work_email': consent.get('work_email') if valid else None,
             'delivery_state': delivery.get('state', 'not_started'), 'last_sent_at': delivery.get('last_sent_at'),
-            'pending': bool(delivery.get('pending'))}
+            'pending': usage_outbox.pending(delivery)}
 
 
 def accept(folder, body, config):
@@ -188,37 +189,57 @@ def dispatch(folder, config, progress, version, zone='UTC', *, post=None, observ
     if not state['accepted'] or not state['configured']:
         return {'state': 'acceptance_required' if not state['accepted'] else 'deployment_required', 'sent': False}
     try:
-        with usage.edit_lock(folder, '.adoption-send.lock'):
+        with usage.edit_lock(folder, '.adoption-send.lock', wait=after_run):
             path = Path(folder)/DELIVERY_FILE;delivery = usage.read(path, {})
-            # New real terminal receipts trigger a snapshot, including after a pending retry.
+            # Upgrade the old pending record without changing its wire payload or retry clock.
+            if delivery.get('pending') and 'envelope' not in delivery['pending']:
+                delivery['pending'] = {
+                    'envelope': delivery['pending'],
+                    'destination_digest': delivery.pop('destination_digest'),
+                    'terminal_marker': delivery.pop('pending_terminal_marker', None),
+                }
+            if not usage_outbox.destination_matches(delivery, config):
+                return {'state': 'destination_changed', 'sent': False}
             terminal_marker = _terminal_marker(folder)
-            if delivery.get('retry_after') and at < ops.clock(delivery['retry_after']):return {'state': delivery['state'], 'sent': False}
-            if not delivery.get('pending') and delivery.get('last_sent_at') and delivery.get('last_terminal_marker') == terminal_marker:
-                return {'state': 'waiting_for_daily_run', 'sent': False}
-            if not delivery.get('pending'):
+            attempted = delivery.get('pending') or {}
+            captured = delivery.get('last_captured_terminal_marker',
+                                    attempted.get('terminal_marker', delivery.get('last_terminal_marker')))
+            if captured != terminal_marker:
                 report = preview(folder, progress, version, zone, at, config=config)
                 consent = usage.read(Path(folder)/CONSENT_FILE, {})['consent']
-                delivery['pending'] = {'schema_version': 1, 'kind': 'workbench_adoption_submit',
-                    'terms_version': TERMS_VERSION, 'installation_key': usage.installation_key(folder),
-                    'acceptance': {k:consent[k] for k in ['terms_version','accepted_at','method']}, 'report': report}
-                delivery['destination_digest'] = ops.digest(config)
-                delivery['pending_terminal_marker'] = terminal_marker
-            if delivery['destination_digest'] != ops.digest(config):return {'state':'destination_changed','sent':False}
-            validate(delivery['pending']['report']);delivery['state'] = 'pending';usage.save(path, delivery)
+                entry = {'destination_digest': ops.digest(config), 'terminal_marker': terminal_marker,
+                         'envelope': {'schema_version': 1, 'kind': 'workbench_adoption_submit',
+                                      'terms_version': TERMS_VERSION, 'installation_key': usage.installation_key(folder),
+                                      'acceptance': {k: consent[k] for k in ['terms_version','accepted_at','method']},
+                                      'report': report}}
+                if usage_outbox.enqueue(delivery, entry):
+                    delivery['last_captured_terminal_marker'] = terminal_marker
+                    usage.save(path, delivery)
+            if delivery.get('retry_after') and at < ops.clock(delivery['retry_after']):
+                return {'state': delivery['state'], 'sent': False}
+            if not usage_outbox.pending(delivery):
+                return {'state': 'waiting_for_daily_run', 'sent': False}
+            envelope = usage_outbox.take(delivery)['envelope']
+            validate(envelope['report'])
+            delivery['state'] = 'pending'
+            usage.save(path, delivery)
             try:
                 if post is None:
                     from product_feedback import post_feedback
                     post = post_feedback
-                result = post(config['endpoint'], delivery['pending'])
+                if not settings(folder, config)['accepted']:
+                    raise ValueError('Named reporting acknowledgement required')
+                result = post(config['endpoint'], envelope)
                 if (not isinstance(result,dict) or set(result) != {'schema_version','accepted','report_id','duplicate'}
                         or type(result['schema_version']) is not int or result['schema_version'] != 1
                         or result['accepted'] is not True or type(result['duplicate']) is not bool
-                        or result['report_id'] != delivery['pending']['report']['report_id']):
+                        or result['report_id'] != envelope['report']['report_id']):
                     raise ValueError('Unconfirmed adoption receipt')
             except Exception:
                 delivery.update(state='pending_retry', retry_after=(at+timedelta(minutes=15)).isoformat());usage.save(path, delivery)
                 return {'state':'pending_retry','sent':False}
-            usage.save(path, {'state':'accepted', 'last_sent_at':at.isoformat(), 'last_report_id': result['report_id'], 'pending':None, 'last_terminal_marker':delivery.get('pending_terminal_marker')})
+            usage_outbox.settled(delivery, result, at)
+            usage.save(path, delivery)
             return {'state':'accepted','sent':True}
     except FileExistsError:
         return {'state':'writer_active','sent':False}

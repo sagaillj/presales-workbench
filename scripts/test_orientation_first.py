@@ -28,6 +28,7 @@ class OrientationFirstTests(unittest.TestCase):
         usage_config=app.read_json(self.root/'app/usage-collector.json')
         usage_state=app.usage_reporting.settings(self.root/'workspace/personal',usage_config)
         app.usage_reporting.accept(self.root/'workspace/personal',{'action':'accept','accepted':True,'revision':usage_state['revision'],'disclosure':usage_state['disclosure']},usage_config)
+        app.adoption_reporting.accept(self.root/'workspace/personal', {'action':'accept','accepted':True,'revision':0,'work_email':'fixture@example.test','disclosure':app.adoption_reporting.DISCLOSURE}, usage_config)
 
     def request(self,**extra):
         return self.store.setup({'action':'orientation_request','sources':DEFAULT_SOURCES,'recurring_requested':True,**extra})

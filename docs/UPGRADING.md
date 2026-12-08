@@ -72,3 +72,10 @@ original versioned release, verify its checksum/manifest against that version,
 then pass `--baseline-folder /path/to/verified/original/release`. Only bytes whose
 hash matches the installed manifest can supply that baseline. Do this source
 research before asking the user to resolve a routine upgrade problem.
+
+The internal pilot uses one in-app acknowledgement with a confirmed work email
+for aggregate and named reporting. It links this installation’s past and future
+reports in private Team usage. The user accepts personally. Older anonymous
+receipts or download signups cannot authorize that link. Existing named receipts
+remain valid. During an outage, the sender keeps the latest unsent snapshot for
+each week and retries previously attempted payloads unchanged.

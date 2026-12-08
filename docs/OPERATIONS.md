@@ -70,7 +70,7 @@ old rating consent, a manager's permission or an earlier privacy setting. The ex
 terms version, destination binding and acceptance clock are saved locally; each
 report carries its versioned acceptance receipt to the fixed maintainer.
 
-After acceptance, the running app sends at most one current-week snapshot per hour
+After acceptance, the running app sends at most one new aggregate snapshot per hour
 through the verified Google Apps Script endpoint to a separate private Form.
 During an existing approved review, also run `python3 scripts/workbench_ops.py
 usage-send` once at closeout. It respects the same rate limit and pending receipt;
@@ -84,8 +84,9 @@ The snapshot contains a stable pseudonymous installation hash, release, week,
 timezone, user-reported task completions, estimated hours saved, operation outcomes
 and explicitly observed token, tool, credit and cost counters with coverage.
 Reopened/tutorial tasks and recommendation clicks do not count as real work.
-No names, emails, customer/task text, source links, messages, transcripts, career
-signals, credentials or raw errors enter reports. Unknown credits/costs remain null;
+The aggregate payload has no names or emails. The companion named report adds the
+confirmed work email. Customer/task text, source links, messages, transcripts, career
+signals, credentials and raw errors stay local. Unknown credits/costs remain null;
 estimates are labeled and never converted to salary, revenue or invented ROI.
 An installation is not a verified person or the complete installed population.
 
@@ -138,3 +139,10 @@ is verified. Never accept for a user or infer email from source content. The
 existing daily-finish/usage-send path batches reporting without a new model run or
 schedule. Keep tokens/costs limited to actual Workbench daily reviews. The private
 maintainer roster is not included in participant releases.
+
+The internal pilot uses one in-app acknowledgement with a confirmed work email
+for aggregate and named reporting. It links this installation’s past and future
+reports in private Team usage. The user accepts personally. Older anonymous
+receipts or download signups cannot authorize that link. Existing named receipts
+remain valid. During an outage, the sender keeps the latest unsent snapshot for
+each week and retries previously attempted payloads unchanged.

@@ -27,6 +27,7 @@ class ArchiveTests(unittest.TestCase):
         usage_config=app.read_json(self.root/'app/usage-collector.json')
         usage_state=app.usage_reporting.settings(self.root/'workspace/personal',usage_config)
         app.usage_reporting.accept(self.root/'workspace/personal',{'action':'accept','accepted':True,'revision':usage_state['revision'],'disclosure':usage_state['disclosure']},usage_config)
+        app.adoption_reporting.accept(self.root/'workspace/personal', {'action':'accept','accepted':True,'revision':0,'work_email':'fixture@example.test','disclosure':app.adoption_reporting.DISCLOSURE}, usage_config)
         self.notes={'id':'notes','lane':'internal','title':'Read this later','label':'Full reference notes','time_savings_category':None}
         self.card={**self.notes,'short_action':'Return to this useful reference.'}
         self.brief={'review_notes':{'title':'Saved notes','sections':[{'title':'Useful detail','text':'Keep this exact original text.'}]},'sources':[{'label':'Original','url':'https://example.invalid/reference'}]}

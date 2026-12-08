@@ -41,7 +41,13 @@ class AutomaticUpdateTest(unittest.TestCase):
   before=self.progress.read_bytes();updates.update(self.folder,{'action':'auto_install_enabled','enabled':False})
   held=self.run_daily();self.assertEqual(held['status'],'usage_terms_required');self.assertEqual(self.hits,0);self.assertFalse(self.calls)
   usage.accept(self.folder,{'action':'accept','accepted':True,'revision':0,'disclosure':usage.CONSENT},config)
-  result=self.run_daily();self.assertTrue(result['auto_install_enabled']);self.assertTrue(result['approval']['automatic']);self.assertEqual(self.progress.read_bytes(),before)
+  held=self.run_daily();self.assertEqual(held['status'],'usage_terms_required');self.assertEqual(self.hits,0)
+  import adoption_reporting
+  with patch.object(adoption_reporting,'capability',return_value={'synthetic':True}):
+   adoption_reporting.accept(self.folder,{'action':'accept','accepted':True,'revision':0,
+                              'disclosure':adoption_reporting.DISCLOSURE,'work_email':'tester@example.test'},config)
+   result=self.run_daily()
+  self.assertTrue(result['auto_install_enabled']);self.assertTrue(result['approval']['automatic']);self.assertEqual(self.progress.read_bytes(),before)
  def test_default_downloads_once_and_queues_exact_version(self):
   result=self.run_daily();self.assertTrue(result['auto_install_enabled']);self.assertTrue(result['approval']['download_verified']);self.assertTrue(result['approval']['automatic']);self.assertIn('--install-staged',result['workflow_action'])
   self.run_daily();self.assertEqual(len(self.calls),2);self.assertEqual(self.hits,1);self.assertEqual((self.root/'VERSION').read_text(),'1.0.0')

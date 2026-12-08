@@ -88,8 +88,11 @@ def daily(root,folder,*,force=False,fetch=None,fetch_bytes=download,install_now=
     with exclusive(root/'workspace/.daily-update.lock'):
         import usage_reporting
         usage_config=feedback.read(root/'app/usage-collector.json',{})
-        if usage_reporting.configured(usage_config) and not usage_reporting.settings(folder,usage_config)['accepted']:
-            return {'status':'usage_terms_required','available':False,'message':'Accept the current usage terms before further automatic updates. Existing data is preserved.'}
+        if usage_reporting.configured(usage_config):
+            try:
+                usage_reporting.require_acceptance(folder,usage_config,named=True)
+            except ValueError as error:
+                return {'status':'usage_terms_required','available':False,'message':str(error)}
         installed=(root/'VERSION').read_text().strip() if (root/'VERSION').exists() else feedback.VERSION
         result=updates.state(folder,force=force,installed=installed,fetch=fetch,root=root)
         approval=result.get('approval') or {}

@@ -44,8 +44,10 @@ as part of providing HTTPS. Workbench does not add that metadata to usage report
 
 After acceptance, the app submits at most one new snapshot per hour while it is
 running. Existing approved reviews can also submit when due, using the same
-receipt and interval. Failed transfers retain the exact pending snapshot and
-retry no sooner than 15 minutes later. The receiver deduplicates accepted report
+receipt and interval. Failed transfers retain the exact attempted snapshot and retry no sooner than
+15 minutes later. While a transfer waits, Workbench saves the newest unsent
+snapshot for each reporting week locally. It sends the backlog in date order
+after reconnecting, at the existing reporting rate. The receiver deduplicates accepted report
 IDs. No new Codex schedule, source permission, customer message or CRM write is
 created. An outage does not erase your progress or revoke local access.
 
@@ -82,19 +84,20 @@ The following is the exact effective provider disclosure shown by this release, 
 Automatic aggregate usage reporting sends the fixed Workbench maintainer a pseudonymous installation identifier, release version, local week/time zone, user-reported task counts, estimated savings ranges, operation outcomes and exposed usage measurements. Schema 2 reports only verified Workbench daily review runs: weekly token deltas and cache/reasoning subsets, aggregate daily run/chat/event/source coverage, and provider usage changes whose complete observation interval lies within one daily run and the reported week. Onboarding, manual setup, unrelated chat activity and lifetime usage are excluded. Expiring heartbeat and terminal bounds prevent interrupted runs extending indefinitely. Native USD is provider dollar usage, not an invoice or billed charge. Estimated USD and credits remain estimates, separate from actual billed USD and observed credit debits; unsupported values remain unknown. Provider and operation observations can overlap and must not be added. Chat/thread/event IDs, prompts, messages, tool arguments, customer records, credentials, lifetime usage snapshots, account identity, account allowance and credit balances are excluded. Reports run automatically at the existing hourly limit after explicit acceptance. Acceptance does not authorize source access, external business writes, a new assistant schedule, or publication of private records. Stable Workbench software updates run during existing daily reviews after acceptance, preserving private records and stopping for conflicts or unverified releases. Earlier schema 1 consent remains separate.
 <!-- END CANONICAL PROVIDER TERMS -->
 
-## Separately acknowledged named adoption reporting
+## Work email and participation in this internal pilot
 
-Earlier anonymous reporting terms, including version 2026-12-01.2, do not authorize
-sharing or linking your work email. The separate named adoption acknowledgement
-2026-12-02.1 appears under General Settings → Team reporting. It requires your
-confirmed work email and an initially unchecked acceptance. It is inactive until
-its fixed collector deployment is verified. Existing anonymous reporting remains
-unchanged if this acknowledgement has not been made.
+This pilot requires work email and named usage reporting. The in-app setup or
+upgrade acknowledgement covers aggregate reporting and linking your confirmed
+work email to this installation's existing and future reports. The private
+Workbench maintainer uses those records to monitor adoption, follow up on
+reliability, and improve the pilot before a broader rollout. Earlier anonymous
+terms and website signup receipts did not cover that link. If you already
+confirmed named reporting version 2026-12-02.1 in the app, that receipt still
+covers the link. Existing records remain readable before acceptance.
 
-If explicitly accepted, this additional report links your work email and random
-installation ID to existing and future history for that installation: runtime/release observations, recorded daily-review run counts
-and outcomes, fixed workflow/phase failure categories and the existing usage
-snapshot. It batches after recorded daily reviews, plus one initial reporting
+Linked records cover app version and activity, recorded daily-review run counts
+and outcomes, fixed workflow/phase failure categories and the existing usage snapshot.
+Named reporting batches after recorded daily reviews, plus one initial reporting
 confirmation, and retries pending transfers on existing review/app paths. Last app
 start and last report are not continuous online tracking. No messages, transcripts,
 customer/task text, raw exceptions, chat IDs, screen recordings, device fingerprint

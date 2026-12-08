@@ -71,7 +71,7 @@ class ReleaseActivationTests(unittest.TestCase):
 
     def test_offline_release_gate_requires_verified_metadata_and_never_preaccepts(self):
         release=self.root/'release';app=release/'app';app.mkdir(parents=True)
-        for name in ['operations.py','usage_reporting.py','usage_reporting_v2.py','usage_provider_contract.py']:
+        for name in ['operations.py','usage_reporting.py','usage_outbox.py','usage_reporting_v2.py','usage_provider_contract.py']:
             shutil.copy2(ROOT/'app'/name,app/name)
         usage.save(app/'usage-collector.json',CONFIG)
         script=ROOT/'scripts/verify_usage_release.py'

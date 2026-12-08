@@ -307,6 +307,37 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             if mode not in stores:stores[mode]=self.server.store if self.server.store.mode==mode else Store(self.server.store.root,mode)
             self.server.workspace_stores=stores
             return stores[mode]
+    def pilot_reporting(self, store, config):
+        reporting=usage_reporting.settings(store.folder,config)
+        reporting['workspace_mode']=store.mode
+        reporting['terms_text']=usage_reporting.effective_terms_text((store.root/'USAGE-TERMS.md').read_text(),reporting)
+        reporting['maintainer_email']=read_json(store.root/'app/product-contact.json',{}).get('feedback_email')
+        if store.mode=='personal' and usage_reporting.configured(config):
+            reporting['named_reporting']=adoption_reporting.settings(store.folder,config)
+        return reporting
+
+    def accept_pilot_reporting(self, store, config, body):
+        fields={'action','accepted','revision','disclosure','named_revision','named_disclosure','work_email'}
+        current=self.pilot_reporting(store,config)
+        named=current.get('named_reporting',{})
+        if (set(body)!=fields or body['accepted'] is not True
+                or body['disclosure']!=current['disclosure'] or body['named_disclosure']!=named.get('disclosure')
+                or type(body['revision']) is not int or body['revision']!=current['revision']
+                or type(body['named_revision']) is not int or body['named_revision']!=named.get('revision')
+                or not current['configured'] or not named.get('configured')):
+            raise ValueError('Reload the current pilot reporting disclosure before accepting.')
+        address=adoption_reporting.email(body['work_email'])
+        if named['accepted'] and named['work_email']!=address:
+            raise ValueError('Changing an already reported identity requires maintainer reconciliation')
+        # Each receipt is idempotent. If either save fails, reload its current revision and resume.
+        if not current['accepted']:
+            usage_reporting.accept(store.folder,{'action':'accept','accepted':True,
+                                    'revision':body['revision'],'disclosure':current['disclosure']},config)
+        if not named['accepted']:
+            adoption_reporting.accept(store.folder,{'action':'accept','accepted':True,'work_email':address,
+                                       'revision':body['named_revision'],'disclosure':named['disclosure']},config)
+        return self.pilot_reporting(store,config)
+
     def do_GET(self):
         route=urlsplit(self.path).path
         if route in ['/setup','/setup/']:
@@ -317,8 +348,9 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
         if route=='/usage-terms':
             store=self.selected_store();text=(store.root/'USAGE-TERMS.md').read_text();state=usage_reporting.settings(store.folder,read_json(store.root/'app/usage-collector.json',{}));return self.send(200,usage_reporting.effective_terms_text(text,state).encode(),'text/plain; charset=utf-8')
         if route=='/api/usage-reporting':
-            store=self.selected_store();config=read_json(store.root/'app/usage-collector.json',{})
-            result=usage_reporting.settings(store.folder,config);result['workspace_mode']=store.mode;result['terms_text']=usage_reporting.effective_terms_text((store.root/'USAGE-TERMS.md').read_text(),result);result['maintainer_email']=read_json(store.root/'app/product-contact.json',{}).get('feedback_email');return self.send(200,result)
+            store=self.selected_store()
+            config=read_json(store.root/'app/usage-collector.json',{})
+            return self.send(200,self.pilot_reporting(store,config))
         if route=='/api/adoption-reporting':
             store=self.selected_store();return self.send(200,adoption_reporting.settings(store.folder,read_json(store.root/'app/usage-collector.json',{})))
         if route=='/api/codex-usage':return self.send(200,codex_usage.summary(self.selected_store().folder,week=parse_qs(urlsplit(self.path).query).get('week',[None])[0],zone=read_json(self.server.store.profile_path,self.server.store.profile).get('organization',{}).get('timezone') or 'UTC'))
@@ -384,10 +416,14 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             route=urlsplit(self.path).path
             store=self.selected_store();usage_config=read_json(store.root/'app/usage-collector.json',{})
             if store.mode=='personal' and usage_reporting.configured(usage_config) and route not in {'/api/adoption-reporting','/api/usage-reporting','/api/local-changes'}:
-                usage_reporting.require_acceptance(store.folder,usage_config)
+                usage_reporting.require_acceptance(store.folder,usage_config,named=True)
             if route=='/api/adoption-reporting':result=adoption_reporting.accept(store.folder,body,usage_config)
             elif route=='/api/usage-reporting':
-                result=usage_reporting.accept(store.folder,body,usage_config)
+                if body.get('action')=='accept_pilot':
+                    with store.lock:
+                        result=self.accept_pilot_reporting(store,usage_config,body)
+                else:
+                    result=usage_reporting.accept(store.folder,body,usage_config)
             elif route=='/api/demo-preparation':
                 try:result=demo_preparation.update_preferences(store.folder,body)
                 except (demo_preparation.Conflict,FileExistsError) as e:return self.send(409,{'error':str(e)})
@@ -460,7 +496,7 @@ def main():
     store=Store(mode=getattr(args,'mode',None))
     usage_config=read_json(ROOT/'app/usage-collector.json',{})
     if usage_reporting.configured(usage_config) and args.command in {'configure','import','record-orientation','record-schedule'}:
-        usage_reporting.require_acceptance(store.folder,usage_config)
+        usage_reporting.require_acceptance(store.folder,usage_config,named=True)
     if args.command=='configure':print(json.dumps(store.setup(read_json(Path(args.answers)))));return
     if args.command=='record-orientation':print(json.dumps(store.record_orientation(read_json(Path(args.receipt)))));return
     if args.command=='record-schedule':print(json.dumps(store.record_schedule(read_json(Path(args.receipt)))));return

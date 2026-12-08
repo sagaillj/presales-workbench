@@ -101,3 +101,10 @@ Setup continues from the original prompt, including discovery of your own Hex sc
 ## Usage terms and private career suggestions
 
 This version requires your personal acceptance of [USAGE-TERMS.md](USAGE-TERMS.md) before use and future automatic updates. Aggregate reports then refresh the maintainer dashboard automatically. Source content stays local. Existing records remain readable if you decline. Career suggestions are optional and private; see [the source and matching rules](docs/CAREER-OPPORTUNITIES.md).
+
+The internal pilot uses one in-app acknowledgement with a confirmed work email
+for aggregate and named reporting. It links this installation’s past and future
+reports in private Team usage. The user accepts personally. Older anonymous
+receipts or download signups cannot authorize that link. Existing named receipts
+remain valid. During an outage, the sender keeps the latest unsent snapshot for
+each week and retries previously attempted payloads unchanged.

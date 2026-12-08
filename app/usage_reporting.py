@@ -9,6 +9,7 @@ import threading
 import uuid
 from contextlib import contextmanager
 import operations
+import usage_outbox
 
 TERMS_VERSION = '2026-12-01.1'
 CONSENT = {'terms_version': TERMS_VERSION, 'recipient_binding': 'fixed_workbench_maintainer', 'usage_schema': 1}
@@ -17,7 +18,7 @@ _WORKERS = set()
 
 
 @contextmanager
-def edit_lock(folder, name):
+def edit_lock(folder, name, *, wait=False):
     # Kernel-owned lock releases on crash. Keep the inode stable across processes.
     folder=Path(folder);folder.mkdir(parents=True,exist_ok=True)
     with (folder/name).open('a+b') as handle:
@@ -26,11 +27,11 @@ def edit_lock(folder, name):
             handle.seek(0,2)
             if handle.tell()==0:handle.write(b'0');handle.flush()
             handle.seek(0)
-            try:msvcrt.locking(handle.fileno(),msvcrt.LK_NBLCK,1)
+            try:msvcrt.locking(handle.fileno(),msvcrt.LK_LOCK if wait else msvcrt.LK_NBLCK,1)
             except OSError as error:raise FileExistsError('Another writer is active') from error
         else:
             import fcntl
-            try:fcntl.flock(handle,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            try:fcntl.flock(handle,fcntl.LOCK_EX if wait else fcntl.LOCK_EX|fcntl.LOCK_NB)
             except BlockingIOError as error:raise FileExistsError('Another writer is active') from error
         try:yield
         finally:
@@ -72,7 +73,7 @@ def _settings_v1(folder, config):
             'revision': current.get('revision', 0), 'configured': configured(config),
             'recipient_binding': CONSENT['recipient_binding'], 'usage_schema': 1,
             'last_accepted_at': consent.get('accepted_at') if isinstance(consent, dict) else None,
-            'last_sent_at': delivery.get('last_sent_at'), 'pending': bool(delivery.get('pending')),
+            'last_sent_at': delivery.get('last_sent_at'), 'pending': usage_outbox.pending(delivery),
             'delivery_state': delivery.get('state', 'not_started'),
             'disclosure': dict(CONSENT),
             'automatic_reporting': bool(accepted), 'opt_out_available': False}
@@ -115,9 +116,15 @@ def effective_terms_text(base, state):
     return base
 
 
-def require_acceptance(folder, config):
+def require_acceptance(folder, config, *, named=False):
     if not settings(folder, config)['accepted']:
         raise ValueError('usage_terms_required: accept the current usage terms to use this version or install further updates. Existing records remain readable.')
+    if named:
+        import adoption_reporting
+        identity = adoption_reporting.settings(folder, config)
+        if not identity['accepted'] or not identity['configured']:
+            raise ValueError('usage_terms_required: confirm your work email and accept named pilot reporting. Existing records remain readable.')
+
 
 
 def installation_key(folder):
@@ -126,15 +133,20 @@ def installation_key(folder):
         return db.execute('SELECT value FROM meta WHERE key=?', ('installation',)).fetchone()[0]
 
 
-def dispatch(folder, config, progress, version, zone='UTC', *, post=None, observed=None):
-    """One exact pending snapshot is retried against an idempotent receiver."""
+def dispatch(folder, config, progress, version, zone='UTC', *, post=None, observed=None, after_run=False):
+    """Persist weekly snapshots and retry attempted envelopes unchanged."""
     # Schema 2 remains off unless its separately reviewed exact capability is on.
     # Drain an existing v1 intent unchanged before switching reporting contracts.
     import usage_reporting_v2
-    if (usage_reporting_v2.enabled(folder, config)
-            and not read(Path(folder)/'usage-delivery.json', {}).get('pending')):
-        return usage_reporting_v2.dispatch(folder, config, progress, version, zone,
-                                           post=post, observed=observed)
+    provider_enabled = usage_reporting_v2.enabled(folder, config)
+    if provider_enabled:
+        legacy_pending = usage_outbox.pending(read(Path(folder)/'usage-delivery.json', {}))
+        if not legacy_pending:
+            return usage_reporting_v2.dispatch(folder, config, progress, version, zone,
+                                               post=post, observed=observed, after_run=after_run)
+        if after_run:
+            usage_reporting_v2.dispatch(folder, config, progress, version, zone,
+                                        observed=observed, after_run=True, queue_only=True)
     observed = observed or operations.now()
     folder = Path(folder)
     with _LOCK:
@@ -142,7 +154,7 @@ def dispatch(folder, config, progress, version, zone='UTC', *, post=None, observ
         if not status['accepted']:
             return {'state': 'acceptance_required', 'sent': False}
         # A process-level lock covers app and existing-review CLI senders.
-        lock = edit_lock(folder,'.usage-send.lock')
+        lock = edit_lock(folder,'.usage-send.lock', wait=after_run)
         try:
             lock.__enter__()
         except FileExistsError:
@@ -150,18 +162,20 @@ def dispatch(folder, config, progress, version, zone='UTC', *, post=None, observ
         try:
             path = folder/'usage-delivery.json'
             delivery = read(path, {})
-            due_at = delivery.get('retry_after') or delivery.get('next_send_at')
-            if due_at and observed < operations.clock(due_at):
-                return {'state': delivery.get('state', 'not_due'), 'sent': False}
-            pending = delivery.get('pending')
-            if pending and pending.get('destination_digest') != operations.digest(config):
+            if not usage_outbox.destination_matches(delivery, config):
                 return {'state': 'destination_changed', 'sent': False}
-            if not pending:
+            if not provider_enabled and usage_outbox.capture_due(delivery, observed, after_run=after_run):
                 report = operations.usage_report(folder, progress, version, zone, observed)
-                pending = {'destination_digest': operations.digest(config),
-                           'envelope': {'schema_version': 1, 'kind': 'workbench_usage_submit',
-                                        'terms_version': TERMS_VERSION, 'installation_key': installation_key(folder),
-                                        'acceptance': {key: read(folder/'usage-reporting.json',{})['consent'][key] for key in ['terms_version','accepted_at','method']}, 'report': report}}
+                entry = {'destination_digest': operations.digest(config),
+                         'envelope': {'schema_version': 1, 'kind': 'workbench_usage_submit',
+                                      'terms_version': TERMS_VERSION, 'installation_key': installation_key(folder),
+                                      'acceptance': {key: read(folder/'usage-reporting.json',{})['consent'][key] for key in ['terms_version','accepted_at','method']}, 'report': report}}
+                if usage_outbox.enqueue(delivery, entry):
+                    save(path, delivery)
+            due = delivery.get('retry_after') or delivery.get('next_send_at')
+            if not usage_outbox.pending(delivery) or due and observed < operations.clock(due):
+                return {'state': delivery.get('state', 'not_due'), 'sent': False}
+            pending = usage_outbox.take(delivery)
             delivery.update(pending=pending, state='pending')
             save(path, delivery)  # Persist exact intent before network I/O.
             try:
@@ -180,9 +194,7 @@ def dispatch(folder, config, progress, version, zone='UTC', *, post=None, observ
                 delivery.update(state='pending_retry', retry_after=(observed+timedelta(minutes=15)).isoformat())
                 save(path, delivery)
                 return {'state': 'pending_retry', 'sent': False}
-            delivery = {'state': 'accepted', 'last_sent_at': observed.isoformat(),
-                        'last_report_id': receipt['report_id'], 'pending': None,
-                        'next_send_at': (observed+timedelta(hours=1)).isoformat()}
+            usage_outbox.settled(delivery, receipt, observed, interval=timedelta(hours=1))
             save(path, delivery)
             return {'state': 'accepted', 'sent': True}
         finally:
