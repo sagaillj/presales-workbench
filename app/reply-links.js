@@ -14,5 +14,51 @@
  }
  function channelLink(c,body){const t=channelTarget(c,body);if(!t.channel)return '';const icon='<img src="/branding/'+(t.channel==='Slack'?'slack-icon':'gmail-icon')+'.svg" width="15" height="15" alt="" aria-hidden="true">',text=icon+'<span>'+(t.label||t.channel)+'</span>';return t.href?`<a class="channel-shortcut" href="${esc(t.href)}" ${t.app?'':'target="_blank" rel="noopener"'} ${t.compose?'data-channel-compose="'+esc(c.id)+'"':''} title="${esc(t.title)}" aria-label="${esc(t.title)}">${text}</a>`:`<span class="channel-shortcut channel-unavailable" title="${esc(t.title)}">${text}</span>`}
  function label(v,n){if(v.recommended||n===0&&/recommended|prepared response|saved wording/i.test(v.label||''))return 'Default';if(/concise|short/i.test(v.label||''))return 'Concise';if(/detail|full context/i.test(v.label||''))return 'Detailed';return v.label||'Option '+(n+1)}
- const api={copyIcon,slackWeb,slackConversation,gmailCompose,channelTarget,channelLink,label};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.WorkbenchReplies=api;
+ function intakeDraft(item){
+  const intake=item.intake||{};
+  const recipient_name=item.recipient_name||intake.rep||intake.ae||'';
+  if(item.outreach_bundle){
+   const first=recipient_name.split(/\s+/)[0],topics=item.topics||[];
+   const lines=topics.map(topic=>{
+    const entry=topic.intake||{},name=(entry.name||topic.title).split(/\s+-\s+New Deal\b/i)[0].trim();
+    const draft=intakeDraft(topic)?.body||'';
+    const question=draft.split(/(?<=[.!?])\s+|\n+/).findLast(sentence=>sentence.trim().endsWith('?'));
+    return '• '+name+': '+(question||'Is there a technical question or upcoming meeting where SE help would be useful?');
+   });
+   const body='Hey '+first+', quick check-in on '+(topics.length===2?'these two deals':'these deals')+'.\n\n'+lines.join('\n')+'\n\nLet me know where I can help.';
+   return {id:item.task_id,task_id:item.task_id,recipient_name,body,channel:'Slack',ready:false,copy_ready:false,
+    response_variants:[],response_variants_source_body:body,response_variants_source_recipient:recipient_name};
+  }
+  if(['outreach_sent','existing_contact_verified','assignment_and_existing_contact_verified_remaining_prep_open'].includes(intake.status)
+     ||['outreach_sent','rep_confirmed_no_help','rep_acknowledged_standby','deal_contact_reported'].includes(intake.first_touch_state))return null;
+  const deal=(intake.name||item.company_name||item.deal_name||'').split(/\s+-\s+New Deal\b/i)[0].trim();
+  const greeting=recipient_name?'Hey '+recipient_name.split(/\s+/)[0]+',':'Hi,';
+  const fallback=greeting+' quick check-in'+(deal?' on '+deal:' on this deal')+'. Is there a technical question or upcoming meeting where SE help would be useful?';
+  const body=[intake.draft_for_review_only,intake.prepared_draft,intake.draft,fallback].find(text=>typeof text==='string'&&text.trim());
+  if(!body)return null;
+  const versions=intake.review_draft_variants_source_body===body?intake.review_draft_variants:[];
+  return {id:item.task_id,task_id:item.task_id,recipient_name,body,channel:intake.channel||'Slack',
+   ready:intake.copy_ready===true,copy_ready:intake.copy_ready===true,delivery:intake.delivery,
+   response_variants:versions,response_variants_source_body:body,response_variants_source_recipient:recipient_name};
+ }
+ function draftText(scope,initial){try{const saved=JSON.parse(root.sessionStorage.getItem(scope));if(saved?.initial===initial&&typeof saved.text==='string')return saved.text}catch{}return initial}
+ function saveDraftText(scope,initial,text){try{if(text===initial)root.sessionStorage.removeItem(scope);else root.sessionStorage.setItem(scope,JSON.stringify({initial,text}))}catch{}}
+ function slackHandoffTarget(draft){
+  const delivery=draft.delivery;
+  const bound=delivery?.verified===true&&delivery.recipient_name===draft.recipient_name;
+  const destination=slackWeb(draft.destination);
+  if(!bound&&!destination)return null;
+  const target=channelTarget({...draft,source_url:null,destination});
+  return target.channel==='Slack'?target.href:null;
+ }
+ async function handoffSlack({href,text,copy,open,prepare}){
+  if(!/^slack:\/\/(channel|user)\?team=[TE][A-Z0-9]+&id=[UCDG][A-Z0-9]+$/.test(href||'')&&!slackWeb(href))throw Error('Slack destination unavailable');
+  if(!text.trim())throw Error('Draft is empty');
+  const state=prepare?await prepare(text):'manual';
+  if(!['manual','manual_opened','permission_required'].includes(state))return state;
+  await copy(text);
+  if(state!=='manual_opened')open(href);
+  return state==='permission_required'?'permission_required':'clipboard';
+ }
+ const api={copyIcon,slackWeb,slackConversation,gmailCompose,channelTarget,channelLink,label,intakeDraft,draftText,saveDraftText,slackHandoffTarget,handoffSlack};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.WorkbenchReplies=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

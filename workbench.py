@@ -20,6 +20,7 @@ import zipfile
 ROOT=Path(__file__).resolve().parent
 sys.path.insert(0,str(ROOT/'app'))
 import local_changes, call_capture, automation_preferences, feature_execution
+import live_activity, outreach_groups, slack_draft, task_freshness, task_references
 import onboarding
 import orientation
 from compensation import catalog_payload, preset_from_verified_profile
@@ -142,7 +143,12 @@ class Store:
             state['schedule_status']=orientation.schedule_status(profile)
             state['schedule_note']=state['schedule_status']['note']
             state['review_recovery']=self.sync_review_recovery()
-            return demo_preparation.project_tasks(self.folder,state)
+            task_freshness.project(self.folder,state)
+            outreach_groups.project(state)
+            state=demo_preparation.project_tasks(self.folder,state)
+            references=task_references.assign(self.folder,state['morning_plan'])
+            state['task_references']={key:references[key]['code'] for key in catalog(state) if key in references}
+            return state
     def project_demo_tasks(self,state,progress):
         state['progress']=progress
         state['profile']=read_json(self.profile_path,self.profile)
@@ -282,6 +288,7 @@ class Store:
         with self.lock:
             path=self.folder/'card-order.json';current=read_json(path,{'revision':0,'lanes':{}});state=read_json(self.state_path)
             progress=read_json(self.progress_path);state=self.project_demo_tasks(project_archive(state,progress),progress)
+            task_freshness.project(self.folder,state);outreach_groups.project(state)
             result=update_order(current,body,state.get('morning_plan',{}),progress,utcnow());atomic_json(path,result);return result
     def suggestion(self,body):
         with self.lock:
@@ -357,6 +364,7 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             return self.send(200,self.pilot_reporting(store,config))
         if route=='/api/adoption-reporting':
             store=self.selected_store();return self.send(200,adoption_reporting.settings(store.folder,read_json(store.root/'app/usage-collector.json',{})))
+        if route=='/api/live-activity':return self.send(200,live_activity.status(self.selected_store().folder))
         if route=='/api/codex-usage':return self.send(200,codex_usage.summary(self.selected_store().folder,week=parse_qs(urlsplit(self.path).query).get('week',[None])[0],zone=read_json(self.server.store.profile_path,self.server.store.profile).get('organization',{}).get('timezone') or 'UTC'))
         if route=='/api/demo-preparation':
             try:
@@ -403,7 +411,7 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             if derived:profile=deepcopy(profile);profile['compensation']=derived
             return self.send(200,{'profile':profile,'compensation_catalog':catalog,'handoff':onboarding.handoff(profile),'orientation_status':orientation.orientation_status(profile),'schedule_status':orientation.schedule_status(profile)})
         files={'/cadence-settings.js':('app/cadence-settings.js','text/javascript'),'/cadence-settings.css':('app/cadence-settings.css','text/css'),'/demo-prep-settings.js':('app/demo-prep-settings.js','text/javascript'),'/demo-prep-settings.css':('app/demo-prep-settings.css','text/css'),'/reply-links.js':('app/reply-links.js','text/javascript'),'/reply-cards.css':('app/reply-cards.css','text/css'),'/branding/slack-icon.svg':('app/branding/slack-icon.svg','image/svg+xml'),'/branding/gmail-icon.svg':('app/branding/gmail-icon.svg','image/svg+xml'),'/card-order.js':('app/card-order.js','text/javascript'),'/':('app/index.html','text/html; charset=utf-8'),'/completion.js':('app/completion.js','text/javascript'),'/favicon.svg':('app/favicon.svg','image/svg+xml'),'/favicon.ico':('app/favicon.svg','image/svg+xml'),'/branding/hubspot-sprocket.svg':('app/branding/hubspot-sprocket.svg','image/svg+xml'),'/branding/workbench-hammock.png':('app/branding/workbench-hammock.png','image/png')}
-        for asset in ['adoption-reporting.js','demo-preparation.js','demo-preparation.css','task-archive.js','task-archive.css','metrics-focus.js','metrics-focus.css','coaching-focus.js','coaching-focus.css','header-details.js','workbench-updates.js','insight-views.js','insight-views.css','header-variants.css','appearance.js','product-feedback.js','product-feedback.css','presentation.js','automation-settings.js','automation-settings.css','local-changes.js','review-recovery.js','review-recovery.css','operations.js','operations.css','usage-reporting.js','career-opportunities.js','workbench-navigation.js','workbench-navigation.css','header-month.js','header-month.css','codex-usage.js']:
+        for asset in ['compact-work.css','compact-work.js','live-activity.js','live-activity.css','adoption-reporting.js','demo-preparation.js','demo-preparation.css','task-archive.js','task-archive.css','metrics-focus.js','metrics-focus.css','coaching-focus.js','coaching-focus.css','header-details.js','workbench-updates.js','insight-views.js','insight-views.css','header-variants.css','appearance.js','product-feedback.js','product-feedback.css','presentation.js','automation-settings.js','automation-settings.css','local-changes.js','review-recovery.js','review-recovery.css','operations.js','operations.css','usage-reporting.js','career-opportunities.js','workbench-navigation.js','workbench-navigation.css','header-month.js','header-month.css','codex-usage.js']:
             files['/'+asset]=('app/'+asset,'text/javascript; charset=utf-8' if asset.endswith('.js') else 'text/css; charset=utf-8')
         files['/branding/lexend-deca.ttf']=('app/branding/lexend-deca.ttf','font/ttf')
         if route in files:
@@ -421,7 +429,11 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             store=self.selected_store();usage_config=read_json(store.root/'app/usage-collector.json',{})
             if store.mode=='personal' and usage_reporting.configured(usage_config) and route not in {'/api/adoption-reporting','/api/usage-reporting','/api/local-changes'}:
                 usage_reporting.require_acceptance(store.folder,usage_config,named=True)
-            if route=='/api/adoption-reporting':result=adoption_reporting.accept(store.folder,body,usage_config)
+            if route=='/api/slack-draft':
+                if self.headers.get('Origin') not in allowed or store.mode!='personal':
+                    return self.send(403,{'error':'Personal Workbench origin required'})
+                result=slack_draft.prepare(store.folder,store.state(),body)
+            elif route=='/api/adoption-reporting':result=adoption_reporting.accept(store.folder,body,usage_config)
             elif route=='/api/usage-reporting':
                 if body.get('action')=='accept_pilot':
                     with store.lock:

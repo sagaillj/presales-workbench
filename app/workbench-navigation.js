@@ -45,7 +45,7 @@ function install({document:doc,select}){
   if(root.CustomEvent&&doc.dispatchEvent)doc.dispatchEvent(new root.CustomEvent('workbench-view-change',{detail:{lane:value}}));
  }
  function updateArchive({items=0,deleted=0}){
-  for(const button of doc.querySelectorAll('[data-open-archive]'))button.textContent='Open Archive'+(items?' · '+items:'');
+  for(const button of doc.querySelectorAll('[data-open-archive]')){button.textContent=items?'Open Archive · '+items:'Recently deleted · '+deleted;button.hidden=!items&&!deleted;button.parentElement.hidden=button.hidden;}
   if(archiveTab){archiveTab.textContent='Archive'+(items?' · '+items:'');archiveTab.setAttribute('aria-label','Archive · '+items+' saved'+(deleted?' · '+deleted+' recently deleted':''));archiveTab.hidden=false;}
  }
  doc.addEventListener('click',event=>{

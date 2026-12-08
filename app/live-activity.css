@@ -1,0 +1,21 @@
+.wordmark{position:relative}
+.workbench-activity{position:absolute;right:-18px;top:0;z-index:4;line-height:1}
+.workbench-activity[hidden]{display:none}
+.workbench-activity>button{display:grid;place-items:center;width:18px;height:18px;padding:0;border:0;border-radius:5px;background:transparent;color:var(--teal);cursor:pointer}
+.activity-mark{position:relative;display:block;width:13px;height:13px;color:var(--teal)}
+.activity-mark::before,.activity-mark::after{position:absolute;content:""}
+.activity-mark[data-style="orbit"]::before{inset:0;border:1px solid currentColor;border-inline-end-color:transparent;border-radius:50%;box-shadow:0 0 5px color-mix(in srgb,currentColor 35%,transparent);animation:wb-orbit 1.2s linear infinite}
+.activity-mark[data-style="orbit"]::after{inset:5px;border-radius:50%;background:currentColor}
+.activity-mark[data-style="pulse"]::before{inset:3px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor;animation:wb-pulse 1.7s ease-in-out infinite}
+.activity-mark[data-style="scan"]::before{inset:5px 0;border-radius:3px;background:color-mix(in srgb,currentColor 25%,transparent)}
+.activity-mark[data-style="scan"]::after{inset:5px 0;width:5px;border-radius:3px;background:currentColor;box-shadow:0 0 7px currentColor;animation:wb-scan 1.5s ease-in-out infinite alternate}
+.workbench-activity .activity-popover{display:none;position:absolute;inset-block-start:21px;inset-inline-start:0;width:max-content;max-width:min(225px,calc(100vw - 28px));background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--ink);box-shadow:0 6px 20px #0005;font:500 12px/1.5 var(--ui-font,system-ui)}
+.workbench-activity:is(:hover,:focus-within) .activity-popover{display:block}
+.activity-popover span{display:block;color:var(--muted)}
+.activity-previews{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.activity-previews button{display:flex;gap:6px;align-items:center}
+.activity-previews button[aria-pressed="true"]{border-color:var(--teal)}
+@keyframes wb-orbit{to{transform:rotate(360deg)}}
+@keyframes wb-pulse{50%{opacity:.45;transform:scale(.8)}}
+@keyframes wb-scan{to{transform:translateX(8px)}}
+@media(prefers-reduced-motion:reduce){.activity-mark::before,.activity-mark::after{animation:none!important}}

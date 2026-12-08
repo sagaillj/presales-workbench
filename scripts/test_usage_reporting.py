@@ -82,16 +82,16 @@ class CareerTests(unittest.TestCase):
  def test_default_off_and_manager_shared_role_is_not_an_assignment(self):
   packet={'roles':[self.role],'signals':[{'kind':'manager_suggestion','topic':'agentic selling','confirmed':True,'source':self.source}]}
   career.import_packet(self.folder,packet);self.assertFalse(career.summary(self.folder)['enabled']);self.enabled()
-  result=career.summary(self.folder);self.assertEqual(len(result['roles']),1);self.assertFalse(result['external_actions']);self.assertEqual(result['roles'][0]['eligibility_state'],'not_assessed')
+  result=career.summary(self.folder);self.assertEqual(result['roles'],[]);self.assertFalse(result['external_actions'])
  def test_dismissal_and_existing_choices_survive_reimports(self):
   packet={'roles':[self.role],'signals':[{'kind':'manager_suggestion','topic':'agentic selling','confirmed':True,'source':self.source}]}
+  packet['signals'].append({'kind':'explicit_goal','topic':'agentic selling','confirmed':True,'source':self.source})
   career.import_packet(self.folder,packet);self.enabled();s=career.summary(self.folder)
   career.update(self.folder,{'action':'decision','revision':s['revision'],'role_id':s['roles'][0]['id'],'decision':'dismissed'})
   career.import_packet(self.folder,packet);self.assertEqual(career.summary(self.folder)['roles'],[]);self.assertEqual(career.summary(self.folder)['dismissed_count'],1)
- def test_tentative_interest_is_a_question_not_a_confirmed_goal(self):
+ def test_tentative_interest_alone_does_not_surface_role(self):
   packet={'roles':[self.role],'signals':[{'kind':'tentative_interest','topic':'agentic selling','confirmed':False,'source':self.source}]}
-  career.import_packet(self.folder,packet);self.enabled();r=career.summary(self.folder)['roles'][0]
-  self.assertTrue(r['interest_confirmation_needed']);self.assertIn('Confirm whether',r['fit_reasons'][0]);self.assertEqual(r['posting_state'],'recheck_current_posting')
+  career.import_packet(self.folder,packet);self.enabled();self.assertEqual(career.summary(self.folder)['roles'],[])
  def test_hr_fields_unsupported_and_evidence_required(self):
   for role in [{**self.role,'good_standing':True},{**self.role,'source':{}},{**self.role,'url':'javascript:bad()'}]:
    with self.assertRaises(ValueError):career.import_packet(self.folder,{'roles':[role]})

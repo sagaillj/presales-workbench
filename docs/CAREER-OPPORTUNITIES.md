@@ -8,12 +8,13 @@ open an unknown unread conversation simply to obtain a role. Track channels/page
 older-root replies where relevant, cutoff and explicit gaps. Partial discovery must
 remain partial, even when one useful role is found.
 
-Use explicit QCI/career goals, genuinely attributed manager suggestions and the
-user's own evidenced work to explain a match. Tentative interest from meetings may
-produce a question asking whether the user wants that direction; it is not a
-confirmed goal. Never infer good standing, PIP status, health, personality or HR
-eligibility from conversations or sentiment. Do not collect HR standing fields.
-The user checks current mobility policy, role location and requirements themselves.
+Show a new suggestion only when an exact role or a specific multiword
+responsibility matches the user's saved interests or a confirmed QCI/career
+goal. A manager suggestion and evidenced work can explain a match. Treat
+tentative meeting interest as unconfirmed. Keep the user's Saved and Interested
+roles visible and preserve Close decisions on each import. The user checks
+current mobility requirements and posting location. Keep HR standing outside
+the career evidence ledger.
 
 Save the exact posting URL/title, verified locations, author, original timestamp,
 compact exact source excerpt and source link. Record when the posting was actually
@@ -24,7 +25,7 @@ in a channel. Preserve existing saved/dismissed choices on every import.
 Use `python3 scripts/workbench_ops.py career-status` and `career-import PACKET.json`.
 The packet contains roles, attributed signals and coverage, not tasks or messages.
 Consult app/career_opportunities.py for the strict schema. Keep the ledger under
-workspace/personal. Interested, Save and Not for me are private choices only.
+workspace/personal. Interested, Save and Close are private choices.
 Do not apply, contact a manager/recruiter, create personal follow-ups or send anything
 without a separate explicit instruction. No new cadence or source permissions.
 Career evidence never enters the usage collector, shared archives or public copy.

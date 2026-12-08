@@ -5,12 +5,21 @@ const safeUrl=value=>{try{const u=new URL(value);return u.protocol==='https:'&&!
 function sourceHTML(source){const url=safeUrl(source?.url);return '<blockquote>'+E(source?.excerpt)+'</blockquote><p>'+E(source?.author)+' · '+E(source?.at)+(url?' · <a href="'+E(url)+'" target="_blank" rel="noopener">Original source ↗</a>':'')+'</p>';}
 function roleHTML(role){
  const url=safeUrl(role.url),evidence=[role.source,...(role.fit_evidence||[])].filter((s,i,a)=>s&&a.findIndex(other=>other?.url===s.url&&other?.excerpt===s.excerpt)===i);
- return '<article class="career-suggestion" data-career-card="'+E(role.id)+'"><p class="ops-eyebrow">Optional · '+E(role.employer)+(role.decision==='saved'?' · Saved':role.decision==='interested'?' · Interested':'')+'</p><h3>'+E(role.title)+'</h3><p>This role may be worth a look. Does it interest you?</p><ul>'+(role.fit_reasons||[]).map(reason=>'<li>'+E(reason)+'</li>').join('')+'</ul><p>'+E((role.locations||[]).join(' · '))+' · '+E(role.posting_state==='open_recently_verified'?'Posting recently checked open':'Recheck that the role is still open')+'</p>'+(url?'<a href="'+E(url)+'" target="_blank" rel="noopener">Review job description ↗</a>':'')+'<details><summary>Why this appeared and what to check</summary>'+evidence.map(sourceHTML).join('')+'<p>'+E(role.eligibility_note)+'</p><ul>'+(role.requirements_to_check||[]).map(reason=>'<li>'+E(reason)+'</li>').join('')+'</ul><p>These private choices do not send a message, apply or notify anyone.</p></details><div class="career-decisions">'+[['interested','Interested'],['saved','Save for later'],['dismissed','Not for me']].map(([value,label])=>'<button type="button" class="quiet-button" data-career-decision="'+value+'" data-career-role="'+E(role.id)+'" aria-pressed="'+(role.decision===value)+'">'+label+'</button>').join('')+'</div></article>';
+ const close='<button type="button" class="quiet-button" data-career-decision="dismissed" data-career-role="'+E(role.id)+'" aria-label="Close suggestion for '+E(role.title)+'">Close</button>';
+ const locations=(role.locations||[]).join(' · ');
+ const match=(role.fit_reasons||[]).slice(0,2);
+ const choices=[['interested','Interested'],['saved','Save for later']];
+ return '<article class="career-suggestion" data-career-card="'+E(role.id)+'"><h3>'+E(role.title)+'</h3>'+
+  '<p>'+E([role.employer,locations].filter(Boolean).join(' · '))+'</p>'+
+  (match.length?'<ul>'+match.map(reason=>'<li>'+E(reason)+'</li>').join('')+'</ul>':'')+
+  (url?'<a href="'+E(url)+'" target="_blank" rel="noopener">Review job description ↗</a>':'')+
+  '<details><summary>Why this appeared</summary>'+evidence.map(sourceHTML).join('')+'<p>'+E(role.eligibility_note)+'</p><ul>'+(role.requirements_to_check||[]).map(reason=>'<li>'+E(reason)+'</li>').join('')+'</ul></details>'+
+  '<div class="career-decisions">'+choices.map(([value,label])=>'<button type="button" class="quiet-button" data-career-decision="'+value+'" data-career-role="'+E(role.id)+'" aria-pressed="'+(role.decision===value)+'">'+label+'</button>').join('')+close+'</div></article>';
 }
 function install(doc){
  let state=null,message='',busy=false,requestId=0;
  const query=root.location?.search||'';
- async function request(body){const response=await root.fetch('/api/career-opportunities'+query,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});const data=await response.json();if(!response.ok)throw Error(data.error||'Career suggestions are unavailable.');return data;}
+ async function request(body){const response=await root.fetch('/api/career-opportunities'+query,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});const data=await response.json();if(!response.ok)throw Error(data.error||'Career suggestions are unavailable.');return data;}
  function settingsHost(){let host=doc.getElementById('career-settings');if(!host){const section=doc.getElementById('settings-panel-general');if(!section)return null;host=doc.createElement('div');host.id='career-settings';section.append(host);}return host;}
  function renderSettings(force=false){
   const host=settingsHost();if(!host)return;
@@ -22,14 +31,15 @@ function install(doc){
  }
  function render(){
   const host=doc.getElementById('career-panel');if(host){const active=doc.activeElement,decision=active?.dataset?.careerDecision,role=active?.dataset?.careerRole,expanded=new Set([...host.querySelectorAll('[data-career-card] details[open]')].map(detail=>detail.closest('[data-career-card]').dataset.careerCard)),roles=state?.enabled?(state.roles||[]):[];
-   host.innerHTML=roles.length?'<section class="career-easter-eggs"><header><div><h2 id="career-suggestions-title" tabindex="-1">An optional next step</h2><p class="source-note">Private career ideas, outside your work list.</p></div><button type="button" id="career-refresh" class="text-button">Refresh saved suggestions</button></header><p class="career-status" role="status">'+E(message)+'</p>'+roles.map(roleHTML).join('')+'</section>':'';
+   host.innerHTML=roles.length?'<section class="career-easter-eggs" aria-label="Career suggestions">'+roles.map(roleHTML).join('')+(message?'<p class="career-status" role="status">'+E(message)+'</p>':'')+'</section>':'';
    for(const card of host.querySelectorAll('[data-career-card]'))if(expanded.has(card.dataset.careerCard))card.querySelector('details').open=true;
    if(role){const replacement=[...host.querySelectorAll('[data-career-decision]')].find(button=>button.dataset.careerRole===role&&button.dataset.careerDecision===decision);(replacement||host.querySelector('[data-career-decision]')||doc.getElementById('tab-internal'))?.focus();}
   }renderSettings();
  }
  async function load(){const id=++requestId;try{const next=await request();if(id!==requestId)return;state=next;message='';}catch(error){if(id!==requestId)return;message=error.message;}render();}
+ doc.addEventListener('workbench-view-change',event=>{if(event.detail?.lane==='internal'&&!busy)void load();});
  doc.addEventListener('click',async event=>{
-  const button=event.target.closest?.('button');if(button?.id==='career-refresh'){if(!busy)void load();return;}
+  const button=event.target.closest?.('button');
   if(!button?.dataset.careerDecision||!state||busy)return;
   busy=true;++requestId;try{state=await request({action:'decision',revision:state.revision,role_id:button.dataset.careerRole,decision:button.dataset.careerDecision});message='Saved privately.';}catch(error){message=error.message;}finally{busy=false;render();}
  });

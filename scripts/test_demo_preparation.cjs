@@ -7,9 +7,10 @@ test('unsafe schemes and embedded credentials do not become action links',()=>{f
 
 test('portable demo rows render with the common ordering and completion controls',()=>{
  const html=fs.readFileSync(path.join(__dirname,'../app/index.html'),'utf8');
- const line=html.split('\n').find(l=>l.startsWith('function demoTaskCard('));
- const ctx={WorkbenchDemoPreparation:ui,esc:s=>String(s??''),orderHandle:()=>'<button data-order-handle></button>',taskDates:()=>'',doneButton:()=>'<button data-done></button>'};
- vm.runInNewContext(line,ctx);
+ const names=['createdDate','compactHeading','compactSummary','compactControls','demoTaskCard'];
+ const code=names.map(name=>html.match(new RegExp('^function '+name+'\\([^]*?^}', 'm'))?.[0]).join('\n');
+ const ctx={WorkbenchDemoPreparation:ui,data:{},esc:s=>String(s??''),prose:s=>String(s??''),dealRecordLinks:()=>[],dealMetadata:()=>'',orderHandle:()=>'<button data-order-handle></button>',taskDates:()=>'',doneButton:()=>'<button data-done></button>'};
+ vm.runInNewContext(code,ctx);
  const row=ctx.demoTaskCard({task_id:card.id,title:'Example customer · Prepare for a demo',demo_build:card},4);
  assert.match(row,/data-task-card="demo-build:123"/);assert.match(row,/data-order-handle/);assert.match(row,/data-done/);assert.match(row,/>04</);assert.match(row,/Example customer/);
 });

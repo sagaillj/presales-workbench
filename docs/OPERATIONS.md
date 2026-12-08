@@ -101,7 +101,7 @@ them. Product ratings and technical failure diagnostics retain separate consent.
 
 ## Optional private career opportunities
 
-Follow docs/CAREER-OPPORTUNITIES.md only when the user enables the Career tab.
+Follow docs/CAREER-OPPORTUNITIES.md when the user enables career suggestions in Internal work.
 Career source content stays local and never enters aggregate reporting.
 
 ## Automatic backend detail
@@ -146,3 +146,11 @@ reports in private Team usage. The user accepts personally. Older anonymous
 receipts or download signups cannot authorize that link. Existing named receipts
 remain valid. During an outage, the sender keeps the latest unsent snapshot for
 each week and retries previously attempted payloads unchanged.
+
+### Task handoff and live activity
+
+The visible task reference copies a lookup prompt. You can also run `python3 scripts/task_recheck.py reference --task CW1` from the installation directory. The expanded card's **Do this for me** button can include your edited draft and optional instructions. It copies the prompt for you to review in Codex.
+
+The header indicator reads active local Workbench review and onboarding markers. It hides when the run finishes or its heartbeat expires. Choose a style in Settings under **Live activity indicator**.
+
+On macOS with Command Line Tools, run `python3 scripts/build_slack_draft.py` from the installation directory, then enable the generated **Workbench Slack Draft.app** in Accessibility. For a verified destination and ready draft, Workbench can insert your edited text into the matching empty Slack composer for you to review. It stops if the composer already has a draft. The clipboard and verified conversation remain available when the helper is missing.

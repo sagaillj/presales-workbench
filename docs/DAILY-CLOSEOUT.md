@@ -103,3 +103,9 @@ weekly QCI packet/Coaching update within this existing daily review, including a
 missing current-week catch-up. Save feature-record receipts for actual outcomes
 (including no matches/not due/blocked), never just a checkbox. Preserve completed
 work and custom settings. No new cadence or messages.
+
+## Recheck older tasks
+
+Run `python3 scripts/task_recheck.py due` during the existing closeout. Because it uses the original creation or recorded addition clock, an unchanged card becomes due after 24 hours and again 24 hours after a verified recheck. Reuse current evidence from the delta where it covers the exact task, then read only the remaining task's current CRM assignment or latest conversation. Retain the stable task ID and original dates. Refresh the saved recommendation and source-bound wording through the normal import when the ask remains relevant. A reply that says the rep will reach out when ready is a waiting item. If a rep confirms no help is needed or the deal was reassigned, record the decisive source and retire the task.
+
+Save verified outcomes with `python3 scripts/task_recheck.py record <local-evidence.json>`. This takes a JSON array of objects with `task_id`, `decision` (`current`, `obsolete` or `source_unavailable`), `checked_at` (an ISO timestamp with timezone), `source` and `reason`. A source gap leaves the task due. Never retire work from absence alone. On rerun, start at each source's verified checkpoint and keep unresolved ranges open.

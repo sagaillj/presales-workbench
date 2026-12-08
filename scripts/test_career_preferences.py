@@ -1,9 +1,9 @@
 import json
 from pathlib import Path
 import tempfile
-import unittest
 import sys
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'app'))
+import unittest
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'app'))
 import career_opportunities as career
 
 
@@ -72,6 +72,22 @@ class CareerPreferencesTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.preferences(revision=0)
         self.assertEqual(path.read_bytes(), original)
+
+    def test_new_suggestions_require_a_specific_preference_or_confirmed_goal(self):
+        role = {**self.role, 'title': 'Lead GTM Engineer, Agentic Selling', 'topics': ['AI', 'Agentic selling']}
+        def signal(kind, topic, confirmed=True):
+            return {'kind': kind, 'topic': topic, 'confirmed': confirmed, 'source': self.source}
+        self.preferences(desired_hubspot_roles=['AI'])
+        state = career.import_packet(self.folder, {'roles': [role], 'signals': [
+            signal('manager_suggestion', 'Agentic selling'),
+            signal('tentative_interest', 'GTM Engineer', False),
+            signal('demonstrated_work', 'Agentic selling'),
+        ]})
+        self.assertEqual(state['roles'], [])
+        self.assertEqual(len(self.preferences(desired_hubspot_roles=['Go-to-market Engineer'])['roles']), 1)
+        self.preferences(desired_hubspot_roles=[])
+        state = career.import_packet(self.folder, {'signals': [signal('explicit_goal', 'Agentic selling')]})
+        self.assertEqual(len(state['roles']), 1)
 
 
 if __name__ == '__main__':

@@ -11,6 +11,26 @@ from usage_reporting import edit_lock
 from functools import wraps
 
 ALLOWED_SIGNALS = {'explicit_goal', 'manager_suggestion', 'demonstrated_work', 'tentative_interest'}
+GENERIC_WORDS = {'a', 'an', 'and', 'for', 'the', 'role', 'roles', 'job', 'jobs', 'career', 'work'}
+
+
+def words(value):
+    value = re.sub(r'\bgo[\s-]+to[\s-]+market\b', 'gtm', value.casefold())
+    return re.findall(r'[a-z0-9]+', value)
+
+
+def specific_match(value, role):
+    interest = words(value)
+    title = words(role['title'])
+    distinct = set(interest) - GENERIC_WORDS
+    if not distinct:
+        return False
+    if interest == title:
+        return True
+    if len(distinct) < 2:
+        return False
+    return any(interest == title[start:start + len(interest)] for start in range(len(title))) or any(
+        interest == words(topic) for topic in role['topics'])
 
 
 def locked(function):
@@ -127,26 +147,26 @@ def summary(folder, observed=None):
             decision = saved['decisions'].get(ident, 'new')
             if decision == 'dismissed':
                 continue
-            matching = [s for s in saved['signals'] if s['topic'].casefold() in {t.casefold() for t in role['topics']}
-                        and s['confirmed'] and s['kind'] in {'explicit_goal','demonstrated_work'}]
+            matching = [s for s in saved['signals'] if s['confirmed'] and
+                        s['kind'] == 'explicit_goal' and specific_match(s['topic'], role)]
+            work = [s for s in saved['signals'] if s['confirmed'] and
+                    s['kind'] == 'demonstrated_work' and specific_match(s['topic'], role)]
             manager = [s for s in saved['signals'] if s['kind'] == 'manager_suggestion' and s['source']['url'] == role['source']['url']]
-            tentative = [s for s in saved['signals'] if s['kind']=='tentative_interest' and s['topic'].casefold() in {t.casefold() for t in role['topics']}]
             desired = [value for value in saved.get('desired_hubspot_roles', [])
-                       if role['employer'].casefold() == 'hubspot' and value.casefold() in
-                       {role['title'].casefold(), *(topic.casefold() for topic in role['topics'])}]
+                       if role['employer'].casefold() == 'hubspot' and specific_match(value, role)]
             chosen = decision in {'saved', 'interested'}
-            if not matching and not manager and not tentative and not desired and not chosen:
+            if not matching and not desired and not chosen:
                 continue
             verified = role['verified_open_at']
             fresh = bool(verified and timedelta(0) <= observed-operations.clock(verified) <= timedelta(days=7))
             roles.append({**role, 'id': ident, 'decision': decision,
                           'fit_reasons': list(dict.fromkeys((['Your manager shared this role with you.'] if manager else [])+
-                              ['Matches your evidenced '+s['topic']+' work or goal.' for s in matching]+
+                              ['Matches your goal of '+s['topic']+'.' for s in matching]+
                               ['You listed '+value+' as a desired HubSpot role.' for value in desired]+
-                              (['You saved this role for later.' if decision == 'saved' else 'You marked this role as interesting.'] if chosen else [])+
-                              (['A conversation may suggest interest in '+s['topic']+'. Confirm whether this direction interests you.' for s in tentative] if not matching and not manager and not desired else []))),
-                          'fit_evidence': [s['source'] for s in matching+tentative],
-                          'interest_confirmation_needed': bool(tentative and not matching and not manager and not desired),
+                              ['Matches your work on '+s['topic']+'.' for s in work]+
+                              (['You saved this role for later.' if decision == 'saved' else 'You marked this role as interesting.'] if chosen else []))),
+                          'fit_evidence': [s['source'] for s in matching+work],
+                          'interest_confirmation_needed': False,
                           'posting_state': 'open_recently_verified' if fresh else 'recheck_current_posting',
                           'eligibility_state': 'not_assessed',
                           'eligibility_note': 'Confirm internal mobility requirements, tenure, location/work authorization and any good-standing requirement yourself. Workbench does not infer HR standing from QCI, meeting tone or manager feedback.'})
