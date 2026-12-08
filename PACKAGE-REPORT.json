@@ -1,7 +1,7 @@
 {
-  "version": "0.13.2",
-  "built_at": "2026-12-08T14:05:48.226674+00:00",
-  "input_fingerprint": "41c54f422fd7f463d994ecb0c9836b495c57144893ae927b614ea4f15cab1853",
+  "version": "0.13.3",
+  "built_at": "2026-12-08T21:50:26.265298+00:00",
+  "input_fingerprint": "be9a351a57d7a0aa0f06d4b3f70ed1a158defffb8f5b4a852d79750d2487baab",
   "source_files": {
     ".agents/skills/presales-daily-closeout/SKILL.md": "8c33aad349749c009c31b1ef5437ba05b4678ba8fae2b4a6704e9b2924f31c1c",
     ".agents/skills/presales-demo-prep/SKILL.md": "92f92680afe1e834f5d04b04f932ee4e0333b083dc6ceba0133d9033041a4875",
@@ -58,9 +58,9 @@
     "app/deal_note_quality.py": "4471575c1a009478f79f15b7ecc9f45c68a8d4b7c86d47bbd83173789d15b876",
     "app/demo-prep-settings.css": "4e47ac6d08092d189185437b4a7171f6fd7d9aa1676d1dfb1dc1d63daa3eb349",
     "app/demo-prep-settings.js": "174d0a7dabe48f24b0d682951db9649423fd992414e67d0cee785ca778eed142",
-    "app/demo-preparation.css": "042f4ccc926404bf493c2e70187e40684150c75e2f292e81a8f535656cdfb41f",
-    "app/demo-preparation.js": "534f1915ee6115a18a2b78cd6b4bf94908e035c3830d2fb30136441851c0b1a6",
-    "app/demo_preparation.py": "565bb20e8af5a1b079aebd2570526ae175719e433fed75e937c1536973a37562",
+    "app/demo-preparation.css": "9bc242d10ce961e1d125dbf753736c2c38bdb2afe5a054e0159a22e6a33a8566",
+    "app/demo-preparation.js": "ac4fe59b76f66762cfc1c40b7defa7f4ec12eeb03065b4af9f4aa2bf0df6748d",
+    "app/demo_preparation.py": "b52097b37e0f323a71414b34d04911bb56755df413c0a0b0c3c40f6adfb574b9",
     "app/failure_reporting.py": "f6ca2436f6c6217446fb71b7d4da61efa9cb3b90e9819515835d67c0d557c623",
     "app/favicon.svg": "7e36fb53082580816f8012a5f062d44b07bc6792a33036a695a940127fe31f92",
     "app/feature_execution.py": "d30ff886bffa365edafa91afe41c828c1fa8c35df8e467035be62e2fe55ace0e",
@@ -68,7 +68,7 @@
     "app/header-month.css": "7d983f611673218148d6265f5bb8694a1f472efb571143178d7582f17d56911a",
     "app/header-month.js": "101a518fd2f4171bbccac646406131f0db9b130b08473de3d139c53047d3d35a",
     "app/header-variants.css": "5aa2ed5177a679746d754653ecb39dd1e3149f610ffc5e1976c36856e30dc450",
-    "app/index.html": "a02d2c7867c99e18b99fd7eae2775e619fa088daaa515f0509e70f98fd7d5124",
+    "app/index.html": "084b5ead3db34a8259d5474f195bbb70eb55f9385e12deb232d2089df9e38c92",
     "app/insight-views.css": "bca9a9841cab4425ae520a2f6aee1d9e86989f80ea90eafd51f2d5a3ac2d7a79",
     "app/insight-views.js": "049e13f642960b9b8efad9c5d87d925ebec788e297daf1d094269802c9245cd4",
     "app/local-changes.js": "218ee3bf3e307253219a3b2f01e2221184c0587017412c1f0300c18d9d8e3b84",
@@ -130,7 +130,7 @@
     "docs/DAILY-CLOSEOUT.md": "5af7d183c0b7458462525488d121386b279449ad8b3b2dc1289856524c6695a7",
     "docs/DATA-CONTRACT.md": "50ee0c4f4ee6ae0d9fe7a75d4e9f6ffe0de87ec93a7a8ba5adcc021de6903fef",
     "docs/DEAL-NOTES.md": "04f143536f96ce5e4644bbd58faf7d998e566b093fc9d21715c9bfda7491d6e9",
-    "docs/DEMO-BUILD.md": "73c9b24a619ec61d6b035cf15cb00deca36d81a37538cedf36c9a082e8634c9a",
+    "docs/DEMO-BUILD.md": "bbdf0b3b6c6686650984f1fa4e1c74d9e1c1c2627bddacda41a54dbb01cbe2f0",
     "docs/DEMO-PREP.md": "9a7c8fc5b2dca1cb7fdc91261f000a968d06c69cd9704f21d49a8bd6119200d9",
     "docs/FEATURE-EXECUTION.md": "ee327d50d2fdb80ace46a89278f235c6f2cbc7f579b33ce03f35bd8cde673aca",
     "docs/FEEDBACK.md": "2baa4b16e22e7a49c259f788956163a444dc5c96a8c69a07a90031a5fdca47fa",
@@ -179,9 +179,9 @@
     "scripts/test_deal_note_quality.py": "cb0572518aeb1f9e7190d3e191d21e03395428c1cfe687b2b99597b2891566d3",
     "scripts/test_demo_prep_preferences.py": "822035bb608ee033534abecafd9ffd28fb3bef294c13f326d614751705e94c8a",
     "scripts/test_demo_prep_settings.cjs": "e2fe98b92c32a5a1af1194f6bb7f93ae1e1ca9c15ed1bccd27234e7066f11ae8",
-    "scripts/test_demo_preparation.cjs": "0f81603c5e2ca4c47302cfbe28c6c9a3677d7a6f57a972c99a7b47e5103d81c7",
+    "scripts/test_demo_preparation.cjs": "2abaab8a0727d895e272c49d5c54e5add0848342cbbf5ea349811454cfc7e8a0",
     "scripts/test_demo_preparation.py": "d48bb0003821df8ef1e8133582beeaf8cebe15cee096ad0215664798a266b2be",
-    "scripts/test_demo_preparation_routes.py": "422fd63e94ec319805d0ac71b5f85dd5d08b9f6308e005e31d383201d0f008c4",
+    "scripts/test_demo_preparation_routes.py": "d9b2273b7ed45bd85bc3b275f647afba39ac0ae0868f58528facd3f9f3ea6f7f",
     "scripts/test_failure_reporting.py": "a704176624fa2f4354ac8ef09bbd699fdc7da576c6cf336b002d03e4ed8cfb9a",
     "scripts/test_failure_reporting_http.py": "176e742274e009c897787f7c97fda8a099cd208c9a36887abe02021ffcc549ad",
     "scripts/test_feature_execution.py": "7ff9a7da1eef579f0f214617b6b01357a1aac6680b127ea0ad3436487933a775",
@@ -221,15 +221,14 @@
     "scripts/verify_usage_release.py": "759a50592cc56a34c0e7427480020159f630c8ceb12682af8e4101ae712cdd50",
     "scripts/workbench-recovery.py": "4cdd90d2380fd55bb25c0e422e17b15c503c97bce2b870b3d20b9060571ba5a8",
     "scripts/workbench_ops.py": "a533f18faa3b6f7784a3e6bda7e66761fc2ec99a18043afb497231b91ab396ea",
-    "workbench.py": "5572567434c104a571ad814afafff2d94edbae03f9b3f9ce616ae6709867921d",
-    "@release-transform": "a6b17213e80da8a7ff39a7b9fd661cb133f8db2e846468599ed46a68936421ed",
-    "@release-builder": "40acb71ea7282b4b20930fd1d28f0b1c0a111f8f0a2f1e1a15681436df156d88"
+    "workbench.py": "e36610808a8c247f30b6f4db020965685b9be7e0d88c3a6fd661358f49b62b27",
+    "@release-builder": "c56fdfe3c9e5c42e3f4fbfaa6dcdf33f386e938c47f6e8e5a609825bef8b53ff"
   },
   "checks": "passed",
   "transport": "No accounts, credentials, personal source data, write grants or active schedules bundled.",
   "privacy": {
     "files_checked": 223,
-    "personalization_terms": 108,
+    "personalization_terms": 106,
     "scan_hits": 0
   }
 }

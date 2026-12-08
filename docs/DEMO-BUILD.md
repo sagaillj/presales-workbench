@@ -48,6 +48,10 @@ segmentation; simple then richer automation; relevant marketing execution;
 Sales Workspace/deal/pipeline/stage automation; reporting again; next steps.
 Adapt to customer proof points rather than forcing every feature into a demo.
 
+In Customer work, edit the agenda on the demo card. Save agenda keeps it on
+that card. Do this for me copies the current editor wording. Use the standard
+order handle and Mark done to manage the card like any other task.
+
 ## Execute the copied request in Codex
 
 1. Recheck the exact deal, recent notes, real meeting, current user role and
@@ -85,7 +89,7 @@ follow from this button or from saving the preferred flow.
 
 ## Efficient build handoff
 
-The single-column card's **Have Codex build this demo for me** button copies a
+The card's **Do this for me** button copies a
 prompt to paste and send in Codex. Hover or focus the adjacent info control for
 a short explanation. It does not launch a build or mark the prep complete.
 

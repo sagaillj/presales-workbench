@@ -1,5 +1,5 @@
 {
-  "release": "0.13.2",
+  "release": "0.13.3",
   "files": {
     ".agents/skills/presales-daily-closeout/SKILL.md": {
       "sha256": "8c33aad349749c009c31b1ef5437ba05b4678ba8fae2b4a6704e9b2924f31c1c",
@@ -54,16 +54,16 @@
       "bytes": 2120
     },
     "PACKAGE-REPORT.json": {
-      "sha256": "9ff196c4e8e5ae85d1114baf9883f89a1585df615b9d58d76d93f77c06e3a1fd",
-      "bytes": 22911
+      "sha256": "d2aa15b5e11f8622196f625dbcd897aa7519ac607bc660ce2b60d70a5db71a0f",
+      "bytes": 22817
     },
     "README.md": {
       "sha256": "6bbd50ae9e77be1135623b725aaef99129c2c1ef3cd5363f8b88ae7f404d9ef0",
       "bytes": 9676
     },
     "RELEASE-NOTES.md": {
-      "sha256": "9a8e20683ff4a3dde31f956a32f40f9d7b76e559080b00409e3339b6aae96d53",
-      "bytes": 1242
+      "sha256": "a0c2268de2c93c3040a469d8f4fbb641180ce7b4558bae3b66364fc0769b7d54",
+      "bytes": 367
     },
     "SETUP-PROMPT.txt": {
       "sha256": "741e3ec8707dcc27b2c3529fb5c5f3857cb25625ca0c29672d2b6a9d30ede483",
@@ -90,7 +90,7 @@
       "bytes": 8747
     },
     "VERSION": {
-      "sha256": "fc4170b0fc945e55b2febedfdbd0b0b41b3165181b0feda001d86a01bf748f76",
+      "sha256": "7fe84ad2d3af8db15de0a393e451103ebdeb543ac0c3e0efcd7b90c9aae0305b",
       "bytes": 7
     },
     "app/THIRD-PARTY-NOTICES.txt": {
@@ -234,16 +234,16 @@
       "bytes": 6293
     },
     "app/demo-preparation.css": {
-      "sha256": "042f4ccc926404bf493c2e70187e40684150c75e2f292e81a8f535656cdfb41f",
-      "bytes": 2215
+      "sha256": "9bc242d10ce961e1d125dbf753736c2c38bdb2afe5a054e0159a22e6a33a8566",
+      "bytes": 1984
     },
     "app/demo-preparation.js": {
-      "sha256": "534f1915ee6115a18a2b78cd6b4bf94908e035c3830d2fb30136441851c0b1a6",
-      "bytes": 10039
+      "sha256": "ac4fe59b76f66762cfc1c40b7defa7f4ec12eeb03065b4af9f4aa2bf0df6748d",
+      "bytes": 10415
     },
     "app/demo_preparation.py": {
-      "sha256": "565bb20e8af5a1b079aebd2570526ae175719e433fed75e937c1536973a37562",
-      "bytes": 19011
+      "sha256": "b52097b37e0f323a71414b34d04911bb56755df413c0a0b0c3c40f6adfb574b9",
+      "bytes": 22624
     },
     "app/failure_reporting.py": {
       "sha256": "f6ca2436f6c6217446fb71b7d4da61efa9cb3b90e9819515835d67c0d557c623",
@@ -274,8 +274,8 @@
       "bytes": 39854
     },
     "app/index.html": {
-      "sha256": "a02d2c7867c99e18b99fd7eae2775e619fa088daaa515f0509e70f98fd7d5124",
-      "bytes": 144054
+      "sha256": "084b5ead3db34a8259d5474f195bbb70eb55f9385e12deb232d2089df9e38c92",
+      "bytes": 145275
     },
     "app/insight-views.css": {
       "sha256": "bca9a9841cab4425ae520a2f6aee1d9e86989f80ea90eafd51f2d5a3ac2d7a79",
@@ -522,8 +522,8 @@
       "bytes": 5114
     },
     "docs/DEMO-BUILD.md": {
-      "sha256": "73c9b24a619ec61d6b035cf15cb00deca36d81a37538cedf36c9a082e8634c9a",
-      "bytes": 5942
+      "sha256": "bbdf0b3b6c6686650984f1fa4e1c74d9e1c1c2627bddacda41a54dbb01cbe2f0",
+      "bytes": 6131
     },
     "docs/DEMO-PREP.md": {
       "sha256": "9a7c8fc5b2dca1cb7fdc91261f000a968d06c69cd9704f21d49a8bd6119200d9",
@@ -718,16 +718,16 @@
       "bytes": 4108
     },
     "scripts/test_demo_preparation.cjs": {
-      "sha256": "0f81603c5e2ca4c47302cfbe28c6c9a3677d7a6f57a972c99a7b47e5103d81c7",
-      "bytes": 2532
+      "sha256": "2abaab8a0727d895e272c49d5c54e5add0848342cbbf5ea349811454cfc7e8a0",
+      "bytes": 3220
     },
     "scripts/test_demo_preparation.py": {
       "sha256": "d48bb0003821df8ef1e8133582beeaf8cebe15cee096ad0215664798a266b2be",
       "bytes": 9611
     },
     "scripts/test_demo_preparation_routes.py": {
-      "sha256": "422fd63e94ec319805d0ac71b5f85dd5d08b9f6308e005e31d383201d0f008c4",
-      "bytes": 3407
+      "sha256": "d9b2273b7ed45bd85bc3b275f647afba39ac0ae0868f58528facd3f9f3ea6f7f",
+      "bytes": 5266
     },
     "scripts/test_failure_reporting.py": {
       "sha256": "a704176624fa2f4354ac8ef09bbd699fdc7da576c6cf336b002d03e4ed8cfb9a",
@@ -886,8 +886,8 @@
       "bytes": 337
     },
     "workbench.py": {
-      "sha256": "5572567434c104a571ad814afafff2d94edbae03f9b3f9ce616ae6709867921d",
-      "bytes": 42230
+      "sha256": "e36610808a8c247f30b6f4db020965685b9be7e0d88c3a6fd661358f49b62b27",
+      "bytes": 42853
     }
   }
 }

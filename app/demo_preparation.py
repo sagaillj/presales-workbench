@@ -104,7 +104,7 @@ def _calendar(folder, state):
     return list(latest.values())
 
 
-def snapshot(folder, state=None, *, now=None):
+def snapshot(folder, state=None, *, now=None, include_inactive=False):
     """Read saved review evidence; no source access, auto-build or progress writes."""
     folder = Path(folder)
     state = state or {}
@@ -177,9 +177,6 @@ def snapshot(folder, state=None, *, now=None):
             continue
         ident = 'demo-build:' + hashlib.sha256(key.encode()).hexdigest()[:20]
         parent = signal.get('parent_task_id')
-        saved = progress.get('tasks', {})
-        if saved.get(ident, {}).get('done') or (parent and saved.get(parent, {}).get('done')):
-            continue
         steps = prefs['flow']
         if signal.get('flow'):
             try:
@@ -221,6 +218,7 @@ def snapshot(folder, state=None, *, now=None):
             target['parent_task_id'] = note['parent_task_id']
         target.setdefault('supporting_sources', []).append(note['source'])
         target['supporting_sources'].extend(note.get('supporting_sources', []))
+        target.setdefault('related_ids', []).extend([note['id'], *note.get('related_ids', [])])
 
     for card in sorted((c for c in candidates if c['basis'] != 'calendar'),
                        key=lambda c: clock(c['source']['at'])):
@@ -247,17 +245,80 @@ def snapshot(folder, state=None, *, now=None):
                 card['parent_task_id'] = prior.get('parent_task_id')
             card.setdefault('supporting_sources', []).append(prior['source'])
             card['supporting_sources'].extend(prior.get('supporting_sources', []))
+            card.setdefault('related_ids', []).extend([prior['id'], *prior.get('related_ids', [])])
         note_cards[group] = card
     cards.extend(note_cards.values())
+    saved = progress.get('tasks', {})
+    agendas = read(folder / 'demo-agendas.json', {}).get('items', {})
+    for card in cards:
+        ids = [card['id'], *card.get('related_ids', [])]
+        edits = [agendas[key] for key in ids if key in agendas]
+        edit = max(edits, key=lambda item: item.get('updated_at', ''), default={})
+        card['agenda_revision'] = edit.get('revision', 0)
+        if edit:
+            card['flow'] = flow(edit['flow'])
+            card['flow_basis'] = 'Your saved agenda for this demo'
+        card['hidden'] = (any(saved.get(key, {}).get('done') or saved.get(key, {}).get('archived') for key in ids)
+                          or saved.get(card.get('parent_task_id'), {}).get('done') is True)
+    if not include_inactive:
+        cards = [card for card in cards if not card['hidden']]
     return {'preferences': prefs, 'cards': sorted(cards, key=lambda c: (clock(c['due_at']) or datetime.max.replace(tzinfo=timezone.utc), c['id'])),
             'source_gaps': gaps, 'copy_only': True,
             'note': 'Saved call/calendar evidence only. Copying a prompt does not build or complete a demo.'}
 
 
-def handoff(packet, ident):
+def current_card(packet, ident):
     card = next((c for c in packet['cards'] if c['id'] == ident), None)
     if card is None:
         raise LookupError('This demo prep is no longer current. Refresh Workbench before copying.')
+    return card
+
+
+def project_tasks(folder, state):
+    """Expose demo prep through the usual ordering and task progress routes."""
+    cards = snapshot(folder, state, include_inactive=True)['cards']
+    tasks = []
+    for card in cards:
+        tasks.append({'id': card['id'], 'task_id': card['id'], 'lane': 'external', 'category': 'external',
+                      'external_view': 'deal-work', 'title': f"{card['deal_name']} · Prepare for a demo",
+                      'link': card['deal_url'], 'deal_url': card['deal_url'], 'deal_id': card['deal_id'],
+                      'due_at': card['due_at'], 'due_label': 'Demo', 'effort_level': 'extended',
+                      'time_savings_category': None, 'demo_build': card})
+    task_ids = {task['id'] for task in tasks}
+    # Repeated projections, including archive restoration, must keep one card.
+    state['tasks'] = [task for task in state.get('tasks', []) if task.get('id') not in task_ids and not task.get('demo_build')] + tasks
+    plan = state.setdefault('morning_plan', {})
+    previous = [item for item in plan.get('priorities', []) if item.get('task_id') not in task_ids and not item.get('demo_build')]
+    plan['priorities'] = previous + [task for task in tasks if not task['demo_build']['hidden']]
+    return state
+
+
+def handle_action(folder, state, body):
+    action = body.get('action')
+    if action == 'preferences':
+        return update_preferences(folder, body)
+    if action not in {'agenda', 'handoff'} or not isinstance(body.get('id'), str):
+        raise ValueError('Choose a current demo agenda or handoff.')
+    steps = flow(body.get('flow'))
+    if action == 'handoff':
+        return handoff(snapshot(folder, state), body['id'], steps)
+    with edit_lock(folder, '.demo-agendas-edit.lock'):
+        card = current_card(snapshot(folder, state), body['id'])
+        if type(body.get('revision')) is not int or body['revision'] != card['agenda_revision']:
+            raise Conflict('Someone edited this agenda in another window. Your current wording is still in the editor.')
+        path = Path(folder) / 'demo-agendas.json'
+        saved = read(path, {'schema_version': 1, 'items': {}})
+        edit = {'flow': steps, 'revision': card['agenda_revision'] + 1,
+                'updated_at': datetime.now(timezone.utc).isoformat()}
+        saved['items'][card['id']] = edit
+        save(path, saved)
+        return {**card, 'flow': steps, 'agenda_revision': edit['revision'], 'flow_basis': 'Your saved agenda for this demo'}
+
+
+def handoff(packet, ident, edited_flow=None):
+    card = current_card(packet, ident)
+    if edited_flow is not None:
+        card = {**card, 'flow': edited_flow, 'flow_basis': 'Your agenda from the Workbench editor'}
     steps = '\n'.join(f'{i}. {step}' for i, step in enumerate(card['flow'], 1))
     prompt = f'''Prepare and build this customer demo, then tab it out in presentation order. Use the installed demo-flow-tabs and hubspot-demo-prep skills when available, plus docs/DEMO-BUILD.md (or docs/demo-build-preparation.md in the private development checkout). If a skill is unavailable, use the documented workflow and report the actual missing capability; do not assume an installed plugin or configure new credentials.
 

@@ -33,6 +33,11 @@ class PortableDemoRoutes(unittest.TestCase):
             http = ThreadingHTTPServer(('127.0.0.1', 0), workbench.Handler);http.store = store
             thread = threading.Thread(target=http.serve_forever, daemon=True);thread.start()
             base = 'http://127.0.0.1:' + str(http.server_port)
+            def request(route, body=None):
+                req = Request(base + route, data=json.dumps(body).encode() if body else None,
+                              headers={'Content-Type': 'application/json'})
+                with urlopen(req) as response:
+                    return json.load(response)
             try:
                 for name in ('demo-preparation.js', 'demo-preparation.css'):
                     with urlopen(base + '/' + name) as response:
@@ -49,6 +54,25 @@ class PortableDemoRoutes(unittest.TestCase):
                 with urlopen(base + '/api/demo-preparation') as response:
                     self.assertEqual(json.load(response)['cards'][0]['flow'], body['flow'])
                 self.assertEqual(json.loads(store.progress_path.read_text())['tasks'], {})
+
+                ident = packet['cards'][0]['id']
+                edited = ['Edited agenda opening', 'Customer proof']
+                result = request('/api/demo-preparation', {'action': 'handoff', 'id': ident, 'flow': edited})
+                self.assertIn('1. Edited agenda opening\n2. Customer proof', result['prompt'])
+                self.assertEqual(request('/api/demo-preparation')['cards'][0]['flow'], body['flow'])
+                request('/api/demo-preparation', {'action': 'agenda', 'id': ident, 'revision': 0, 'flow': edited})
+                self.assertEqual(request('/api/demo-preparation')['cards'][0]['flow'], edited)
+
+                projected = request('/api/state')
+                priorities = projected['morning_plan']['priorities']
+                self.assertEqual([item['task_id'] for item in priorities if item.get('demo_build')], [ident])
+                previous = next(item['task_id'] for item in priorities if item['task_id'] != ident and not item.get('waiting'))
+                order = request('/api/card-order', {'lane': 'external', 'ids': [ident, previous], 'revision': 0})
+                self.assertEqual(order['lanes']['external']['ids'][0], ident)
+                self.assertTrue(request('/api/progress', {'task_id': ident, 'done': True})['tasks'][ident]['done'])
+                self.assertEqual(request('/api/demo-preparation')['cards'], [])
+                request('/api/progress', {'task_id': ident, 'done': False})
+                self.assertEqual(request('/api/demo-preparation')['cards'][0]['flow'], edited)
             finally:
                 http.shutdown();http.server_close();thread.join()
 

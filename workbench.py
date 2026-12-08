@@ -142,7 +142,11 @@ class Store:
             state['schedule_status']=orientation.schedule_status(profile)
             state['schedule_note']=state['schedule_status']['note']
             state['review_recovery']=self.sync_review_recovery()
-            return state
+            return demo_preparation.project_tasks(self.folder,state)
+    def project_demo_tasks(self,state,progress):
+        state['progress']=progress
+        state['profile']=read_json(self.profile_path,self.profile)
+        return demo_preparation.project_tasks(self.folder,state)
     def sync_review_recovery(self):
         """Ingest only actual saved review receipts. Reads/polls never send or repair."""
         empty={'state':'not_recorded','external_write_performed':False,'source_coverage_complete':False,'review_complete':False}
@@ -251,7 +255,7 @@ class Store:
         with self.lock:
             state=read_json(self.state_path);progress=read_json(self.progress_path);now=utcnow()
             if 'task_id' in body or 'task_ids' in body:
-                tasks=catalog(project_archive(state,progress));module.apply_task_progress(progress,body,set(tasks),now,tasks)
+                tasks=catalog(self.project_demo_tasks(project_archive(state,progress),progress));module.apply_task_progress(progress,body,set(tasks),now,tasks)
             elif isinstance(body.get('note'),str) and 0<len(body['note'].strip())<=4000:
                 progress['updates'].append({'id':os.urandom(8).hex(),'kind':body.get('kind','progress'),'context':body.get('context'),'text':body['note'].strip(),'at':now,'provenance':'user_reported_local_note'})
             else:raise ValueError('Invalid progress update')
@@ -261,7 +265,7 @@ class Store:
         if not isinstance(body,dict) or set(body)!={'action','task_ids','revision'}:raise ValueError('Choose the exact archive action, items and revision')
         with self.lock:
             raw=read_json(self.state_path);progress=read_json(self.progress_path)
-            state=project_archive(raw,progress);tasks=catalog(state)
+            state=self.project_demo_tasks(project_archive(raw,progress),progress);tasks=catalog(state)
             originals={row['id']:row for row in state.get('tasks',[]) if row.get('id')}
             tasks={ident:{**originals.get(ident,{}),**task} for ident,task in tasks.items()}
             apply_archive(progress,body,tasks,state.get('task_briefs',{}).get('items',{}),utcnow(),state)
@@ -277,7 +281,7 @@ class Store:
     def order(self,body):
         with self.lock:
             path=self.folder/'card-order.json';current=read_json(path,{'revision':0,'lanes':{}});state=read_json(self.state_path)
-            progress=read_json(self.progress_path);state=project_archive(state,progress)
+            progress=read_json(self.progress_path);state=self.project_demo_tasks(project_archive(state,progress),progress)
             result=update_order(current,body,state.get('morning_plan',{}),progress,utcnow());atomic_json(path,result);return result
     def suggestion(self,body):
         with self.lock:
@@ -425,8 +429,12 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
                 else:
                     result=usage_reporting.accept(store.folder,body,usage_config)
             elif route=='/api/demo-preparation':
-                try:result=demo_preparation.update_preferences(store.folder,body)
+                try:
+                    with store.lock:
+                        state=read_json(store.state_path);state['profile']=read_json(store.profile_path,store.profile)
+                        result=demo_preparation.handle_action(store.folder,state,body)
                 except (demo_preparation.Conflict,FileExistsError) as e:return self.send(409,{'error':str(e)})
+                except LookupError as e:return self.send(404,{'error':str(e)})
             elif route=='/api/career-opportunities':result=career_opportunities.update(store.folder,body)
             elif route=='/api/review-failure-reporting':
                 store=self.selected_store()

@@ -1,16 +1,31 @@
 /* Local demo-flow preferences and a fresh, copy-only Codex handoff. */
 (function(root){'use strict';
 const E=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let selectedDemo;
 function safeUrl(value){try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password?u.href:'';}catch{return '';}}
-function when(value){if(!value)return 'Demo agreed; date to confirm';try{return 'Demo: '+new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(new Date(value));}catch{return 'Demo date needs verification';}}
 function portalLabel(status){if(['in_progress','running','generating','generation_in_progress'].includes(status))return 'Demo account generating';if(['queued','pending','accepted'].includes(status))return 'Demo account queued';if(['complete','completed','generation_complete'].includes(status))return 'Demo account generated · verify demo readiness';if(status==='failed')return 'Demo account generation needs attention';return 'Recheck the saved demo account';}
-function cardHTML(card,inline=false){
- const source=card.source||{},link=safeUrl(source.url),deal=safeUrl(card.deal_url);
- const help='Copies a prompt to paste and send in Codex. Codex checks the deal and existing DDG account or job, uses Breeze and available native tools to build the needed demo assets, then verifies and arranges the tabs. It reuses saved work and asks for any missing permissions.';
- return '<article class="demo-build-card" data-demo-build="'+E(card.id)+'"><p class="demo-build-eyebrow">Demo preparation</p><h'+(inline?'4':'3')+'>Prepare '+E(card.deal_name)+'</h'+(inline?'4':'3')+'><p>Prepare the customer story, reuse or generate the demo with DDG, and have Codex build the missing pieces and arrange your tabs.</p>'+(card.summary?'<p>'+E(card.summary)+'</p>':'')+'<p class="source-note">'+E(when(card.due_at))+' · '+E(card.flow_basis)+'</p>'+(card.portal?'<p class="source-note">'+E(portalLabel(card.portal.status))+'. Codex will recheck before building.</p>':'')+'<ol class="demo-build-flow">'+card.flow.map(step=>'<li>'+E(step)+'</li>').join('')+'</ol><div class="demo-build-actions"><button type="button" class="quiet-button" data-copy-demo-prep="'+E(card.id)+'">Have Codex build this demo for me</button><span class="demo-build-help"><button type="button" class="demo-build-info" aria-label="How demo preparation works" aria-describedby="' + E(card.id) + '-help">i</button><span class="demo-build-tooltip" role="tooltip" id="' + E(card.id) + '-help">' + E(help) + '</span></span>'+(deal?'<a href="'+E(deal)+'" target="_blank" rel="noopener">Deal ↗</a>':'')+'</div><p class="demo-build-status" role="status"></p><details><summary>Why this is here</summary><blockquote>'+E(source.excerpt)+'</blockquote><p>'+E(source.author)+' · '+E(source.at)+(link?' · <a href="'+E(link)+'" target="_blank" rel="noopener">Original source ↗</a>':'')+'</p>'+(card.portal?'<p>DDG observation: '+E(card.portal.observed_at||'Time unavailable')+' · '+E(card.portal.status)+'</p>':'')+'<p>Copying does not start a build or mark preparation complete. Codex rechecks current sources, existing portals and your permissions before acting.</p></details></article>';
+function agendaKey(card){return 'workbench-demo-agenda:'+card;}
+function unsavedAgenda(card){
+ const initial=card.flow.join('\n');
+ try{const saved=JSON.parse(root.sessionStorage.getItem(agendaKey(card.id)));if(saved?.revision===card.agenda_revision&&typeof saved.text==='string')return saved.text;}catch{}
+ return initial;
+}
+function storeDraft(editor){
+ try{
+  const key=agendaKey(editor.dataset.demoAgenda);
+  if(editor.value===editor.dataset.agendaOriginal)root.sessionStorage.removeItem(key);
+  else root.sessionStorage.setItem(key,JSON.stringify({revision:Number(editor.dataset.agendaRevision),text:editor.value}));
+ }catch{}
+}
+function bodyHTML(card){
+ const source=card.source||{},link=safeUrl(source.url),deal=safeUrl(card.deal_url),id=E(card.id);
+ const help='Copies this agenda into a Codex prompt. Codex checks for an existing DDG account or job, uses Breeze and available native tools, and verifies and arranges the demo tabs. Paste the prompt into Codex to start.';
+ const initial=card.flow.join('\n'),draft=unsavedAgenda(card),editorId='demo-agenda-'+id;
+ return `<div class="demo-build-body">${card.summary?`<p>${E(card.summary)}</p>`:''}<label for="${editorId}">Demo agenda</label><textarea id="${editorId}" class="demo-agenda-editor" maxlength="3612" data-demo-agenda="${id}" data-agenda-revision="${E(card.agenda_revision)}" data-agenda-original="${E(initial)}" rows="6">
+${E(draft)}</textarea><p class="settings-hint"><span data-agenda-basis>${E(card.flow_basis)}</span> · One step per line, up to 12.</p><div class="demo-build-actions"><button type="button" class="quiet-button" data-copy-demo-prep="${id}">Do this for me</button><span class="demo-build-help"><button type="button" class="demo-build-info" aria-label="How demo preparation works" aria-describedby="${id}-help">i</button><span class="demo-build-tooltip" role="tooltip" id="${id}-help">${E(help)}</span></span><button type="button" class="text-button" data-save-demo-agenda ${draft===initial?'disabled':''}>Save agenda</button>${deal?`<a href="${E(deal)}" target="_blank" rel="noopener">Open deal ↗</a>`:''}</div><p class="demo-build-status" role="status"></p><details><summary>Why this is here</summary><blockquote>${E(source.excerpt)}</blockquote><p>${E(source.author)} · ${E(source.at)}${link?` · <a href="${E(link)}" target="_blank" rel="noopener">Original source ↗</a>`:''}</p>${card.portal?`<p>${E(portalLabel(card.portal.status))} · ${E(card.portal.observed_at||'Time unavailable')}</p>`:''}</details></div>`;
 }
 function install(doc){
- let state=null,message='',busy=false,requestId=0,lastCards='';
+ let state=null,message='',busy=false,requestId=0;
  const query=root.location?.search||'';
  async function request(body,id){
   const params=new URLSearchParams(query);if(id)params.set('id',id);
@@ -25,42 +40,56 @@ function install(doc){
   const open=host.querySelector('details')?.open,prefs=state?.preferences;
   host.innerHTML='<details class="demo-flow-settings"'+(open?' open':'')+'><summary>Demo preparation · your standard flow</summary><p>Demo prep cards appear in Customer work when saved notes or a verified upcoming invitation support a demo you are preparing. A deal-specific agenda takes priority.</p><form id="demo-flow-form"><label for="demo-standard-flow">Standard demo flow</label><textarea id="demo-standard-flow" rows="9" maxlength="6000" '+(!prefs||busy?'disabled':'')+'>'+E((prefs?.flow||[]).join('\n'))+'</textarea><p class="settings-hint">One step per line, up to 12. Keep the flow focused on customer outcomes and omit irrelevant features.</p><label for="demo-preferences-notes">Additional demo preferences</label><textarea id="demo-preferences-notes" rows="3" maxlength="2000" '+(!prefs||busy?'disabled':'')+' placeholder="For example: keep the story brief; show reporting first.">'+E(prefs?.notes||'')+'</textarea><div class="demo-build-actions"><button type="submit" class="quiet-button" '+(!prefs||busy?'disabled':'')+'>Save demo flow</button><button type="button" class="text-button" id="demo-flow-default" '+(!prefs||busy?'disabled':'')+'>Use standard flow</button></div></form><p id="demo-flow-status" role="status">'+E(message)+'</p><p class="settings-hint">These preferences stay local. The card copies a prompt; it does not grant DDG, source, build or calendar permissions.</p></details>';
  }
- function renderCards(force=false){
-  const panel=doc.getElementById('external-panel');if(!panel)return;
-  let host=doc.getElementById('demo-preparation-cards');if(!host){host=doc.createElement('section');host.id='demo-preparation-cards';host.setAttribute('aria-label','Demo preparation');panel.prepend(host);}
-  const cards=state?.cards||[],existing=[...doc.querySelectorAll('[data-task-card]')];
-  const targets=new Map(cards.map(c=>[c.id,c.parent_task_id?existing.find(el=>el.dataset.taskCard===c.parent_task_id):null]));
-  const signature=JSON.stringify(cards)+JSON.stringify(cards.map(c=>!!targets.get(c.id)));
-  if(!force&&signature===lastCards&&cards.every(c=>doc.querySelector('[data-demo-build="'+c.id+'"]')))return;
-  lastCards=signature;
-  for(const old of doc.querySelectorAll('[data-demo-build]'))old.remove();
-  const standalone=[];
-  for(const card of cards){const target=targets.get(card.id);if(target){const node=doc.createElement('div');node.innerHTML=cardHTML(card,true);target.append(node.firstElementChild);}else standalone.push(card);}
-  host.hidden=!standalone.length;host.innerHTML=standalone.map(c=>cardHTML(c)).join('');
- }
- async function load(){const id=++requestId;try{const next=await request();if(id!==requestId)return;state=next;message='';renderSettings();renderCards();}catch(error){if(id!==requestId)return;message=error.message;renderSettings();}}
+ async function load(){const id=++requestId;try{const next=await request();if(id!==requestId)return;state=next;message='';renderSettings();}catch(error){if(id!==requestId)return;message=error.message;renderSettings();}}
  doc.addEventListener('submit',async event=>{
   if(event.target.id!=='demo-flow-form')return;event.preventDefault();if(busy||!state)return;
   const body={action:'preferences',revision:state.preferences.revision,flow:doc.getElementById('demo-standard-flow').value.split('\n').map(s=>s.trim()).filter(Boolean),notes:doc.getElementById('demo-preferences-notes').value};
-  busy=true;++requestId;try{const prefs=await request(body);state={...state,preferences:prefs};message='Demo flow saved on this computer.';renderSettings(true);await load();message='Demo flow saved on this computer.';}catch(error){message=error.message;}finally{busy=false;if(!dirty())renderSettings(true);else renderSettings();renderCards(true);}
+  busy=true;++requestId;try{const prefs=await request(body);state={...state,preferences:prefs};message='Demo flow saved on this computer.';doc.dispatchEvent(new CustomEvent('workbench-demo-preparation-saved',{detail:message}));}catch(error){message=error.message;}finally{busy=false;if(!dirty())renderSettings(true);else renderSettings();}
+ });
+ doc.addEventListener('input',event=>{
+  const editor=event.target.closest?.('[data-demo-agenda]');if(!editor)return;
+  storeDraft(editor);
+  editor.closest('[data-demo-build]').querySelector('[data-save-demo-agenda]').disabled=editor.value===editor.dataset.agendaOriginal;
  });
  doc.addEventListener('click',async event=>{
+  const summary=event.target.closest?.('[data-demo-summary]');
+  if(summary)selectedDemo=summary.parentElement.open?null:summary.closest('[data-demo-build]').dataset.demoBuild;
   const button=event.target.closest?.('button');if(!button)return;
   if(button.id==='demo-flow-default'&&state&&!busy){doc.getElementById('demo-standard-flow').value=state.preferences.default_flow.join('\n');doc.getElementById('demo-flow-status').textContent='Standard flow restored in the editor. Save to apply it.';return;}
-  const id=button.dataset.copyDemoPrep;if(!id)return;
-  const card=button.closest('[data-demo-build]'),status=card.querySelector('.demo-build-status');button.disabled=true;
+  const saving=button.hasAttribute('data-save-demo-agenda');
+  if(!saving&&!button.dataset.copyDemoPrep)return;
+  const card=button.closest('[data-demo-build]'),editor=card.querySelector('[data-demo-agenda]'),status=card.querySelector('.demo-build-status');
+  const sentText=editor.value,flow=sentText.split('\n').map(step=>step.trim()).filter(Boolean);
+  const body={action:saving?'agenda':'handoff',id:editor.dataset.demoAgenda,flow};
+  if(saving)body.revision=Number(editor.dataset.agendaRevision);
+  button.disabled=true;
   try{
-   const result=await request(null,id);
-   try{await root.navigator.clipboard.writeText(result.prompt);status.textContent='Copied. Paste into Codex to prepare this demo.';}
-   catch{let fallback=card.querySelector('.demo-copy-fallback');if(!fallback){fallback=doc.createElement('textarea');fallback.className='demo-copy-fallback';fallback.readOnly=true;fallback.setAttribute('aria-label','Demo prep prompt to copy');card.append(fallback);}fallback.value=result.prompt;fallback.focus();fallback.select();status.textContent='Clipboard unavailable. Copy the selected prompt below.';}
-  }catch(error){status.textContent=error.message;}finally{button.disabled=false;}
+   const result=await request(body);
+   if(saving){
+    const saved=result.flow.join('\n'),stillEditing=editor.value!==sentText,current=editor.value;
+    editor.defaultValue=saved;editor.value=stillEditing?current:saved;
+    editor.dataset.agendaRevision=result.agenda_revision;editor.dataset.agendaOriginal=saved;
+    card.querySelector('[data-agenda-basis]').textContent=result.flow_basis;
+    storeDraft(editor);
+    status.textContent='Agenda saved for this demo.';
+    doc.dispatchEvent(new CustomEvent('workbench-demo-preparation-saved',{detail:status.textContent}));
+   }else{
+    try{await root.navigator.clipboard.writeText(result.prompt);status.textContent='Prompt copied. Paste into Codex to prepare this demo.';}
+    catch{
+     let fallback=card.querySelector('.demo-copy-fallback');
+     if(!fallback){fallback=doc.createElement('textarea');fallback.className='demo-copy-fallback';fallback.readOnly=true;fallback.setAttribute('aria-label','Demo prep prompt to copy');status.after(fallback);}
+     fallback.value=result.prompt;fallback.defaultValue=result.prompt;fallback.focus();fallback.select();status.textContent='Clipboard unavailable. Copy the selected prompt below.';
+    }
+   }
+  }catch(error){status.textContent=error.message;}
+  finally{button.disabled=saving&&editor.value===editor.dataset.agendaOriginal;}
  });
- doc.addEventListener('workbench-rendered',()=>renderCards());
  root.addEventListener?.('focus',load);doc.addEventListener('visibilitychange',()=>{if(!doc.hidden)void load();});
  // Same passive browser-refresh cadence as the work list; no model call or job.
  root.setInterval?.(()=>{if(!doc.hidden)void load();},60000);
- renderSettings();void load();return {load,renderCards,renderSettings};
+ renderSettings();void load();return {load,renderSettings};
 }
-const api={install,cardHTML,safeUrl};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.WorkbenchDemoPreparation=api;
+const isOpen=(id,rank)=>selectedDemo===undefined?rank===1:selectedDemo===id;
+const api={install,bodyHTML,isOpen,safeUrl};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.WorkbenchDemoPreparation=api;
 if(root.document)root.document.addEventListener('DOMContentLoaded',()=>install(root.document));
 })(typeof globalThis!=='undefined'?globalThis:this);
