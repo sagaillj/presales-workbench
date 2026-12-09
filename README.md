@@ -108,3 +108,8 @@ reports in private Team usage. The user accepts personally. Older anonymous
 receipts or download signups cannot authorize that link. Existing named receipts
 remain valid. During an outage, the sender keeps the latest unsent snapshot for
 each week and retries previously attempted payloads unchanged.
+
+**Do for me** queues work from Customer work and Internal work. Hover over the
+button to see the action, including when it will send the Slack draft on a new
+deal. To activate the weekday two-hour checks, tell Codex “Enable the Workbench
+Do for me check for this installation.” See [Scheduling](docs/SCHEDULING.md).

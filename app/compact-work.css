@@ -47,7 +47,6 @@
 .reply-minimal .reply-footer{background:color-mix(in srgb,var(--teal) 15%,var(--surface));padding:6px 9px;gap:7px}
 .reply-minimal .reply-nav{margin-right:auto}
 .reply-slack{display:inline-flex;align-items:center;gap:5px;font-size:11px}
-.task-deal-ids{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px;padding:5px 0 0}
 .work-focus-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding-right:38px}
 .work-focus-heading h2{min-width:0;margin-bottom:4px}
 .work-focus-heading>div:first-child{min-width:0}

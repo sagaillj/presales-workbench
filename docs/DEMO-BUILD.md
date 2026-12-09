@@ -3,11 +3,14 @@
 This workflow builds and stages a customer demo. Internal rep-sync booking
 remains separate in DEMO-PREP.md.
 
-During an existing approved review, capture preparation only from an upcoming
-customer demo invitation the user joins, or explicit notes assigning/agreed
-preparation for a future demo. Recheck cancellations, changed scope, completed
-work and who owns the build. A past demo CALL, the word “demo”, an optional idea,
-discovery call or another SE’s backup assignment alone does not create a build.
+During an existing approved review, create a build card after a completed
+prep conversation with the rep or an explicit rep-user agreement to prepare
+for that demo. Recheck cancellations, changed scope and who owns the build.
+An invitation, an RSVP, upcoming internal prep or a discovery discussion
+only provides context. If the upcoming customer demo and its rep are verified,
+draft a check-in asking whether the rep needs SE support and wants a prep sync.
+Do not assume attendance, book a sync or send the draft from calendar evidence.
+
 
 The app reads `demo_requests` in imported state, nested `demo_request` on a
 CALL/task, and `demo-preparation-signals.json` items in the private workspace.
@@ -16,7 +19,8 @@ prep review files. Verification flags represent actual source review, not a
 keyword match or inferred customer acceptance.
 
 Each note-backed request needs a stable native-source `id`, `deal_id`, actual
-HTTPS `deal_url`, `intent_verified: true`, `user_responsible: true`, and
+HTTPS `deal_url`, `intent_verified: true`, `user_responsible: true`,
+`prep_confirmation: rep_prep_completed` or `explicit_rep_agreement`, and
 `source: {author, at, url, excerpt}` with a zoned clock and exact evidence.
 Include `due_at` with the known demo time/zone, or `future_demo_verified: true`
 when explicitly agreed but undated. Use `event_id` to link a known occurrence.
@@ -29,7 +33,9 @@ Calendar events need `id`, `kind: customer`, `demo_verified: true`,
 `source_url`, and a useful title or exact `assignment_quote`. Identify backup or
 observer roles in `coverage_role`; they are excluded unless this user is
 explicitly preparing (`user_preparing_verified: true`). Keep newer cancelled
-or moved observations under the same native ID.
+or moved observations under the same native ID. Add `prep_confirmation` only
+with the separate verified prep evidence. For a draft-only invitation, include
+the verified rep name in `rep_name`.
 
 Copying the card starts no build/booking and earns no completion, call, revenue
 or time-savings credit. Existing task completion is preserved. A booked internal
@@ -48,8 +54,8 @@ segmentation; simple then richer automation; relevant marketing execution;
 Sales Workspace/deal/pipeline/stage automation; reporting again; next steps.
 Adapt to customer proof points rather than forcing every feature into a demo.
 
-In Customer work, edit the agenda on the demo card. Save agenda keeps it on
-that card. Do this for me copies the current editor wording. Use the standard
+In Customer work, edit the bulleted agenda on the demo card. Edits save when
+you leave the editor. Do this for me uses the current wording. Use the standard
 order handle and Mark done to manage the card like any other task.
 
 ## Execute the copied request in Codex
@@ -98,3 +104,6 @@ Give Breeze bounded requests in the verified demo account, batch supported nativ
 operations and keep compact checkpoints. Resume the same job after interruption;
 avoid tight polling or rebuilding completed assets. Use Computer Use for missing
 surfaces and final visual/tab checks. Keep source and saved-result verification.
+
+Customer headers show a verified local PNG from `deal-logos/<exact deal ID>.png`
+when present. Keep those assets in the private workspace.

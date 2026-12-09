@@ -9,3 +9,12 @@
 .demo-copy-fallback{min-height:180px}.demo-build-body details{font-size:12px}.demo-build-body [role=status]{overflow-wrap:anywhere}
 .demo-build-help{position:relative;display:inline-flex}.demo-build-info{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:1px solid var(--teal);border-radius:50%;background:var(--surface);color:var(--teal);font:600 13px/1 sans-serif;cursor:help}.demo-build-info:focus-visible{outline:2px solid var(--teal);outline-offset:3px}
 .demo-build-tooltip{display:none;position:absolute;bottom:calc(100% + 10px);left:0;z-index:20;width:min(300px,65vw);padding:12px 14px;border:1px solid var(--teal);border-radius:10px;background:var(--surface);color:var(--ink);box-shadow:0 4px 18px #0002;font-size:12px;line-height:1.5}.demo-build-help:hover .demo-build-tooltip,.demo-build-help:focus-within .demo-build-tooltip{display:block}
+
+.demo-agenda h3{font-size:13px;margin:0 0 5px}
+.demo-agenda ul{margin:0 0 5px;padding-inline-start:21px;line-height:1.5}
+.demo-agenda li+li{margin-top:3px}
+.demo-agenda:has(.demo-agenda-edit[open]) ul{display:none}
+.demo-agenda-edit{margin-bottom:7px}
+.demo-agenda-edit summary{font-size:12px;cursor:pointer;color:var(--teal)}
+.work-card-link .deal-company-logo,.deal-link-label .deal-company-logo{display:block;width:30px;height:24px;object-fit:contain;box-sizing:border-box;padding:2px;border-radius:4px;background:#172326}
+.work-card-link:has(.deal-company-logo),.deal-link-label:has(.deal-company-logo){display:inline-flex;align-items:center;gap:5px}

@@ -21,6 +21,7 @@ ROOT=Path(__file__).resolve().parent
 sys.path.insert(0,str(ROOT/'app'))
 import local_changes, call_capture, automation_preferences, feature_execution
 import live_activity, outreach_groups, slack_draft, task_freshness, task_references
+import delegation_queue, delegation_slack
 import onboarding
 import orientation
 from compensation import catalog_payload, preset_from_verified_profile
@@ -148,7 +149,55 @@ class Store:
             state=demo_preparation.project_tasks(self.folder,state)
             references=task_references.assign(self.folder,state['morning_plan'])
             state['task_references']={key:references[key]['code'] for key in catalog(state) if key in references}
+            if self.mode == 'personal':
+                batch = delegation_queue.dashboard(self.folder, state['progress'])
+                returned = delegation_queue.returned_tasks(self.folder, state['progress'], batch)
+                existing = catalog(state)
+                state['tasks'].extend(card for card in returned if card['id'] not in existing)
+                delegation_queue.hide_active(state['morning_plan'], batch, returned)
+                state['delegation_queue'] = batch
             return state
+    def delegate(self, body):
+        with self.lock:
+            ident, action = body.get('task_id'), body.get('action')
+            if not isinstance(ident, str) or not 0 < len(ident) <= 250:
+                raise ValueError('Choose an exact Workbench task.')
+            if action == 'cancel':
+                return delegation_queue.transition(self.folder, ident, 'cancel')
+            if action != 'queue':
+                raise ValueError('Choose a supported batch action.')
+            state = self.state()
+            lanes = state['morning_plan']
+            task = next((row for lane in ('priorities', 'internal') for row in lanes[lane]
+                         if (row.get('task_id') or row.get('id')) == ident and not row.get('waiting')), None)
+            if not task or task.get('returned_snapshot') or task.get('delegation_issue', {}).get('return_pending'):
+                existing = delegation_queue.entries(self.folder)['items'].get(ident, {})
+                if existing.get('status') in {'queued', 'running'}:
+                    return {'status': existing['status']}
+                raise ValueError('Refresh the original task before queuing it.')
+            progress = state['progress']['tasks'].get(ident, {})
+            if progress.get('done') or progress.get('archived'):
+                raise ValueError('This task is no longer active.')
+            context = body.get('context', '')
+            if not isinstance(context, str) or len(context) > 1600:
+                raise ValueError('Keep extra context under 1,600 characters.')
+            title = task.get('title') or task.get('label') or ident
+            saved = {key: task[key] for key in ('title', 'why', 'short_action', 'recommendation', 'done_when',
+                                                'link', 'source_url', 'deal_url', 'deal_id', 'task_ids') if key in task}
+            prompt = 'Resolve this exact Workbench task using current source evidence and its permitted scope.'
+            approval = None
+            if 'slack_text' in body:
+                approval = delegation_slack.approval_for(state, task, body)
+                prompt = 'Recheck the exact recipient and current need, then send only this approved Slack draft.'
+            if task.get('demo_build'):
+                result = demo_preparation.handoff(demo_preparation.snapshot(self.folder, state),
+                                                   ident, demo_preparation.flow(body.get('flow')))
+                prompt = result['prompt']
+            packet = {'task_id': ident, 'title': title, 'prompt': prompt+'\n'+json.dumps(saved, ensure_ascii=False),
+                      'context': context, 'return_card': delegation_queue.return_card(task, 'internal' if task in lanes['internal'] else 'external')}
+            if approval:
+                packet['approval'] = approval
+            return {'status': delegation_queue.enqueue(self.folder, packet)}
     def project_demo_tasks(self,state,progress):
         state['progress']=progress
         state['profile']=read_json(self.profile_path,self.profile)
@@ -260,7 +309,21 @@ class Store:
         spec=importlib.util.spec_from_file_location('task_progress',self.root/'app/task_progress.py');module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
         with self.lock:
             state=read_json(self.state_path);progress=read_json(self.progress_path);now=utcnow()
-            if 'task_id' in body or 'task_ids' in body:
+            if body.get('delegation_run'):
+                if self.mode != 'personal':
+                    raise ValueError('Delegated completion requires the personal workspace.')
+                row, result = delegation_queue.complete_claim(self.folder, {
+                    'task_id': body.get('task_id'), 'run': body['delegation_run'],
+                    'result': body.get('handoff_result')})
+                ids = delegation_queue.original_tasks(row)
+                tasks = catalog(self.project_demo_tasks(project_archive(state,progress),progress))
+                for ident in ids:
+                    tasks.setdefault(ident, {**row.get('return_card', {}), 'id': ident})
+                module.apply_task_progress(progress, {'task_ids': ids, 'done': True}, set(tasks), now, tasks)
+                for ident in ids:
+                    if progress['tasks'][ident].get('updated_at') == now:
+                        progress['tasks'][ident].update(provenance='verified_delegation', handoff_result=result)
+            elif 'task_id' in body or 'task_ids' in body:
                 tasks=catalog(self.project_demo_tasks(project_archive(state,progress),progress));module.apply_task_progress(progress,body,set(tasks),now,tasks)
             elif isinstance(body.get('note'),str) and 0<len(body['note'].strip())<=4000:
                 progress['updates'].append({'id':os.urandom(8).hex(),'kind':body.get('kind','progress'),'context':body.get('context'),'text':body['note'].strip(),'at':now,'provenance':'user_reported_local_note'})
@@ -364,6 +427,14 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             return self.send(200,self.pilot_reporting(store,config))
         if route=='/api/adoption-reporting':
             store=self.selected_store();return self.send(200,adoption_reporting.settings(store.folder,read_json(store.root/'app/usage-collector.json',{})))
+        if route.startswith('/deal-logo/') and route.endswith('.png'):
+            asset=demo_preparation.deal_logo_asset(self.selected_store().folder,route.removeprefix('/deal-logo/').removesuffix('.png'))
+            if asset:return self.send(200,asset.read_bytes(),'image/png')
+            return self.send(404,{'error':'Company logo unavailable'})
+        if route=='/api/do-for-me':
+            store=self.selected_store()
+            if store.mode!='personal':return self.send(404,{'error':'Personal Workbench required'})
+            return self.send(200,delegation_queue.dashboard(store.folder,read_json(store.progress_path)))
         if route=='/api/live-activity':return self.send(200,live_activity.status(self.selected_store().folder))
         if route=='/api/codex-usage':return self.send(200,codex_usage.summary(self.selected_store().folder,week=parse_qs(urlsplit(self.path).query).get('week',[None])[0],zone=read_json(self.server.store.profile_path,self.server.store.profile).get('organization',{}).get('timezone') or 'UTC'))
         if route=='/api/demo-preparation':
@@ -411,7 +482,7 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             if derived:profile=deepcopy(profile);profile['compensation']=derived
             return self.send(200,{'profile':profile,'compensation_catalog':catalog,'handoff':onboarding.handoff(profile),'orientation_status':orientation.orientation_status(profile),'schedule_status':orientation.schedule_status(profile)})
         files={'/cadence-settings.js':('app/cadence-settings.js','text/javascript'),'/cadence-settings.css':('app/cadence-settings.css','text/css'),'/demo-prep-settings.js':('app/demo-prep-settings.js','text/javascript'),'/demo-prep-settings.css':('app/demo-prep-settings.css','text/css'),'/reply-links.js':('app/reply-links.js','text/javascript'),'/reply-cards.css':('app/reply-cards.css','text/css'),'/branding/slack-icon.svg':('app/branding/slack-icon.svg','image/svg+xml'),'/branding/gmail-icon.svg':('app/branding/gmail-icon.svg','image/svg+xml'),'/card-order.js':('app/card-order.js','text/javascript'),'/':('app/index.html','text/html; charset=utf-8'),'/completion.js':('app/completion.js','text/javascript'),'/favicon.svg':('app/favicon.svg','image/svg+xml'),'/favicon.ico':('app/favicon.svg','image/svg+xml'),'/branding/hubspot-sprocket.svg':('app/branding/hubspot-sprocket.svg','image/svg+xml'),'/branding/workbench-hammock.png':('app/branding/workbench-hammock.png','image/png')}
-        for asset in ['compact-work.css','compact-work.js','live-activity.js','live-activity.css','adoption-reporting.js','demo-preparation.js','demo-preparation.css','task-archive.js','task-archive.css','metrics-focus.js','metrics-focus.css','coaching-focus.js','coaching-focus.css','header-details.js','workbench-updates.js','insight-views.js','insight-views.css','header-variants.css','appearance.js','product-feedback.js','product-feedback.css','presentation.js','automation-settings.js','automation-settings.css','local-changes.js','review-recovery.js','review-recovery.css','operations.js','operations.css','usage-reporting.js','career-opportunities.js','workbench-navigation.js','workbench-navigation.css','header-month.js','header-month.css','codex-usage.js']:
+        for asset in ['delegation.js','delegation.css','compact-work.css','compact-work.js','live-activity.js','live-activity.css','adoption-reporting.js','demo-preparation.js','demo-preparation.css','task-archive.js','task-archive.css','metrics-focus.js','metrics-focus.css','coaching-focus.js','coaching-focus.css','header-details.js','workbench-updates.js','insight-views.js','insight-views.css','header-variants.css','appearance.js','product-feedback.js','product-feedback.css','presentation.js','automation-settings.js','automation-settings.css','local-changes.js','review-recovery.js','review-recovery.css','operations.js','operations.css','usage-reporting.js','career-opportunities.js','workbench-navigation.js','workbench-navigation.css','header-month.js','header-month.css','codex-usage.js']:
             files['/'+asset]=('app/'+asset,'text/javascript; charset=utf-8' if asset.endswith('.js') else 'text/css; charset=utf-8')
         files['/branding/lexend-deca.ttf']=('app/branding/lexend-deca.ttf','font/ttf')
         if route in files:
@@ -429,7 +500,11 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             store=self.selected_store();usage_config=read_json(store.root/'app/usage-collector.json',{})
             if store.mode=='personal' and usage_reporting.configured(usage_config) and route not in {'/api/adoption-reporting','/api/usage-reporting','/api/local-changes'}:
                 usage_reporting.require_acceptance(store.folder,usage_config,named=True)
-            if route=='/api/slack-draft':
+            if route=='/api/do-for-me':
+                if store.mode!='personal' or self.headers.get('Origin') not in allowed or self.headers.get('Host') != self.headers['Origin'].removeprefix('http://'):
+                    return self.send(403,{'error':'Personal Workbench origin required'})
+                result=store.delegate(body)
+            elif route=='/api/slack-draft':
                 if self.headers.get('Origin') not in allowed or store.mode!='personal':
                     return self.send(403,{'error':'Personal Workbench origin required'})
                 result=slack_draft.prepare(store.folder,store.state(),body)

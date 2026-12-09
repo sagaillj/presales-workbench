@@ -61,3 +61,22 @@ runtime and tools must be available when the job runs. Do not promise execution
 from a sleeping/unavailable computer.
 
 When creating or refreshing the agreed main daily job, include the entire Daily-review usage entry/heartbeat/terminal contract from automations/daily-closeout.md in its actual native prompt, including failure and cancellation exits. A link to an omitted prompt or profile flag is not verified wiring. Read back the actual saved prompt as well as its existing time zone, recurrence and context. Do not insert this daily-run contract into daytime checks or initial onboarding, add a separate telemetry job, or change unrelated model/permission settings.
+
+## Do for me batch
+
+A user can enable the separate batch worker after approving its recurring
+execution. Ask for that choice on first use of the batch; also accept an explicit
+request in chat. Use the actual Codex Automations action in the current
+installation and reuse a matching job. Schedule the prompt in
+`automations/do-for-me.md` on weekdays at 9:30, 11:30, 13:30, 15:30 and
+17:30 in the verified local time zone. The rule is
+`FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=9,11,13,15,17;BYMINUTE=30`.
+Verify native status and the installation folder used by the job.
+
+Save an evidence JSON file with `native_id`, `rrule`, `timezone`, and
+`authorization_reference` from that readback and run
+`python3 scripts/do_for_me.py record-schedule --evidence FILE`.
+The batch panel counts down to the verified job. Finished items clear
+individually. Failed items return to Customer work or Internal work with the
+reason. A draft send requires its exact recipient and current text to be
+approved with the button. Existing daily and daytime schedules retain their cadence.

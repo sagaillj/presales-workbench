@@ -1,5 +1,5 @@
 {
-  "release": "0.13.4",
+  "release": "0.14.0",
   "files": {
     ".agents/skills/presales-daily-closeout/SKILL.md": {
       "sha256": "8c33aad349749c009c31b1ef5437ba05b4678ba8fae2b4a6704e9b2924f31c1c",
@@ -54,16 +54,16 @@
       "bytes": 2120
     },
     "PACKAGE-REPORT.json": {
-      "sha256": "e14b07007100b538fa5efb241203fbaf4bc2b3c1650e8a2174f0744667cc51a6",
-      "bytes": 24084
+      "sha256": "cb6028ab3c2acbc9c632a39082bb089e6c62a2f2ff5e1d7c9ba8543da45abba1",
+      "bytes": 24767
     },
     "README.md": {
-      "sha256": "6bbd50ae9e77be1135623b725aaef99129c2c1ef3cd5363f8b88ae7f404d9ef0",
-      "bytes": 9676
+      "sha256": "cdb9d23d1b228b22c704afd2f2666d8af995eedce1636389bdece7324bd4066a",
+      "bytes": 9997
     },
     "RELEASE-NOTES.md": {
-      "sha256": "0b06241406523751a85c4a6d6586a0d1a4eaf439b02c9cad709f4fa01ec80ae3",
-      "bytes": 888
+      "sha256": "9147a7fe5b0fc2d95328c6a10acbc64c3b26abd11a39baf8ab3118529bc78bef",
+      "bytes": 930
     },
     "SETUP-PROMPT.txt": {
       "sha256": "741e3ec8707dcc27b2c3529fb5c5f3857cb25625ca0c29672d2b6a9d30ede483",
@@ -90,7 +90,7 @@
       "bytes": 8747
     },
     "VERSION": {
-      "sha256": "615c14cddd01d1f3f266cb52bcb5cd4e22e048c44ad1883d1228d4f6fec6f19c",
+      "sha256": "065582655aacd6fc83ff742a5715c04bb4a57395bf3ee4559798fa42c2ce4589",
       "bytes": 7
     },
     "app/THIRD-PARTY-NOTICES.txt": {
@@ -218,12 +218,12 @@
       "bytes": 32316
     },
     "app/compact-work.css": {
-      "sha256": "67060970cdcbd70541c4c9dbd1275ea231a35a6e069975991f2531243822a4f7",
-      "bytes": 6430
+      "sha256": "ce40cb3dedac959f0edf582cdcaa067af6861e1b2a195d33af299facca417a9c",
+      "bytes": 6337
     },
     "app/compact-work.js": {
-      "sha256": "b7ce3ff67640d53cd1ae0708530ed86ab7655eb59997bd827ba490e74a134b2c",
-      "bytes": 6084
+      "sha256": "6b27770cd6d06d718e40bf6c486553b86840015d3d40db45c2bdbbf4396dda3a",
+      "bytes": 5841
     },
     "app/compensation.py": {
       "sha256": "20b76d350364a71a0d8ae3f9a2febf57ca892505976f2ff3f787674505cf32fe",
@@ -237,6 +237,22 @@
       "sha256": "4471575c1a009478f79f15b7ecc9f45c68a8d4b7c86d47bbd83173789d15b876",
       "bytes": 3083
     },
+    "app/delegation.css": {
+      "sha256": "1b6531d459d62bda7be06de13d29caca23a203aeea2fd1d009c82ef599576ee0",
+      "bytes": 1216
+    },
+    "app/delegation.js": {
+      "sha256": "dd855bc75b346bf090144b017ef0f8b6c3e72242fd436efd2cce42cb42c55c5d",
+      "bytes": 8471
+    },
+    "app/delegation_queue.py": {
+      "sha256": "a453d3e41994a06b81137056f89085005a777fb05fcdbe7c5302a8078e97bde6",
+      "bytes": 12241
+    },
+    "app/delegation_slack.py": {
+      "sha256": "4866e1a4c0c2fb04213433df45c9f0c5e5262c1f783d13456d85f96e37404353",
+      "bytes": 3852
+    },
     "app/demo-prep-settings.css": {
       "sha256": "4e47ac6d08092d189185437b4a7171f6fd7d9aa1676d1dfb1dc1d63daa3eb349",
       "bytes": 449
@@ -246,16 +262,16 @@
       "bytes": 6293
     },
     "app/demo-preparation.css": {
-      "sha256": "9bc242d10ce961e1d125dbf753736c2c38bdb2afe5a054e0159a22e6a33a8566",
-      "bytes": 1984
+      "sha256": "5c1a7fc6b9136f2e6e44c752dab8ae7751877a1a7b09032e82a49668ec813590",
+      "bytes": 2640
     },
     "app/demo-preparation.js": {
-      "sha256": "ac4fe59b76f66762cfc1c40b7defa7f4ec12eeb03065b4af9f4aa2bf0df6748d",
-      "bytes": 10415
+      "sha256": "11bfc99b7e794e747e9701b8e3d7ea85c2c80745f5a508424f23115278a476d1",
+      "bytes": 11010
     },
     "app/demo_preparation.py": {
-      "sha256": "b52097b37e0f323a71414b34d04911bb56755df413c0a0b0c3c40f6adfb574b9",
-      "bytes": 22624
+      "sha256": "f02650014c65ede6238e4d8fdc1aee1718dc69b0a7081fa385c03501a231db52",
+      "bytes": 26525
     },
     "app/failure_reporting.py": {
       "sha256": "f6ca2436f6c6217446fb71b7d4da61efa9cb3b90e9819515835d67c0d557c623",
@@ -290,8 +306,8 @@
       "bytes": 39854
     },
     "app/index.html": {
-      "sha256": "1185b884d5104f1e6e713eab2d756ece8e63b0e1663ab2d9111b4837a3c6581d",
-      "bytes": 150290
+      "sha256": "9c1cd95a9de5bc135017f4bf6893928a84f8d98279db46cde98c2cbb91aeda22",
+      "bytes": 150236
     },
     "app/insight-views.css": {
       "sha256": "bca9a9841cab4425ae520a2f6aee1d9e86989f80ea90eafd51f2d5a3ac2d7a79",
@@ -521,6 +537,10 @@
       "sha256": "4f6b9baf919df545fb9ac220a4c2be9dec93bd2cda2f2b01a09b6007db163304",
       "bytes": 8020
     },
+    "automations/do-for-me.md": {
+      "sha256": "3214a3beee653c289dc5bfc7fc8ee66e3b4c190110b72e1cdb5aeb79644828d9",
+      "bytes": 1894
+    },
     "automations/weekly-qci.md": {
       "sha256": "3c89b4a71c7bffb5709a2d99fb1443583b62e71cd0fa93ce033f4f08cf550928",
       "bytes": 1530
@@ -566,8 +586,8 @@
       "bytes": 5114
     },
     "docs/DEMO-BUILD.md": {
-      "sha256": "bbdf0b3b6c6686650984f1fa4e1c74d9e1c1c2627bddacda41a54dbb01cbe2f0",
-      "bytes": 6131
+      "sha256": "521b19045ea29f3b5a2782d10ee47f6a39e714a140a193077341131445f9cc94",
+      "bytes": 6626
     },
     "docs/DEMO-PREP.md": {
       "sha256": "9a7c8fc5b2dca1cb7fdc91261f000a968d06c69cd9704f21d49a8bd6119200d9",
@@ -602,8 +622,8 @@
       "bytes": 10683
     },
     "docs/SCHEDULING.md": {
-      "sha256": "14ebfa2570429ef32cea863c386eea4dcd7a7c58b6c0966dc9c647a03c762690",
-      "bytes": 4459
+      "sha256": "0fa3302f026a05933157b497c44868f74fd4ae43f2eae0634df19ff7e2dc61ce",
+      "bytes": 5521
     },
     "docs/SETUP-CONFIG.md": {
       "sha256": "a11625aaed892d57f77e4eada98e9c8fb5f5fc3a4f2652037e07f2538df6d778",
@@ -668,6 +688,10 @@
     "scripts/check_updates.py": {
       "sha256": "87982b6d731577d9eb5b757b5f27666cb08a4b8e2c0a11c4c1f12d29cd370c4b",
       "bytes": 1443
+    },
+    "scripts/do_for_me.py": {
+      "sha256": "c3f42e323bf5cba6db113058f333cbfb2c36878750400c2003fcf0971c5aa4ec",
+      "bytes": 2293
     },
     "scripts/feedback-collector/Code.gs": {
       "sha256": "691fb0cd8d66dcce527b41d5c5d2c2cff89b788418f8e93de029278426f2da8f",
@@ -761,6 +785,10 @@
       "sha256": "cb0572518aeb1f9e7190d3e191d21e03395428c1cfe687b2b99597b2891566d3",
       "bytes": 3144
     },
+    "scripts/test_delegation.py": {
+      "sha256": "021383253bec7cef8056cb1580b26daa8f45590c7ea2dfdf3c6aa3e8debe71e4",
+      "bytes": 5643
+    },
     "scripts/test_demo_prep_preferences.py": {
       "sha256": "822035bb608ee033534abecafd9ffd28fb3bef294c13f326d614751705e94c8a",
       "bytes": 2379
@@ -770,16 +798,16 @@
       "bytes": 4108
     },
     "scripts/test_demo_preparation.cjs": {
-      "sha256": "10528bf8e83aa02f5dde0f701b2497bf20b63640a92a806ca9ffc5a88236dde9",
-      "bytes": 3419
+      "sha256": "f1a08a7dfe81b04252d0c1803ea7c027f0b8270acdc1d0fce0a1e1ef4bddc16a",
+      "bytes": 3550
     },
     "scripts/test_demo_preparation.py": {
-      "sha256": "d48bb0003821df8ef1e8133582beeaf8cebe15cee096ad0215664798a266b2be",
-      "bytes": 9611
+      "sha256": "d9293cb020325cd954b7ae7e175be9066de01df36000b1ddbff8c194f6d7a373",
+      "bytes": 10036
     },
     "scripts/test_demo_preparation_routes.py": {
-      "sha256": "d9b2273b7ed45bd85bc3b275f647afba39ac0ae0868f58528facd3f9f3ea6f7f",
-      "bytes": 5266
+      "sha256": "f694ae9440f20d0f8f942b2782b9770bd4bcc3986e3a918d33a6f2b6268d0762",
+      "bytes": 5313
     },
     "scripts/test_failure_reporting.py": {
       "sha256": "a704176624fa2f4354ac8ef09bbd699fdc7da576c6cf336b002d03e4ed8cfb9a",
@@ -938,8 +966,8 @@
       "bytes": 337
     },
     "workbench.py": {
-      "sha256": "707a893efb398c36cd1c4d7cadbc0937f76b924e4c3bc0a07856a2f2199c56e3",
-      "bytes": 43823
+      "sha256": "b901e2028c83ed2e06f4ed0e0954e5105bcd5fe4c06c571acb66c987908a0b9a",
+      "bytes": 49299
     }
   }
 }

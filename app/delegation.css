@@ -1,0 +1,13 @@
+.compact-card:has(>details:not([open])) :is(.delegate-card-button,.delegate-more){display:none}
+.delegate-card-button{white-space:nowrap}.delegate-more{margin-inline-end:5px;padding-inline:5px}
+.delegate-batch-link{margin:10px 0}
+.delegation-return{margin:8px;padding:7px 9px;border-inline-start:3px solid #dca744;background:color-mix(in srgb,#dca744 10%,var(--surface));color:var(--ink);font-size:12px}
+.delegate-batch{width:min(510px,calc(100vw - 30px));padding:16px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}
+.delegate-batch::backdrop{background:#0009}
+.delegate-batch>div,.delegate-batch li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:space-between}
+.delegate-batch h2{margin:0;font-size:17px}
+.delegate-batch p,.delegate-batch time,.delegate-batch li span{color:var(--muted);font-size:12px}
+.delegate-batch ul{list-style:none;padding:0}
+.delegate-batch li{padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}
+
+.delegate-context-dialog textarea{display:block;box-sizing:border-box;width:100%;margin:6px 0 10px;background:var(--soft);color:var(--ink);border:1px solid var(--line);border-radius:6px;font:inherit;padding:6px}

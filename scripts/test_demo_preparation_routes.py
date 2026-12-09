@@ -25,7 +25,7 @@ class PortableDemoRoutes(unittest.TestCase):
             store = workbench.Store(root, 'demo')
             state = json.loads(store.state_path.read_text());now = datetime.now(timezone.utc)
             state['demo_requests'] = [{'id': 'call-123-next-demo', 'deal_id': '123', 'deal_name': 'Fictional customer',
-                'deal_url': 'https://example.test/deals/123', 'intent_verified': True, 'user_responsible': True,
+                'deal_url': 'https://example.test/deals/123', 'intent_verified': True, 'user_responsible': True, 'prep_confirmation': 'explicit_rep_agreement',
                 'due_at': (now + timedelta(days=1)).isoformat(),
                 'source': {'author': 'Fictional rep', 'at': (now - timedelta(minutes=1)).isoformat(),
                            'url': 'https://example.test/call/123', 'excerpt': 'Prepare the agreed demo.'}}]

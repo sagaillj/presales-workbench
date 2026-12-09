@@ -74,9 +74,8 @@ function install(){
  document.addEventListener('focusout',event=>{if(event.target===anchor)hide()});
  root.addEventListener('resize',hide);root.addEventListener('scroll',hide,true);
  document.addEventListener('click',event=>{
-  const task=event.target.closest('[data-task-reference]'),deal=event.target.closest('[data-deal-reference]'),action=event.target.closest('[data-task-handoff]');
+  const task=event.target.closest('[data-task-reference]'),action=event.target.closest('[data-task-handoff]');
   if(task){event.preventDefault();void copy(taskPrompt(task.dataset.taskReference),'Task reference copied');}
-  if(deal)void copy('Continue in Codex with HubSpot deal '+deal.dataset.dealReference+'. Review current evidence for '+deal.dataset.dealUrl+' before making changes.','Deal reference copied');
   if(action){
    const text=action.closest('[data-task-card]')?.querySelector('[role=tabpanel]:not([hidden]) [data-reply-editor]')?.value;
    handoff.dataset.task=context.data.task_references?.[action.dataset.taskHandoff]||action.dataset.taskHandoff;

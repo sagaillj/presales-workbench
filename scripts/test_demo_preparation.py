@@ -14,7 +14,7 @@ NOW = datetime(2026, 12, 2, 16, tzinfo=timezone.utc)
 
 def request():
     return {'id': 'call-123-next-demo', 'deal_id': '123', 'deal_name': 'Example customer',
-            'deal_url': 'https://example.test/deals/123', 'intent_verified': True,
+            'deal_url': 'https://example.test/deals/123', 'intent_verified': True, 'prep_confirmation': 'explicit_rep_agreement',
             'user_responsible': True, 'due_at': '2026-12-03T15:00:00-05:00',
             'source': {'url': 'https://example.test/calls/123', 'author': 'Sales rep',
                        'at': '2026-12-02T10:00:00-05:00',
@@ -68,10 +68,16 @@ class DemoPreparationTests(unittest.TestCase):
 
     def event(self):
         return {'id': 'calendar-1', 'kind': 'customer', 'demo_verified': True,
-                'user_joining_verified': True, 'deal_id': '123',
+                'user_joining_verified': True, 'prep_confirmation': 'rep_prep_completed', 'deal_id': '123',
                 'deal_url': self.signal['deal_url'], 'title': 'Example customer demo',
                 'at': '2026-12-03T15:00:00-05:00', 'verified_at': '2026-12-02T15:00:00Z',
                 'source_url': 'https://example.test/calendar/1'}
+
+    def test_invitation_alone_offers_a_rep_checkin(self):
+        event = {**self.event(), 'prep_confirmation': None, 'rep_name': 'Example Rep'}
+        packet = self.packet([], demo_calendar={'events': [event]})
+        self.assertEqual(packet['cards'], [])
+        self.assertEqual(packet['checkins'][0]['rep_name'], 'Example Rep')
 
     def test_verified_calendar_event_creates_prep(self):
         self.assertEqual(len(self.packet([], demo_calendar={'events': [self.event()]})['cards']), 1)

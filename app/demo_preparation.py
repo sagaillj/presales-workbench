@@ -5,6 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo
 from usage_reporting import edit_lock, read, save
 
 DEFAULT_FLOW = [
@@ -18,6 +19,7 @@ DEFAULT_FLOW = [
     'Return to reporting: connect the workflow to measurable customer outcomes.',
     'Implementation, training and next steps: owners, scope and remaining proof.'
 ]
+CONFIRMED_PREP = {'rep_prep_completed', 'explicit_rep_agreement'}
 INACTIVE = {'cancelled', 'canceled', 'deleted', 'declined', 'completed', 'complete', 'done', 'superseded'}
 
 
@@ -125,15 +127,18 @@ def snapshot(folder, state=None, *, now=None, include_inactive=False):
             signals.append({**task['demo_request'], 'parent_task_id': task.get('task_id') or task.get('id')})
 
     calendar = _calendar(folder, state)
+    checkins = {}
     cancelled = {str(e['id']) for e in calendar if e.get('status') in INACTIVE or e.get('rsvp') == 'declined'}
     for event in calendar:
         start = clock(event.get('at'))
         if (event.get('kind') != 'customer' or event.get('demo_verified') is not True
-                or event.get('user_joining_verified') is not True or not start or start <= now):
+                or not start or start <= now or str(event['id']) in cancelled):
             continue
         if (event.get('coverage_role') in {'backup', 'technical_backup', 'observer'} or event.get('preparation_by_other_se') is True) and event.get('user_preparing_verified') is not True:
             continue
         signals.append({'id': str(event['id']), 'event_id': str(event['id']),
+                        'prep_confirmation': event.get('prep_confirmation') if event.get('user_joining_verified') is True else None,
+                        'rep_name': event.get('rep_name'),
                         'deal_id': event.get('deal_id'), 'deal_url': event.get('deal_url'),
                         'deal_name': event.get('company') or event.get('deal_name') or event.get('title'),
                         'intent_verified': True, 'user_responsible': True,
@@ -141,7 +146,7 @@ def snapshot(folder, state=None, *, now=None, include_inactive=False):
                         'source': {'url': event.get('source_url'), 'at': event.get('verified_at'),
                                    'author': 'Calendar invitation',
                                    'excerpt': event.get('assignment_quote') or event.get('title')},
-                        'summary': event.get('demo_objectives', ''), 'basis': 'calendar'})
+                        'summary': event.get('demo_objectives', ''), 'basis': 'calendar', 'demo_verified': True})
 
     # Repeated imports and later cancellations use stable source IDs. Do not
     # generate a fresh task key merely because wording or meeting time changed.
@@ -183,6 +188,10 @@ def snapshot(folder, state=None, *, now=None, include_inactive=False):
                 steps = flow(signal['flow'])
             except ValueError:
                 continue
+        if signal.get('prep_confirmation') not in CONFIRMED_PREP:
+            if due and signal.get('rep_name') and signal.get('demo_verified') is True:
+                checkins.setdefault(key, dict(signal, _key=key))
+            continue
         candidates.append({'id': ident, 'signal_id': key, 'event_id': signal.get('event_id'),
                            'parent_task_id': parent, 'deal_id': str(signal['deal_id']),
                            'deal_url': signal['deal_url'],
@@ -262,7 +271,10 @@ def snapshot(folder, state=None, *, now=None, include_inactive=False):
                           or saved.get(card.get('parent_task_id'), {}).get('done') is True)
     if not include_inactive:
         cards = [card for card in cards if not card['hidden']]
-    return {'preferences': prefs, 'cards': sorted(cards, key=lambda c: (clock(c['due_at']) or datetime.max.replace(tzinfo=timezone.utc), c['id'])),
+    open_checkins = [signal for key, signal in checkins.items() if not any(
+        card['signal_id'] == key or (card['deal_id'] == str(signal['deal_id']) and
+        (not card['due_at'] or clock(card['due_at']) == clock(signal['due_at']))) for card in candidates)]
+    return {'preferences': prefs, 'checkins': open_checkins, 'cards': sorted(cards, key=lambda c: (clock(c['due_at']) or datetime.max.replace(tzinfo=timezone.utc), c['id'])),
             'source_gaps': gaps, 'copy_only': True,
             'note': 'Saved call/calendar evidence only. Copying a prompt does not build or complete a demo.'}
 
@@ -274,9 +286,23 @@ def current_card(packet, ident):
     return card
 
 
+def deal_logo_asset(folder, ident):
+    if not isinstance(ident, str) or len(ident) > 20 or not ident.isascii() or not ident.isdigit():
+        return None
+    path = Path(folder) / 'deal-logos' / (ident + '.png')
+    if path.is_file() and not path.is_symlink() and path.stat().st_size <= 200_000:
+        return path
+    return None
+
+
 def project_tasks(folder, state):
     """Expose demo prep through the usual ordering and task progress routes."""
-    cards = snapshot(folder, state, include_inactive=True)['cards']
+    packet = snapshot(folder, state, include_inactive=True)
+    state['deal_logos'] = {asset.stem: '/deal-logo/' + asset.stem + '.png'
+                           for asset in (Path(folder) / 'deal-logos').glob('*.png')
+                           if deal_logo_asset(folder, asset.stem)}
+
+    cards = packet['cards']
     tasks = []
     for card in cards:
         tasks.append({'id': card['id'], 'task_id': card['id'], 'lane': 'external', 'category': 'external',
@@ -284,12 +310,49 @@ def project_tasks(folder, state):
                       'link': card['deal_url'], 'deal_url': card['deal_url'], 'deal_id': card['deal_id'],
                       'due_at': card['due_at'], 'due_label': 'Demo', 'effort_level': 'extended',
                       'time_savings_category': None, 'demo_build': card})
-    task_ids = {task['id'] for task in tasks}
-    # Repeated projections, including archive restoration, must keep one card.
-    state['tasks'] = [task for task in state.get('tasks', []) if task.get('id') not in task_ids and not task.get('demo_build')] + tasks
     plan = state.setdefault('morning_plan', {})
-    previous = [item for item in plan.get('priorities', []) if item.get('task_id') not in task_ids and not item.get('demo_build')]
-    plan['priorities'] = previous + [task for task in tasks if not task['demo_build']['hidden']]
+    saved = state.get('progress', {}).get('tasks', {})
+    communications = state.setdefault('communications', {})
+    drafts = [row for row in communications.get('items', []) if not row.get('demo_coverage_checkin')]
+    prior = [row for row in plan.get('priorities', []) if not row.get('demo_build') and not row.get('demo_coverage_checkin')]
+    active_outreach = {str(row.get('deal_id') or (row.get('intake') or {}).get('deal_id'))
+                       for row in prior if row.get('external_view') == 'first-touchpoints'}
+    for signal in packet.get('checkins', []):
+        deal_id = str(signal['deal_id'])
+        if deal_id in active_outreach:
+            continue
+        key = signal['_key']
+        ident = 'demo-coverage:' + hashlib.sha256(key.encode()).hexdigest()[:20]
+        rep = signal['rep_name']
+        deal = signal.get('deal_name') or 'the customer'
+        first = rep.split()[0]
+        due = clock(signal['due_at'])
+        zone_name = state.get('profile', {}).get('organization', {}).get('timezone')
+        if zone_name:
+            try:
+                due = due.astimezone(ZoneInfo(zone_name))
+            except (ValueError, KeyError):
+                pass
+        when = due.strftime('%B %d at %I:%M %p %Z').replace(' 0', ' ')
+        text = f'Hey {first}, I saw the {deal} demo on {when}. Do you need SE support for it? If so, should we grab a few minutes to prep beforehand?'
+        source = signal['source']
+        tasks.append({'id': ident, 'task_id': ident, 'lane': 'external', 'category': 'external',
+                      'external_view': 'deal-work', 'title': f'Confirm demo coverage with {rep}',
+                      'deal_name': deal, 'deal_id': deal_id, 'deal_url': signal['deal_url'],
+                      'due_at': signal['due_at'], 'due_label': 'Customer demo', 'effort_level': 'quick',
+                      'short_action': 'Ask the rep whether they need SE support and a prep sync.',
+                      'why': f'{deal} has a demo on {when}. Rep prep and SE coverage still need confirmation.',
+                      'source_url': source['url'], 'source_at': source['at'], 'source_author': source['author'],
+                      'source_excerpt': source['excerpt'], 'demo_coverage_checkin': True})
+        drafts.append({'id': ident, 'task_id': ident, 'recipient_name': rep, 'channel': 'Slack',
+                       'body': text, 'display_body': text, 'copy_ready': True, 'demo_coverage_checkin': True})
+    communications['items'] = drafts
+    task_ids = {task['id'] for task in tasks}
+    state['tasks'] = [task for task in state.get('tasks', []) if task.get('id') not in task_ids
+                      and not task.get('demo_build') and not task.get('demo_coverage_checkin')] + tasks
+    plan['priorities'] = prior + [
+        task for task in tasks if not (task.get('demo_build') or {}).get('hidden')
+        and not (saved.get(task['id'], {}).get('done') or saved.get(task['id'], {}).get('archived'))]
     return state
 
 
