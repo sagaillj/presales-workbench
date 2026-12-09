@@ -39,12 +39,14 @@ With the user's local automation-usage scope approved, configure private workspa
 
 Keep iMRR/call as official credited revenue divided by same-period completed customer-facing CALL counts. Missing/zero-call months stay unavailable; use the ratio of totals across selected months and disclose credit lag.
 
-Demo-prep coverage: follow DEMO-PREP.md for every verified upcoming demo the user
-joins. Match a relevant prep sync with the actual sales rep before that demo.
-Capture one stable booking task when genuinely missing, or a precise source gap
-when coverage is incomplete. Automatic internal prep booking is off by default;
-only the saved enabled preference plus this user's explicit calendar authority
-allows native creation after live availability/dedup checks and exact readback.
+Demo-prep coverage: follow DEMO-PREP.md and DEMO-BUILD.md. Match the rep,
+the actual occurrence and the latest conversation. Without prep agreement,
+draft a coverage check-in with the future meeting time. Only agreement or
+completed rep prep justifies a build card. If a prep sync was agreed but no
+time was chosen, retain the applicable booking task. Automatic internal prep
+booking is off by default and remains subject to the exact user's grant,
+verified availability, deduplication and saved event readback.
+
 # User settings and additional sources
 
 Read `workspace/profile.json` preferences, including `automatic_features`, before

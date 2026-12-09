@@ -43,6 +43,10 @@ certify conversational fit. Save exact source-backed Slack workspace/conversatio
 bindings for direct desktop shortcuts, retaining the original browser fallback.
 No automatic sends or reopened completed work follow from this drafting check.
 
+For a changed upcoming demo, follow docs/DEMO-BUILD.md. Without completed
+rep prep or an explicit agreement, verify the rep and draft a coverage check-in
+instead of adding a build card. Retain its original meeting time and source.
+
 Use the user's native tools first; only missing/insufficient capabilities permit
 the existing signed-in browser fallback. Verify identity/account and preserve
 source fidelity. An auth blocker requires the supported user handoff, never

@@ -77,3 +77,20 @@ Use short paragraphs and real numbered or bullet lists. Slack wording should be 
 Preserve user-edited drafts and confirmed sent stages. Old drafts without alternatives remain usable as one version; prepare genuine alternatives during the next relevant evidence-backed update, rather than repeating or mechanically padding one draft. Scope changes and user edits take precedence over stale alternatives.
 
 Bind alternatives to the exact original communication body and audience using response_variants_source_body and response_variants_source_recipient (recipient_key, otherwise recipient_name). Regenerate alternatives when the body, audience or active topics change. The UI suppresses stale/unbound alternatives and preserves the current draft instead.
+
+
+## Future customer meetings and delegation
+
+When drafting a new-deal Slack message, check the actual upcoming customer
+meeting from the deal. If one is verified, ask how to help ahead of that meeting
+and use the exact date and time. Mention one concrete prep item when it would
+help the rep answer. A calendar invite alone supports a question about coverage
+or a prep sync. Follow DEMO-BUILD.md before recommending a build.
+
+Combine related outreach to the same verified rep when the audience, channel,
+and purpose match. Keep each deal's distinct question, source and stable task
+ID. If the rep says they will reach out, keep the work waiting. If an exact
+later reply says they need no SE help, reconcile the outcome rather than
+leaving a redundant action. Preserve an existing user-edited or queued draft
+and recheck its scope before any send. For Do for me, apply the exact approval
+and readback instructions from automations/do-for-me.md.

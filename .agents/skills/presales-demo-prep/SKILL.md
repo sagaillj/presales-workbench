@@ -11,6 +11,6 @@ Check workspace/profile.json preferences.modules before running this workflow. R
 
 For **Copy demo prep prompt**, follow ../../../docs/DEMO-BUILD.md and the current private workspace's demo-flow.json (or existing profile preferences). Preserve a deal-specific agenda over the default. Recheck the actual request and demo occurrence, reuse portals/jobs and completed assets, then build and stage exact populated screens under this user's permissions. Installed demo-flow-tabs or hubspot-demo-prep skills can add capabilities; their availability, paths and another person's grants are not assumed. Do not start with a credential wizard when existing authorized tools suffice.
 
-During approved reviews, capture explicit upcoming demo preparation as structured demo_requests with exact source evidence. A past CALL or copied prompt is never completion or customer-acceptance evidence.
+During approved reviews, capture a completed rep prep or explicit rep agreement in structured demo_requests with the exact source and prep_confirmation. An invite alone calls for a coverage check-in draft, including the meeting time. A past CALL or copied prompt is never completion or customer-acceptance evidence.
 
 When presenting an action, follow ../../../docs/ACTION-CARDS.md: question/request first, short recommended answer, optional context and unsent replies. Preserve settled decisions and user progress.

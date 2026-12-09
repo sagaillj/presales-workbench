@@ -28,8 +28,10 @@ prep, cancelled invite or a promise to book is not a verified prep meeting. Reus
 a valid prep already on the calendar, including a user-created one. Preserve its
 source and do not duplicate or move it merely to satisfy a preferred slot.
 
-If a prep sync is genuinely missing, prepare one source-backed **Book deal prep
-with [verified rep]** task in Customer work. Use a stable ID bound to the demo's
+If prep has not been agreed, follow DEMO-BUILD.md and draft a rep coverage
+check-in with the customer meeting time. If both people agreed to prep and
+a time is missing, prepare one source-backed **Book deal prep with [verified rep]**
+task in Customer work. Use a stable ID bound to the demo's
 native occurrence, exact deal/rep IDs and a phase such as `demo-prep:<event-id>`.
 Include the demo date/time/zone, original request or meeting source, reason for
 the prep, deal link and a useful short agenda. Keep the existing reply and task

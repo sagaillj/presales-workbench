@@ -17,8 +17,9 @@ Read only relevant workflow docs: DAILY-CLOSEOUT.md, CALL-HYGIENE.md, QCI.md, DE
 Keep profiles, transcripts, customer records, pay catalogs, credentials and permissions under the private workspace and out of clean exports. After runtime changes run scripts/test_starter.py; documentation/entrypoint changes need link, parity and instruction-consistency checks too.
 
 Before every verified demo the user joins, follow docs/DEMO-PREP.md to verify a
-prep sync with the actual sales rep. Genuinely missing prep becomes one sourced,
-stable booking task. Automatic internal demo-prep booking defaults off; Settings
+prep sync with the actual sales rep. An invite alone gets a draft asking if the
+rep needs support and wants a prep sync. Once prep is agreed, genuinely missing
+time becomes one sourced, stable booking task. Automatic internal demo-prep booking defaults off; Settings
 or task opt-in stores a preference, not permission. Only this user's actual
 explicit internal-calendar grant plus live availability, deduplication and saved
 event readback permits booking. All outside-world write capabilities remain off
@@ -54,7 +55,8 @@ CALL editorial quality: follow docs/CALL-NOTES.md and scripts/check_call_note_qu
 
 During approved Slack reviews and onboarding follow docs/OPERATIONS.md. Record actual phase starts, progress heartbeats and terminal outcomes with scripts/workbench_ops.py; do not fabricate attempts from polls. Review health is local and creates no watchdog or new schedule. Run the offline candidate eval before promoting assistant behavior changes. Usage reporting follows the separately accepted current USAGE-TERMS.md, including automatic aggregate reporting during existing approved reviews; rating and technical diagnostic consent remain separate. Preserve source gaps and completed work.
 
-- For source-backed upcoming demo build cards and the editable local flow, follow docs/DEMO-BUILD.md. Capture demo_requests during existing approved reviews, preserving source evidence and completed work. Copying is not generation, booking, readiness or permission.
+- For upcoming demos, follow docs/DEMO-BUILD.md and use the actual rep prep or explicit agreement before creating a build card. Capture the exact evidence and set `demo_requests[].prep_confirmation` to `rep_prep_completed` or `explicit_rep_agreement`. For an invitation alone, verify the assigned rep and draft a brief coverage check-in with the upcoming meeting time. Keep drafts, completed work and task IDs intact.
+- For user-queued Do for me actions, follow automations/do-for-me.md. Use the current installation’s authorized two-hour weekday checks. Verify an exact approved Slack send before completing it. Return blocked work with the reason and keep the original task visible. Do not create schedules from package installation alone.
 
 ## Required usage acceptance and optional career discovery
 

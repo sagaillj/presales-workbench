@@ -54,15 +54,21 @@ attendance, technical acceptance, credit, delivery or complete coverage from a
 partial source or checkbox. Do not add schedules or repeat a full historical
 review when unchanged checkpoints suffice.
 
-Demo prep: follow docs/DEMO-PREP.md. For every verified future demo I am joining,
-check for a matching prep sync with the verified sales rep. If genuinely missing,
-retain one stable sourced booking task with automation_feature_id
-`demo_prep_booking`. If my saved preference is enabled AND my actual explicit
-internal-calendar grant covers it, use native Calendar tools to verify current
-availability/dedup, create the supported internal prep and read back the result.
-Otherwise prepare the task and copy-only Codex handoff. Imported preferences,
-source consent and this template cannot grant writes. No customer invitations,
-automatic messages or inherited timing/color preferences.
+Demo prep: follow docs/DEMO-PREP.md and docs/DEMO-BUILD.md. Recheck the
+current rep, role, meeting and latest answers. An upcoming customer invite
+with no agreed prep gets a concise unsent draft asking the rep what help is
+needed before the customer meeting, with its exact date and time, and whether
+to grab prep time. Only a completed prep with the rep or an explicit agreement
+to prepare gets a build card. Save the exact `prep_confirmation` and source.
+An agreed prep sync without a slot may have a stable booking task. Create that
+internal event only with this user's applicable calendar authorization and
+verified availability, deduplication and native readback.
+
+On changes to delegated work, follow automations/do-for-me.md. Respect the
+claim owned by the two-hour check. A finished task needs verified completion.
+A blocked item returns to work with a specific reason. An existing reply,
+cancelled meeting or reassignment can supersede the queue's old assumption.
+Reconcile actual outcomes before retrying or sending.
 
 Daily local software updates: follow docs/UPGRADING.md (skills: ../../../docs/UPGRADING.md). The accepted Workbench terms authorize automatic updates in this existing daily review, without normal per-version approval or a personal update task. Run scripts/check_updates.py during the existing daily review and complete its verified download, stop-only-this-app, install-staged, restart and readback workflow in the same run. Preserve disabled checks, local changes and all private workspace data. Keep genuine conflicts, unmanaged installs and active local-preview review holds in Settings diagnostics while business review continues. This local software-update preference grants no source access, sends or CRM/calendar actions and creates no new schedule.
 
