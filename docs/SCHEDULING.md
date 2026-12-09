@@ -80,3 +80,6 @@ The batch panel counts down to the verified job. Finished items clear
 individually. Failed items return to Customer work or Internal work with the
 reason. A draft send requires its exact recipient and current text to be
 approved with the button. Existing daily and daytime schedules retain their cadence.
+
+For the opt-in developer [queue preflight pilot](QUEUE-PREFLIGHT.md), keep the
+native schedule active until the replacement passes installation and readback.

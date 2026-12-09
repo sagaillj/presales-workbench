@@ -9,6 +9,7 @@ from delegation_slack import verified as slack_verified
 
 
 FILE = 'do-for-me-batch.json'
+EDIT_LOCK = '.do-for-me-edit.lock'
 ACTIVE = {'queued', 'running', 'blocked'}
 RULE = 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=9,11,13,15,17;BYMINUTE=30'
 
@@ -48,7 +49,10 @@ def has_outcome(progress):
 
 def recorded_outcome(folder, row):
     progress = read(Path(folder) / 'progress.json', {}).get('tasks', {})
-    return all(has_outcome(progress.get(ident, {})) for ident in original_tasks(row))
+    tasks = [progress.get(ident, {}) for ident in original_tasks(row)]
+    if row.get('worker_claim'):
+        return all(has_outcome(task) and task.get('delegation_run') == row['run'] for task in tasks)
+    return all(has_outcome(task) for task in tasks)
 
 
 def require_action_readback(folder, ident):
@@ -78,7 +82,7 @@ def public(folder, progress, now=None):
                 overdue = now - started >= OUTCOME_REVIEW_AFTER
             except (KeyError, ValueError, TypeError):
                 overdue = True
-            if overdue:
+            if overdue or row.get('worker_outcome_unknown'):
                 item['return_pending'] = True
                 item['reason'] = 'The previous run still holds this task. No completion was verified. Check the outcome before retrying.'
         items.append(item)
@@ -173,9 +177,9 @@ def complete_claim(folder, body):
     return row, {'summary': summary.strip(), **({'url': url} if url else {})}
 
 
-def enqueue(folder, packet):
+def enqueue(folder, packet, *, wake_immediately=False):
     ident = packet['task_id']
-    with edit_lock(folder, '.do-for-me-edit.lock'):
+    with edit_lock(folder, EDIT_LOCK):
         if completed(folder, ident):
             raise ValueError('This task is already complete.')
         data = entries(folder)
@@ -188,13 +192,14 @@ def enqueue(folder, packet):
                             if key in row})
         data['items'][ident] = {'task_id': ident, 'title': packet['title'], 'prompt': packet['prompt'],
                                 'status': 'queued', 'queued_at': clock(), 'history': history[-12:],
+                                **({'wake_immediately': True} if wake_immediately else {}),
                                 **{key: packet[key] for key in ('context', 'approval', 'return_card') if key in packet}}
         save(Path(folder) / FILE, data)
         return 'queued'
 
 
 def transition(folder, ident, action, *, run=None, reason=None):
-    with edit_lock(folder, '.do-for-me-edit.lock'):
+    with edit_lock(folder, EDIT_LOCK):
         data = entries(folder)
         row = data['items'].get(ident)
         if not row:
@@ -214,6 +219,7 @@ def transition(folder, ident, action, *, run=None, reason=None):
             if action == 'finish' and recorded_outcome(folder, row):
                 require_action_readback(folder, ident)
                 row.update(status='complete', finished_at=clock())
+                row.pop('worker_outcome_unknown', None)
             elif action == 'block' and isinstance(reason, str) and 0 < len(reason.strip()) <= 1000:
                 row.update(status='blocked', reason=reason.strip(), finished_at=clock())
             else:

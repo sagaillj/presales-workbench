@@ -197,7 +197,7 @@ class Store:
                       'context': context, 'return_card': delegation_queue.return_card(task, 'internal' if task in lanes['internal'] else 'external')}
             if approval:
                 packet['approval'] = approval
-            return {'status': delegation_queue.enqueue(self.folder, packet)}
+            return {'status': delegation_queue.enqueue(self.folder, packet, wake_immediately=True)}
     def project_demo_tasks(self,state,progress):
         state['progress']=progress
         state['profile']=read_json(self.profile_path,self.profile)
@@ -322,7 +322,8 @@ class Store:
                 module.apply_task_progress(progress, {'task_ids': ids, 'done': True}, set(tasks), now, tasks)
                 for ident in ids:
                     if progress['tasks'][ident].get('updated_at') == now:
-                        progress['tasks'][ident].update(provenance='verified_delegation', handoff_result=result)
+                        progress['tasks'][ident].update(provenance='verified_delegation', handoff_result=result,
+                                                        delegation_run=body['delegation_run'])
             elif 'task_id' in body or 'task_ids' in body:
                 tasks=catalog(self.project_demo_tasks(project_archive(state,progress),progress));module.apply_task_progress(progress,body,set(tasks),now,tasks)
             elif isinstance(body.get('note'),str) and 0<len(body['note'].strip())<=4000:

@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'app'))
 from delegation_queue import RULE, entries, schedule, transition
 from delegation_slack import record
+from delegation_worker import tick
 spec = importlib.util.spec_from_file_location('delegation_workbench', ROOT / 'workbench.py')
 workbench = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(workbench)
@@ -72,6 +73,19 @@ class Delegation(unittest.TestCase):
             self.assertEqual(transition(store.folder, 'touch', 'finish', run='slack-run')['status'], 'complete')
             self.assertNotIn('prompt', entries(store.folder)['items']['touch'])
             self.assertEqual([item['task_id'] for item in store.state()['delegation_queue']['items']], ['draft-plan'])
+
+            # A deliberate retry enters through the same UI and still uses its verified progress write.
+            store.delegate({'action': 'queue', 'task_id': 'draft-plan'})
+            self.assertTrue(entries(store.folder)['items']['draft-plan']['wake_immediately'])
+            def runner(folder, ids, run, timeout):
+                self.assertEqual(ids, ('draft-plan',))
+                store.progress({'task_id': ids[0], 'done': True, 'delegation_run': run,
+                                'handoff_result': {'summary': 'Verified synthetic result.'}})
+            outcome = tick(store.folder, runner)
+            self.assertEqual(outcome['verified'], 1)
+            self.assertEqual(store.state()['progress']['tasks']['draft-plan']['delegation_run'], outcome['run'])
+            self.assertEqual(store.state()['delegation_queue']['items'], [])
+
 
     def test_verified_schedule_uses_two_hour_slots(self):
         with tempfile.TemporaryDirectory() as temp:

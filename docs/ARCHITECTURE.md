@@ -19,3 +19,7 @@ Assistant-led setup stays in Codex. `/setup` is a compatibility redirect to the 
 Feedback state is separate from task progress. The UI never submits on page load or when choosing a score. Explicit Submit sends only the schema-limited feedback payload through the local Python server to the fixed maintainer collector. The collector creates a Google Form response and returns a read-back receipt; the linked Sheet stays private. Unknown outcomes remain pending and retry the same idempotency reference. The prefilled Google Form is a separate, user-submitted fallback. No credentials from the operator are bundled or extracted, and no CRM transport is added.
 
 The open app can check public GitHub release metadata once a day. Users can disable the check. It never downloads or executes new code. Upgrades are guided and preserve workspace data and reviewed local customizations.
+
+The optional [queue preflight pilot](QUEUE-PREFLIGHT.md) evaluates saved Do for me
+work in Python before any runner launches. It uses the private queue and the
+existing verification path for completed claims.
