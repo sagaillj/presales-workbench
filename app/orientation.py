@@ -295,8 +295,8 @@ def setup_status(profile):
         row=coverage.get(source,{})
         if row.get('status')=='complete':continue
         action=('Inspect available native tools first. If they cannot expose the official scorecard, find the existing signed-in Hex tab through Computer Use, verify this user and the current reporting month/quarter, then read the rendered tables. If no authenticated tab exists, ask only for sign-in and resume here automatically after control returns.' if source=='hex' else
-                'Inspect available native tools first. If Slack is unavailable or administrator-blocked, use the approved existing signed-in Slack app/browser through Computer Use; verify the workspace and user, full claimed conversations and latest replies. Do not repeatedly request a blocked integration.' if source=='slack' else
-                'Continue the approved source window through the available supported path. Preserve verified evidence and record exact access or coverage gaps.')
+                'Try connected read-only Slack tools first per docs/SOURCE-ROUTING.md. Verify the workspace, user and required conversation/reply coverage. Use the approved existing signed-in Slack app/browser through Computer Use only for uncovered scopes; preserve unread boundaries.' if source=='slack' else
+                'Continue the approved source window through the connected read tools first per docs/SOURCE-ROUTING.md. Verify the account and coverage; preserve evidence and record exact access or coverage gaps.')
         pending.append({'source':source,'status':row.get('status','not_reviewed'),'details':row.get('details'),'next_action':action})
     schedule=schedule_status(profile)
     return {'first_setup_model':setup_model_recommendation(),'orientation':first,'pending_sources':pending,'unverified_task_ids':first['unverified_task_ids'],

@@ -10,6 +10,7 @@ import unittest
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'app'))
+import onboarding
 import orientation
 
 class SettingsTree(HTMLParser):
@@ -46,14 +47,21 @@ class SetupContinuationTests(unittest.TestCase):
         self.assertEqual(p,before)
         self.assertFalse(status['orientation']['completed'])
     def test_completed_source_not_reopened_and_gaps_retained(self):
-        p=self.profile();p['read_requests']={k:{'requested':True} for k in ['email','hex','slack']}
+        p=self.profile();p['read_requests']={k:{'requested':True,'scope':k} for k in ['email','hex','slack']}
         p['onboarding']={'first_run':{'state':'partial','completed':False,'coverage':[
             {'source':'email','status':'complete'},
             {'source':'hex','status':'unavailable','details':'Sign-in is required.'}]}}
         pending=orientation.setup_status(p)['pending_sources']
         self.assertEqual([r['source'] for r in pending],['hex','slack'])
         self.assertEqual(pending[0]['details'],'Sign-in is required.')
-        self.assertIn('administrator-blocked',pending[1]['next_action'])
+        slack_action = pending[1]['next_action']
+        self.assertTrue(slack_action.startswith('Try connected read-only Slack tools first'))
+        self.assertIn('Computer Use only for uncovered scopes', slack_action)
+        self.assertIn('preserve unread boundaries', slack_action)
+        self.assertIn('SOURCE-ROUTING.md', slack_action)
+        handoff = onboarding.handoff(p)
+        self.assertIn('use the connected Slack, Gmail, Calendar and Google Drive/Docs tools', handoff)
+        self.assertIn('only for missing coverage', handoff)
     def test_no_selected_sources_or_recurring_consent_invents_nothing(self):
         p=self.profile();status=orientation.setup_status(p)
         self.assertEqual(status['pending_sources'],[])

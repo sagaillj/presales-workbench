@@ -7,9 +7,10 @@ this package grants no read-state mutations or inherited personal authorization.
 If that scope is absent, use state-preserving reads and obtain authority before
 restoration. No messages, reactions, broad cleanup, source access or new cadence.
 
-Prefer verified Slack search-result reads that leave conversation and thread
-unread state intact. Search is a strategy, not proof that a particular surface
-has no read-state side effects. Do not use unread flags as obligation capture,
+Prefer verified read-only Slack connector methods or search-result reads that
+leave conversation and thread unread state intact. Confirm the actual method's
+read-state behavior before using it. Keep the exact-boundary UI guard for any
+fallback that can mark a conversation or thread read. Do not use unread flags as obligation capture,
 task completion, source coverage or a signal that a human handled an ask.
 
 Before opening a conversation, message permalink, thread or native media/file

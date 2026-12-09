@@ -11,6 +11,11 @@ Daily-review usage is part of this existing run, never an extra job. After verif
 Before every terminal exit, including a partial review, source failure, blocker or cancellation, run `python3 scripts/workbench_ops.py daily-finish --run RUN_ID --state completed|partial|failed|blocked|cancelled` with the one actual outcome. Use a finally-style closeout so a source exception does not omit the terminal receipt. Never mark an unfinished run completed. After terminal recording, run `python3 scripts/workbench_ops.py usage-send` once under the user's accepted effective terms; it uses the existing interval, pending envelope and retry receipt. It sends only allowlisted weekly daily-review aggregates, never run/thread/event IDs, source bodies, tool arguments, credentials or account balances. No accepted terms means no transmission. No extra model call, schedule, source permission or business write is granted.
 
 
+Follow docs/SOURCE-ROUTING.md in this actual run. Start with the available
+approved Slack and Google connectors. Verify the account, page/window extent and
+required replies, then use authorized existing Computer Use only for exact gaps.
+Reconcile stable IDs and the actual closing delta before advancing a checkpoint.
+
 During every approved Slack read, follow docs/SLACK-UNREAD-PRESERVATION.md. Prefer verified state-preserving search; capture exact original unread boundaries before opening conversations or threads. The current user’s authorization is required for any narrow repair of this run’s own proven read-state consumption; installation and general read scope grant none. Check actual human/session continuity and exact restoration readback, leaving uncertainty unverified. Never mark previously read scope unread, restore only the newest message, or infer source/task completion from a badge. The local evaluator has no Slack transport or automatic restore.
 
 Use the presales-daily-closeout skill in this standalone project. Read AGENTS.md,
@@ -87,7 +92,7 @@ requirements. A second actual failure immediately requires deep repair and an
 escalated incident. Later observations consolidate; unchanged status polls are
 not retries. Do not wait for a third failure to escalate.
 
-Use the Slack read planner for oversized/stalled date/conversation windows,
+For Slack UI fallback, use the read planner for oversized/stalled date/conversation windows,
 current AX IDs and verified search focus, exact body/attachment/reply extent,
 closing ID/version unions and a fresh final delta. A completed page list is not
 semantic coverage. This remains within the original enabled source scope.

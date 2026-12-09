@@ -5,7 +5,13 @@ For actual daily-review execution, begin the current-clock daily-start / real-pr
 
 Read the private profile and existing workspace first. Use the current user’s identity, ownership, territory, timezone and permissions. Start with a bounded delta plus an overlap from the last successful source check. Do not re-read all historical transcripts when unchanged evidence and checkpoints are reliable.
 
-For every Slack read, follow SLACK-UNREAD-PRESERVATION.md alongside SLACK-READ-PLAN.md. Prefer verified state-preserving search. Opening a conversation or thread requires the original unread-boundary snapshot; restoring this run’s own proven consumption requires this user’s applicable authorization, uninterrupted ownership and exact original-boundary readback. Do not restore after a newer or uncertain human read. app/slack_unread_state.py evaluates saved evidence only; no transport or automatic restore is supplied. Keep unread preservation separate from source coverage and task completion.
+Follow [SOURCE-ROUTING.md](SOURCE-ROUTING.md) before source reads. Prefer the
+approved Slack, Gmail, Calendar, Drive/Docs and HubSpot connectors where they
+expose the required evidence. Reuse their results and use the already authorized
+fallback only for uncovered scopes. Reconcile connector and fallback IDs and
+the required final delta before advancing successful cutoffs.
+
+For Slack UI fallback, follow SLACK-UNREAD-PRESERVATION.md alongside SLACK-READ-PLAN.md. Prefer verified state-preserving search. Opening a conversation or thread requires the original unread-boundary snapshot; restoring this run’s own proven consumption requires this user’s applicable authorization, uninterrupted ownership and exact original-boundary readback. Do not restore after a newer or uncertain human read. app/slack_unread_state.py evaluates saved evidence only; no transport or automatic restore is supplied. Keep unread preservation separate from source coverage and task completion.
 
 Review available completed meetings/recordings, current owned deals, newly sent and received communications, replies on pending promises, new assignments and upcoming meetings. Invitations and RSVP do not establish attendance. A failed source is a gap, not an empty successful search. Record per-source query/window, pages or extent and successful cutoff; never advance a complete audit watermark across a gap.
 

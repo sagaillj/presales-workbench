@@ -3,6 +3,9 @@
 Run `python3 scripts/do_for_me.py ready` first from this installation. If its
 queue is empty, exit immediately. This check does no inbox sweep, daily review
 or usage accounting. Use the existing approved account and source scope.
+Follow docs/SOURCE-ROUTING.md for task-specific evidence; start with connected
+reads and use fallback only for the missing detail. A connected read tool
+supplies no authority to send the draft.
 
 For each ready item, choose a unique run ID and use
 `python3 scripts/do_for_me.py claim --task ID --run RUN_ID`. Execute only

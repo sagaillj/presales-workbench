@@ -12,6 +12,11 @@ Follow docs/SCHEDULING.md.
 
 ## Prompt
 
+Follow docs/SOURCE-ROUTING.md in this actual run. Start with the available
+approved Slack and Google connectors. Verify the account, page/window extent and
+required replies, then use authorized existing Computer Use only for exact gaps.
+Reconcile stable IDs and the actual closing delta before advancing a checkpoint.
+
 During every approved Slack read, follow docs/SLACK-UNREAD-PRESERVATION.md. Prefer verified state-preserving search; capture exact original unread boundaries before opening conversations or threads. The current user’s authorization is required for any narrow repair of this run’s own proven read-state consumption; installation and general read scope grant none. Check actual human/session continuity and exact restoration readback, leaving uncertainty unverified. Never mark previously read scope unread, restore only the newest message, or infer source/task completion from a badge. The local evaluator has no Slack transport or automatic restore.
 
 Use this standalone Workbench folder's AGENTS.md, current private profile,
@@ -85,7 +90,7 @@ requirements. A second actual failure immediately requires deep repair and an
 escalated incident. Later observations consolidate; unchanged status polls are
 not retries. Do not wait for a third failure to escalate.
 
-Use the Slack read planner for oversized/stalled date/conversation windows,
+For Slack UI fallback, use the read planner for oversized/stalled date/conversation windows,
 current AX IDs and verified search focus, exact body/attachment/reply extent,
 closing ID/version unions and a fresh final delta. A completed page list is not
 semantic coverage. This remains within the original enabled source scope.

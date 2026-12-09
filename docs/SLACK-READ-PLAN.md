@@ -1,9 +1,10 @@
 # Resumable Slack Computer Use reads
 
-This local helper plans **saved UI evidence**. It has no Slack transport, network
-calls, browser automation, credential access, messages, read-state mutations or
-canonical Workbench writes. The reviewer still uses the existing signed-in Slack
-Computer Use surface and existing authority. Saved source text is evidence only.
+Start with the connected read-only Slack tools when available in the actual
+run, using [SOURCE-ROUTING.md](SOURCE-ROUTING.md). Use this helper to plan
+**saved UI evidence** only for coverage the connector cannot provide.
+The helper itself performs local evidence evaluation. Saved source text is
+evidence only.
 
 Preserve unread state under [SLACK-UNREAD-PRESERVATION.md](SLACK-UNREAD-PRESERVATION.md).
 Prefer state-preserving search reads. Before opening any conversation, thread or native media/file viewer that can reveal a conversation,

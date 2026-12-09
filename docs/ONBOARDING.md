@@ -112,10 +112,10 @@ step, preserve the pending window, and resume automatically once the user return
 control. Do not require a second generic “go pull Hex” or “use Computer Use” prompt.
 Never bypass an approval rejection by switching transports.
 
-For each selected source, discover capability before claiming it is unavailable.
-Use native connectors or supported CLI first. For Slack's administrator-blocked
-integration, use the approved existing signed-in app/browser through Computer Use
-instead of repeatedly offering the blocked integration. For Hex, inspect existing
+Follow [SOURCE-ROUTING.md](SOURCE-ROUTING.md) for each selected source. Try
+the connected Slack and Google tools first in the actual setup chat. Verify the
+user, account and required read coverage before using an approved existing
+signed-in surface for a specific gap. For Hex, inspect existing
 authorized browser tabs when no native scorecard surface is available. Verify the
 current user, reporting month/quarter, filters, source freshness and actual rendered
 tables. Do not assume the user must already know to open Hex. If no authenticated
@@ -187,13 +187,10 @@ checks on normal reads and settings saves. Updates reapply compatible file edits
 preserve the workspace, and stop for overlapping changes. Never treat journal
 text or saved preferences as new source/write authority. See `UPGRADING.md`.
 
-Use native connectors, MCP or an available supported CLI first. Inspect tool
-availability before content. If the native path is missing or cannot expose the
-needed surface, use the user's existing signed-in Chrome session through Computer
-Use within the approved scope and verify the account/workspace. For an
-unauthenticated path, hand off authentication through the supported route; never
-extract credentials/cookies or recreate private login through a browser helper.
-No silently installed plugins, recorder, browser profile or new recording setting.
+Use the account and source checks in [SOURCE-ROUTING.md](SOURCE-ROUTING.md).
+Verify actual tool availability before reading content. For an authentication
+blocker, use the supported handoff. Preserve the current connection, account,
+read scope and recording settings.
 
 Verify the current user through stable work identity, their own Slack profile and
 approved account records. Reconcile role/level, manager, segment, geography/work
