@@ -1,5 +1,9 @@
 # Workbench Do for me check
 
+For the queue-triggered runner, follow the per-installation connector checks in
+`docs/SCHEDULING.md`. Keep this check active until its replacement is verified
+for this user and installation. Never pause it based on a version upgrade.
+
 Run `python3 scripts/do_for_me.py ready` first from this installation. If its
 queue is empty, exit immediately. This check does no inbox sweep, daily review
 or usage accounting. Use the existing approved account and source scope.

@@ -22,6 +22,8 @@ sys.path.insert(0,str(ROOT/'app'))
 import local_changes, call_capture, automation_preferences, feature_execution
 import live_activity, outreach_groups, slack_draft, task_freshness, task_references
 import delegation_queue, delegation_slack
+from delegation_dispatch import Dispatcher
+from dfy_runner import Runner, verified_settings
 import onboarding
 import orientation
 from compensation import catalog_payload, preset_from_verified_profile
@@ -104,6 +106,11 @@ class Store:
         self.mode=mode or (self.profile.get('mode','personal') if self.profile_path.exists() else 'personal')
         if self.mode not in ['demo','personal']:raise ValueError('Mode must be demo or personal')
         self.folder=self.root/'workspace'/self.mode
+        identity=self.profile.get('identity',{})
+        email=identity.get('email') if identity.get('verified') is True else None
+        runner=(Runner(self.root,self.folder,delegation_queue,email,'scripts/do_for_me.py','automations/do-for-me.md')
+                if self.mode=='personal' and email and verified_settings(self.root,self.folder,email) else None)
+        self.dfy=Dispatcher(self.folder,delegation_queue,runner)
         self.state_path=self.folder/'state.json';self.progress_path=self.folder/'progress.json'
         if not self.state_path.exists():
             name='demo-state.json' if self.mode=='demo' else 'empty-state.json'
@@ -150,13 +157,17 @@ class Store:
             references=task_references.assign(self.folder,state['morning_plan'])
             state['task_references']={key:references[key]['code'] for key in catalog(state) if key in references}
             if self.mode == 'personal':
-                batch = delegation_queue.dashboard(self.folder, state['progress'])
+                batch = self.dfy_dashboard(state['progress'])
                 returned = delegation_queue.returned_tasks(self.folder, state['progress'], batch)
                 existing = catalog(state)
                 state['tasks'].extend(card for card in returned if card['id'] not in existing)
                 delegation_queue.hide_active(state['morning_plan'], batch, returned)
                 state['delegation_queue'] = batch
             return state
+    def dfy_dashboard(self, progress):
+        batch=delegation_queue.dashboard(self.folder,progress)
+        return {**batch,'dispatch':self.dfy.status(batch['items'])}
+
     def delegate(self, body):
         with self.lock:
             ident, action = body.get('task_id'), body.get('action')
@@ -434,8 +445,10 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
         if route=='/api/do-for-me':
             store=self.selected_store()
             if store.mode!='personal':return self.send(404,{'error':'Personal Workbench required'})
-            return self.send(200,delegation_queue.dashboard(store.folder,read_json(store.progress_path)))
-        if route=='/api/live-activity':return self.send(200,live_activity.status(self.selected_store().folder))
+            return self.send(200,store.dfy_dashboard(read_json(store.progress_path)))
+        if route=='/api/live-activity':
+            store=self.selected_store()
+            return self.send(200,live_activity.status(store.folder,dfy_started_at=store.dfy.active_since))
         if route=='/api/codex-usage':return self.send(200,codex_usage.summary(self.selected_store().folder,week=parse_qs(urlsplit(self.path).query).get('week',[None])[0],zone=read_json(self.server.store.profile_path,self.server.store.profile).get('organization',{}).get('timezone') or 'UTC'))
         if route=='/api/demo-preparation':
             try:
@@ -503,7 +516,11 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             if route=='/api/do-for-me':
                 if store.mode!='personal' or self.headers.get('Origin') not in allowed or self.headers.get('Host') != self.headers['Origin'].removeprefix('http://'):
                     return self.send(403,{'error':'Personal Workbench origin required'})
-                result=store.delegate(body)
+                if body=={'action':'run_now'}:
+                    result={'status':store.dfy.request_now()}
+                else:
+                    result=store.delegate(body)
+                    store.dfy.notify()
             elif route=='/api/slack-draft':
                 if self.headers.get('Origin') not in allowed or store.mode!='personal':
                     return self.send(403,{'error':'Personal Workbench origin required'})
@@ -603,7 +620,11 @@ def main():
     url=f'http://127.0.0.1:{server.server_address[1]}' ;print('Workbench '+url,flush=True)
     if getattr(args,'open',False):webbrowser.open(url+'/?mode='+store.mode)
     try:
-        with runtime_lock.exclusive(ROOT/'workspace/.app-runtime.lock'):server.serve_forever()
+        with runtime_lock.exclusive(ROOT/'workspace/.app-runtime.lock'):
+            if store.mode=='personal':store.dfy.start()
+            server.serve_forever()
     except KeyboardInterrupt:pass
-    finally:server.server_close()
+    finally:
+        store.dfy.stop()
+        server.server_close()
 if __name__=='__main__':main()

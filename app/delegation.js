@@ -1,7 +1,7 @@
 /* Delegation controls for the personal workspace. */
 globalThis.WorkbenchDelegation=(()=>{
  const active=row=>['queued','running'].includes(row.status)&&!row.return_pending;
- let current, refresh, notify, route, dialog, timer;
+ let current, refresh, notify, route, dialog, timer, batchPoll, polling=false;
  const html=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
  const draftFor=card=>{
   const panel=card.querySelector('.first-touch-body > .reply-carousel [role="tabpanel"]:not([hidden])');
@@ -19,16 +19,27 @@ globalThis.WorkbenchDelegation=(()=>{
   const packet=await response.json();
   if(!response.ok)throw Error(packet.error||'Could not update the batch.');
   await refresh();
-  notify(body.action==='cancel'?'Returned to work':'Queued for the next check');
+  notify(body.action==='cancel'?'Returned to work':'Added to the DFY batch');
  }
  function countdown(){
-  const value=dialog.querySelector('time'),next=current?.delegation_queue?.schedule?.next_at;
-  if(!next){value.textContent='Two-hour check not configured. Ask Codex to enable it for this installation.';return;}
-  const seconds=Math.max(0,Math.ceil((Date.parse(next)-Date.now())/1000));
-  const slot=new Intl.DateTimeFormat(undefined,{weekday:'short',hour:'numeric',minute:'2-digit',
-   timeZone:current.delegation_queue.schedule.timezone,timeZoneName:'short'}).format(new Date(next));
-  const remaining=seconds>=60?Math.floor(seconds/3600)+'h '+Math.floor(seconds%3600/60)+'m':seconds+'s';
-  value.textContent='Next check '+slot+' · '+remaining;
+  const value=dialog.querySelector('time'),queue=current?.delegation_queue,dispatch=queue?.dispatch;
+  const run=dialog.querySelector('[data-run-now]');
+  run.hidden=!queue?.items?.some(row=>row.status==='queued');
+  run.disabled=dispatch?.running===true||run.dataset.pending==='true';
+  run.title=dispatch?.ready?'Start the queued DFY batch now':'Copy a prompt to run the batch in Codex';
+  run.textContent=dispatch?.ready?'Run now':'Copy run prompt';
+  dialog.querySelector('[data-batch-status]').textContent=dispatch?.ready?'Tasks batch for 30 minutes from the first addition.':'Automatic launch starts after the connector tests pass. Scheduled checks continue while you set it up.';
+  if(dispatch?.running||queue?.items?.some(row=>row.status==='running'&&!row.return_pending)){value.textContent='DFY job running';return;}
+  if(dispatch?.failed){value.textContent='DFY launch needs attention.';return;}
+  if(!dispatch?.ready&&queue?.schedule?.next_at){
+   const slot=new Intl.DateTimeFormat(undefined,{weekday:'short',hour:'numeric',minute:'2-digit',
+    timeZone:queue.schedule.timezone,timeZoneName:'short'}).format(new Date(queue.schedule.next_at));
+   value.textContent='Next scheduled check '+slot;
+   return;
+  }
+  if(!dispatch?.next_at){value.textContent='';return;}
+  const seconds=Math.max(0,Math.ceil((Date.parse(dispatch.next_at)-Date.now())/1000));
+  value.textContent=seconds?'Batch window ends in '+Math.floor(seconds/60)+'m '+(seconds%60)+'s':dispatch.ready?'Batch ready to start':'Batch ready';
  }
  function batchContents(){
   const items=(current?.delegation_queue?.items||[]).filter(active).slice().reverse();
@@ -38,13 +49,44 @@ globalThis.WorkbenchDelegation=(()=>{
   if(items.length)countdown();
   return items;
  }
+ async function refreshOpenBatch(){
+  if(polling||!dialog.open||!current)return;
+  polling=true;
+  const snapshot=current;
+  try{
+   const response=await fetch(route('/api/do-for-me'),{cache:'no-store'});
+   if(response.ok){
+    const next=await response.json();
+    if(snapshot===current&&dialog.open){current.delegation_queue=next;batchContents();}
+   }
+  }catch(_){}
+  finally{polling=false;}
+ }
  function createDialog(){
   dialog=document.createElement('dialog');dialog.className='delegate-batch';dialog.setAttribute('aria-labelledby','delegated-heading');
-  dialog.innerHTML='<div><h2 id="delegated-heading">Do for me batch</h2><button type="button" class="quiet-button" data-close>Close</button></div><p>Checks every two hours on weekdays, 9:30 AM to 5:30 PM local time. Verified completions clear as they finish.</p><time></time><ul></ul>';
+  dialog.innerHTML='<div><h2 id="delegated-heading">Do for me batch</h2><button type="button" class="quiet-button" data-run-now>Run now</button> <button type="button" class="quiet-button" data-close>Close</button></div><p data-batch-status></p><time></time><ul></ul>';
   document.body.append(dialog);
   dialog.addEventListener('click',async event=>{
    const button=event.target.closest('button');
    if(button?.hasAttribute('data-close')){dialog.close();return;}
+   if(button?.hasAttribute('data-run-now')){
+    button.dataset.pending='true';button.disabled=true;
+    try{
+     if(!current?.delegation_queue?.dispatch?.ready){
+      await navigator.clipboard.writeText('Run my Workbench Do for me batch now. Follow automations/do-for-me.md in this installation. Only handle queued work, use approved connectors first, claim each task, verify each result and return blocked items with the reason.');
+      notify('DFY prompt copied. Paste it into your Workbench Codex chat.');
+     }else{
+      const response=await fetch(route('/api/do-for-me'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'run_now'})});
+      const packet=await response.json();
+      if(!response.ok||packet.status!=='requested')throw Error(packet.error||'No queued batch could start.');
+      notify('DFY start requested');
+      await refresh();
+     }
+    }catch(error){notify(error.message||'Could not start the DFY batch.');}
+    finally{delete button.dataset.pending;countdown();}
+    return;
+   }
+
    if(event.target===dialog){
     const box=dialog.getBoundingClientRect();
     if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)dialog.close();
@@ -54,7 +96,7 @@ globalThis.WorkbenchDelegation=(()=>{
    try{await change({action:'cancel',task_id:button.dataset.return});}
    catch(error){notify(error.message);button.disabled=false;}
   });
-  dialog.addEventListener('close',()=>clearInterval(timer));
+  dialog.addEventListener('close',()=>{clearInterval(timer);clearInterval(batchPoll);});
  }
  function addControl(card,task){
   const existing=card.querySelector('[data-copy-demo-prep],[data-task-handoff]');
@@ -97,7 +139,7 @@ globalThis.WorkbenchDelegation=(()=>{
    if(!button){
     button=document.createElement('button');button.type='button';button.className='archive-link delegate-batch-link';
     button.dataset.openDelegation='';panel.append(button);
-    button.addEventListener('click',()=>{if(batchContents().length){dialog.showModal();timer=setInterval(countdown,1000);}});
+    button.addEventListener('click',()=>{if(batchContents().length){dialog.showModal();timer=setInterval(countdown,1000);batchPoll=setInterval(refreshOpenBatch,3000);}});
    }
    button.hidden=!items.length;button.textContent='Do for me batch · '+items.length;
   }

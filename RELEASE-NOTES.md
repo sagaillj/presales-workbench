@@ -1,4 +1,5 @@
-# Workbench v0.14.2
+# Workbench v0.15.1
 
-- The sprocket turns once two seconds after opening Workbench and once each time you move the pointer back onto it. It respects reduced-motion settings.
-- Slack review instructions cover voice notes and explicit commitments. Review native transcripts or transcribe accessible audio through an approved path. Keep inaccessible audio as a source gap, and keep booked prep action items open until the work is done.
+- Do for me groups queued tasks for 30 minutes and offers **Run now** after the local Codex runner is verified. The batch shows live status and clears verified tasks individually.
+- Existing scheduled checks continue through the upgrade. Test both triggers with your own approved connectors and verify the restarted app before pausing a scheduled check. See [DFY setup](docs/SCHEDULING.md#verify-the-queue-triggered-runner).
+- Submitted or dismissed weekly feedback clears from the work view. The saved submission and retry records remain available to Workbench.

@@ -23,7 +23,7 @@ def rows(path, query, params):
         return []
 
 
-def status(folder, now=None):
+def status(folder, now=None, *, dfy_started_at=None):
     now = now or datetime.now(timezone.utc)
     point = now.isoformat()
     active = rows(folder / DB_NAME,
@@ -47,4 +47,7 @@ def status(folder, now=None):
             label = LABELS[event['phase']]
             if label not in updates:
                 updates.append(label)
-    return {'active': bool(updates), 'updates': updates[:4]}
+    if dfy_started_at:
+        updates.append('DFY job running')
+    return {'active': bool(updates), 'updates': updates[:4],
+            **({'kind': 'Do for me check','started_at': dfy_started_at} if dfy_started_at else {})}

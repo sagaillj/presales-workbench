@@ -64,6 +64,25 @@ When creating or refreshing the agreed main daily job, include the entire Daily-
 
 ## Do for me batch
 
+### Verify the queue-triggered runner
+
+If you opt in to DFY execution, run `python3 scripts/do_for_me.py verify-runner`
+from this installation in its signed-in Work Codex environment. The test runs
+the deadline and Run now triggers against disposable items. Each run verifies
+Slack, Gmail, Calendar, Drive and HubSpot with read-only connector calls. Match
+the signed-in account to the verified work email. No live queued work is used.
+
+Restart this Workbench and verify `/api/do-for-me?mode=personal` reports
+`dispatch.ready: true`. Both connector receipts and the restarted runtime
+readback are required before pausing an existing scheduled check. Perform that
+pause through the native automation controls for this exact installation and
+only with the user's approval. Upgrades never pause or create a schedule.
+If a test fails or the local runner is unavailable, keep the existing check
+active and show the connector gap. Run now is available after verification.
+The deadline starts with the first queued task and requires an awake system
+and the running local Workbench process.
+
+
 A user can enable the separate batch worker after approving its recurring
 execution. Ask for that choice on first use of the batch; also accept an explicit
 request in chat. Use the actual Codex Automations action in the current
@@ -76,7 +95,7 @@ Verify native status and the installation folder used by the job.
 Save an evidence JSON file with `native_id`, `rrule`, `timezone`, and
 `authorization_reference` from that readback and run
 `python3 scripts/do_for_me.py record-schedule --evidence FILE`.
-The batch panel counts down to the verified job. Finished items clear
+The batch panel shows the next verified scheduled job while the local runner is being tested. Finished items clear
 individually. Failed items return to Customer work or Internal work with the
 reason. A draft send requires its exact recipient and current text to be
 approved with the button. Existing daily and daytime schedules retain their cadence.
