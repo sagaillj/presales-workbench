@@ -1,4 +1,4 @@
-# Workbench v0.14.1
+# Workbench v0.14.2
 
-- The daily and daytime Codex prompts apply the demo evidence rule directly. An invite alone leads to a rep check-in draft with the verified time. A completed prep or explicit agreement supports a demo build card.
-- Shared drafting instructions preserve edited drafts, group related rep outreach, and reconcile answered or reassigned work. The daily review follows the same verification and blocker rules as the two-hour Do for me check.
+- The sprocket turns once two seconds after opening Workbench and once each time you move the pointer back onto it. It respects reduced-motion settings.
+- Slack review instructions cover voice notes and explicit commitments. Review native transcripts or transcribe accessible audio through an approved path. Keep inaccessible audio as a source gap, and keep booked prep action items open until the work is done.

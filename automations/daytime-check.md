@@ -43,6 +43,9 @@ certify conversational fit. Save exact source-backed Slack workspace/conversatio
 bindings for direct desktop shortcuts, retaining the original browser fallback.
 No automatic sends or reopened completed work follow from this drafting check.
 
+Read relevant voice-note transcripts or use an approved available transcription
+path per docs/SLACK-READ-PLAN.md. Keep blocked audio as a coverage gap.
+
 For a changed upcoming demo, follow docs/DEMO-BUILD.md. Without completed
 rep prep or an explicit agreement, verify the rep and draft a coverage check-in
 instead of adding a build card. Retain its original meeting time and source.

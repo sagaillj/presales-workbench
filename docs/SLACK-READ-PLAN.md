@@ -219,3 +219,20 @@ Preserve unread state under SLACK-UNREAD-PRESERVATION.md during these recoveries
 Keep actual query/filter, control, result/dialog and read-extent evidence. A
 changed click method or a plausible count is not completion. Stop a failed
 bounded retry and retain the remaining scope under REVIEW-RECOVERY.md.
+
+
+## Voice notes and agreed actions
+
+During approved source review, treat a relevant voice note as source material.
+Use the native transcript if present. If it is absent, use the accessible
+recording with an approved local or native transcription path. Preserve the
+actual author, date, source link, and relevant timestamp or exact excerpt.
+Follow Slack unread preservation throughout playback and file navigation.
+Keep the transcript private. If playback or transcription is blocked, record
+the exact source gap and keep that window unverified.
+
+Capture a specific future action the user says they will do, including reviewing
+a linked recording before a meeting. Reconcile current replies, booked time
+and real completion evidence. A scheduled prep block leaves the underlying
+review task open until the work is complete. Reuse its existing card whenever
+the work is part of that same task.

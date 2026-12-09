@@ -54,6 +54,10 @@ attendance, technical acceptance, credit, delivery or complete coverage from a
 partial source or checkbox. Do not add schedules or repeat a full historical
 review when unchanged checkpoints suffice.
 
+Review relevant voice notes as required by docs/SLACK-READ-PLAN.md. Use the
+native transcript, or transcribe audio using an approved available path.
+Capture concrete user commitments with exact evidence; preserve unread state.
+
 Demo prep: follow docs/DEMO-PREP.md and docs/DEMO-BUILD.md. Recheck the
 current rep, role, meeting and latest answers. An upcoming customer invite
 with no agreed prep gets a concise unsent draft asking the rep what help is

@@ -1,7 +1,7 @@
 {
-  "version": "0.14.1",
-  "built_at": "2026-12-09T00:41:12.834347+00:00",
-  "input_fingerprint": "e87abb66ec7de761976610f7d03fc49735ad41ce1c8824b2f1a636593004c5bc",
+  "version": "0.14.2",
+  "built_at": "2026-12-09T00:48:33.224158+00:00",
+  "input_fingerprint": "1d30dafd393224e0f6450a0e4aef58c58dd0136f4d376406fc237bb5d936f98c",
   "source_files": {
     ".agents/skills/presales-daily-closeout/SKILL.md": "8c33aad349749c009c31b1ef5437ba05b4678ba8fae2b4a6704e9b2924f31c1c",
     ".agents/skills/presales-demo-prep/SKILL.md": "3a5a241749a451e79554f388054cd98f8aac39c0def75810d1ecbe5162281fd3",
@@ -76,7 +76,7 @@
     "app/header-month.css": "7d983f611673218148d6265f5bb8694a1f472efb571143178d7582f17d56911a",
     "app/header-month.js": "101a518fd2f4171bbccac646406131f0db9b130b08473de3d139c53047d3d35a",
     "app/header-variants.css": "5aa2ed5177a679746d754653ecb39dd1e3149f610ffc5e1976c36856e30dc450",
-    "app/index.html": "9c1cd95a9de5bc135017f4bf6893928a84f8d98279db46cde98c2cbb91aeda22",
+    "app/index.html": "8aa98b0d5dc609ff8482c82562caf4aafd8bb68bcaa2def54ab92a310dee41eb",
     "app/insight-views.css": "bca9a9841cab4425ae520a2f6aee1d9e86989f80ea90eafd51f2d5a3ac2d7a79",
     "app/insight-views.js": "049e13f642960b9b8efad9c5d87d925ebec788e297daf1d094269802c9245cd4",
     "app/live-activity.css": "37b5cde4bab8843e29c1eb9feecee1c8ee36e9d8b92f8b1b6547fc219b9dcbd8",
@@ -114,6 +114,7 @@
     "app/slack_read_plan.py": "119a6aa2bcff6251055e0acff8e0e9290888b8ba707b6064c4712035834e6058",
     "app/slack_read_plan_cli.py": "e3d2b3ee3207a7d877740a929d5a12f63f24e55cf12b53c32e43cc2a6a4f2869",
     "app/slack_unread_state.py": "5a8122d8919dc76e879d735baac798b39725c40cc677a157b0ec1ee92dd602c1",
+    "app/sprocket-spin.js": "9d1a9e812d26951a6a786c038a1a11d6e8f95d2db93983c884d2790b4e51633c",
     "app/task-archive.css": "f3d1ce058858bdda6ed8d66cd95a5a421b9335d6202d9f7a81546be9e5aea07f",
     "app/task-archive.js": "7843514123af004f0d4a671f5b26b076a0083731cc3a0b70a3ef353401e11292",
     "app/task_archive.py": "7fe22550452d077a60f126a1e21e13402f6c657f3d43fe3aa763a01834291770",
@@ -132,8 +133,8 @@
     "app/workbench-navigation.js": "74b9a15db8f2181e57fd9d6288369dfc371d157d5bb643ac871f522d7c340b5a",
     "app/workbench-updates.js": "0e0ae30d79ca97ce21a2f3c41bd3bee1eb4579db3b194e2a1e6ad135d7129554",
     "app/workbench_updates.py": "a832d3d4c377442ab34c3b07f5098d72160f5622e23084b0531715bed07840f1",
-    "automations/daily-closeout.md": "91d9d56cfa57833f4b5cdd53273a13f1276f9ed33c1a33b707dcbd035df4e902",
-    "automations/daytime-check.md": "18a68026b8bc2f7782ad5147a9d4094431a79f6fc23cf048a15d59f160aacaa5",
+    "automations/daily-closeout.md": "38c6dc777732ba95402eae32c67be7d7f59e3ecfcdb1a6382f604790a8c44d29",
+    "automations/daytime-check.md": "1c27b85a7047cb408dbaf7f75ca7810db44fd6b4ffb5c1b919b3c1937785c040",
     "automations/do-for-me.md": "3214a3beee653c289dc5bfc7fc8ee66e3b4c190110b72e1cdb5aeb79644828d9",
     "automations/weekly-qci.md": "3c89b4a71c7bffb5709a2d99fb1443583b62e71cd0fa93ce033f4f08cf550928",
     "docs/ACTION-CARDS.md": "6f263e3dad38c9ea90cff141aa4f1a66a097be45463cef65462207cbd6c317dd",
@@ -157,7 +158,7 @@
     "docs/REVIEW-RECOVERY.md": "8b5d9a1b4c10e648895c6b0f2f3f1c82ac8a1b9d00fed76b7f1a4fabe1c6038c",
     "docs/SCHEDULING.md": "0fa3302f026a05933157b497c44868f74fd4ae43f2eae0634df19ff7e2dc61ce",
     "docs/SETUP-CONFIG.md": "a11625aaed892d57f77e4eada98e9c8fb5f5fc3a4f2652037e07f2538df6d778",
-    "docs/SLACK-READ-PLAN.md": "cd6958a3cf0e39fab22e6b82ed5b92a30c9fc21a9337bbe9894157df4e15438c",
+    "docs/SLACK-READ-PLAN.md": "8dac4ff1863e9f9d893a685817d0ce2ca976de5061a57707d6685c2eda6e9c00",
     "docs/SLACK-UNREAD-PRESERVATION.md": "260c75beb54e71332213a0aacf4d01c0d0c388d0bd4e38852ae010d37c0ebe88",
     "docs/TECHNICAL-FAILURE-REPORTS.md": "e60dd0f401589a660ce518dbebde841e4c1d87743a867518032ce43078779d28",
     "docs/TIME-SAVINGS.md": "0086a54d9857c3c9691827354985e6080c94cf430971b2acc80e2f9350ac1515",
@@ -241,13 +242,13 @@
     "scripts/verify_usage_release.py": "759a50592cc56a34c0e7427480020159f630c8ceb12682af8e4101ae712cdd50",
     "scripts/workbench-recovery.py": "4cdd90d2380fd55bb25c0e422e17b15c503c97bce2b870b3d20b9060571ba5a8",
     "scripts/workbench_ops.py": "a533f18faa3b6f7784a3e6bda7e66761fc2ec99a18043afb497231b91ab396ea",
-    "workbench.py": "b901e2028c83ed2e06f4ed0e0954e5105bcd5fe4c06c571acb66c987908a0b9a",
+    "workbench.py": "a511a93b69b74dcf67f20fdda8958f0e1cdf32098d16abb4f4028dc1b6e50934",
     "@release-builder": "c56fdfe3c9e5c42e3f4fbfaa6dcdf33f386e938c47f6e8e5a609825bef8b53ff"
   },
   "checks": "passed",
   "transport": "No accounts, credentials, personal source data, write grants or active schedules bundled.",
   "privacy": {
-    "files_checked": 243,
+    "files_checked": 244,
     "personalization_terms": 102,
     "scan_hits": 0
   }

@@ -1,5 +1,5 @@
 {
-  "release": "0.14.1",
+  "release": "0.14.2",
   "files": {
     ".agents/skills/presales-daily-closeout/SKILL.md": {
       "sha256": "8c33aad349749c009c31b1ef5437ba05b4678ba8fae2b4a6704e9b2924f31c1c",
@@ -54,16 +54,16 @@
       "bytes": 2120
     },
     "PACKAGE-REPORT.json": {
-      "sha256": "cdddcc1fc6ee7d8d52d89ae318d56c7fa13007420e4770a4be1c0002780a2916",
-      "bytes": 24767
+      "sha256": "5d6ee50c15f3e7c0939d0593ddd7e1fc0991254401ff1d42e5ca9857f30c3f38",
+      "bytes": 24863
     },
     "README.md": {
       "sha256": "cdb9d23d1b228b22c704afd2f2666d8af995eedce1636389bdece7324bd4066a",
       "bytes": 9997
     },
     "RELEASE-NOTES.md": {
-      "sha256": "6a29524df18c3d981fcfe566b2b49057c2e51050a6c1f1e746929c0e39745913",
-      "bytes": 459
+      "sha256": "2dd9228edc14732b63944f763fbd7b074700c15910dc41b9b14125bd3d5efe95",
+      "bytes": 433
     },
     "SETUP-PROMPT.txt": {
       "sha256": "741e3ec8707dcc27b2c3529fb5c5f3857cb25625ca0c29672d2b6a9d30ede483",
@@ -90,7 +90,7 @@
       "bytes": 8747
     },
     "VERSION": {
-      "sha256": "c6fb87657a4ee72e2b549cdd39c12854fdbecbdfef033c04f523d4bfcb02aa4c",
+      "sha256": "232cca15f9cab0453d820d20649067576ec18d279ce3b1dc6d2931d1eb638721",
       "bytes": 7
     },
     "app/THIRD-PARTY-NOTICES.txt": {
@@ -306,8 +306,8 @@
       "bytes": 39854
     },
     "app/index.html": {
-      "sha256": "9c1cd95a9de5bc135017f4bf6893928a84f8d98279db46cde98c2cbb91aeda22",
-      "bytes": 150236
+      "sha256": "8aa98b0d5dc609ff8482c82562caf4aafd8bb68bcaa2def54ab92a310dee41eb",
+      "bytes": 150317
     },
     "app/insight-views.css": {
       "sha256": "bca9a9841cab4425ae520a2f6aee1d9e86989f80ea90eafd51f2d5a3ac2d7a79",
@@ -457,6 +457,10 @@
       "sha256": "5a8122d8919dc76e879d735baac798b39725c40cc677a157b0ec1ee92dd602c1",
       "bytes": 8728
     },
+    "app/sprocket-spin.js": {
+      "sha256": "9d1a9e812d26951a6a786c038a1a11d6e8f95d2db93983c884d2790b4e51633c",
+      "bytes": 1645
+    },
     "app/task-archive.css": {
       "sha256": "f3d1ce058858bdda6ed8d66cd95a5a421b9335d6202d9f7a81546be9e5aea07f",
       "bytes": 2761
@@ -530,12 +534,12 @@
       "bytes": 9199
     },
     "automations/daily-closeout.md": {
-      "sha256": "91d9d56cfa57833f4b5cdd53273a13f1276f9ed33c1a33b707dcbd035df4e902",
-      "bytes": 10874
+      "sha256": "38c6dc777732ba95402eae32c67be7d7f59e3ecfcdb1a6382f604790a8c44d29",
+      "bytes": 11102
     },
     "automations/daytime-check.md": {
-      "sha256": "18a68026b8bc2f7782ad5147a9d4094431a79f6fc23cf048a15d59f160aacaa5",
-      "bytes": 8252
+      "sha256": "1c27b85a7047cb408dbaf7f75ca7810db44fd6b4ffb5c1b919b3c1937785c040",
+      "bytes": 8405
     },
     "automations/do-for-me.md": {
       "sha256": "3214a3beee653c289dc5bfc7fc8ee66e3b4c190110b72e1cdb5aeb79644828d9",
@@ -630,8 +634,8 @@
       "bytes": 5038
     },
     "docs/SLACK-READ-PLAN.md": {
-      "sha256": "cd6958a3cf0e39fab22e6b82ed5b92a30c9fc21a9337bbe9894157df4e15438c",
-      "bytes": 14233
+      "sha256": "8dac4ff1863e9f9d893a685817d0ce2ca976de5061a57707d6685c2eda6e9c00",
+      "bytes": 15126
     },
     "docs/SLACK-UNREAD-PRESERVATION.md": {
       "sha256": "260c75beb54e71332213a0aacf4d01c0d0c388d0bd4e38852ae010d37c0ebe88",
@@ -966,8 +970,8 @@
       "bytes": 337
     },
     "workbench.py": {
-      "sha256": "b901e2028c83ed2e06f4ed0e0954e5105bcd5fe4c06c571acb66c987908a0b9a",
-      "bytes": 49299
+      "sha256": "a511a93b69b74dcf67f20fdda8958f0e1cdf32098d16abb4f4028dc1b6e50934",
+      "bytes": 49318
     }
   }
 }
