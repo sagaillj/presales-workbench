@@ -393,6 +393,34 @@
       "sha256": "c3033ca07b2080e48352726e988954bd0b68c4a2bd67e63cd3fb7641b7e0a538",
       "bytes": 23901
     },
+    "app/ooo.css": {
+      "sha256": "807443e5cb5d206fe0c77ee51da0b6db99e66b761190eba09ac7f6ae5a9a5c45",
+      "bytes": 12248
+    },
+    "app/ooo.js": {
+      "sha256": "e5ef9e420377bff23d94cdbf6cd51303e0faf671a6a9c0f360a3b7fb0ef247e4",
+      "bytes": 34398
+    },
+    "app/ooo.py": {
+      "sha256": "e14332762efe387e96ccd8020d7843cff7b1a4f19a29dde0214048f52dec7c65",
+      "bytes": 46621
+    },
+    "app/ooo_browser_handoff.py": {
+      "sha256": "28fb3789735da000e8ba5d45a077f5c9c658fcbbf73eae1d95993f4ceae779ec",
+      "bytes": 5076
+    },
+    "app/ooo_browser_runner.py": {
+      "sha256": "7eccf4b2dfc7627d61657728b13c1ba3c6356904990920b2755b67059a1b70ff",
+      "bytes": 9708
+    },
+    "app/ooo_connections.py": {
+      "sha256": "b17a8da8987bc0c2419c48c08ed1937d354e21b90997bcf347b520d3bea4b9df",
+      "bytes": 5094
+    },
+    "app/ooo_holidays.py": {
+      "sha256": "4756b74a9f3047640c04cb07a07655f735ec3bb7ef04b3fe2ffdd871ff3dffd5",
+      "bytes": 4671
+    },
     "app/operation-eval-cases.json": {
       "sha256": "b3947f764168a0e82db9ef29a82406b09c746e29a1876d0193f4f9f1002cc18a",
       "bytes": 6571
@@ -733,6 +761,10 @@
       "sha256": "9e209c5065adc58610931b94d2ec1234430ccbcae30f4980c07f02a73452180e",
       "bytes": 4548
     },
+    "docs/out-of-office.md": {
+      "sha256": "ed0d493416f4a0a9e34ffd88712f8cc5a86fa3c278dd50fa9fdfd2b8a3c68eee",
+      "bytes": 1577
+    },
     "docs/verification/provider-usage-v0.12.0.json": {
       "sha256": "e36c04de828e52cf37aecf921ff130fc25d60023debe9ecaae97c14cb8731ffc",
       "bytes": 647
@@ -937,6 +969,10 @@
       "sha256": "7d58b56f7f57a2d4a94ee2c1b2fd039e79f6d6d5d166548880f3b9e0a19abe1e",
       "bytes": 6430
     },
+    "scripts/test_ooo.py": {
+      "sha256": "f370a38e2dc4fa0526ce9cca79553b78f30d3cf0e3a655479bccecbdee3d97c1",
+      "bytes": 22433
+    },
     "scripts/test_operations.py": {
       "sha256": "d68b57ada1b189e0ecf85cd50a0679048ad0c6a23e935126538f7db26ca92a1a",
       "bytes": 9942
@@ -1058,8 +1094,8 @@
       "bytes": 337
     },
     "workbench.py": {
-      "sha256": "b07e104a605d89255aa86a05373d54d40d7d892e2c68d8eed94fc69bf095ece2",
-      "bytes": 52810
+      "sha256": "ea390615ecbd0db5c565603cc780aba09cbf4c73945a441da8616c73a532ec23",
+      "bytes": 56373
     }
   }
 }

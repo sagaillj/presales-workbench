@@ -27,6 +27,10 @@ from dfy_runner import Runner, verified_settings
 import weekly_recap
 import daily_recap
 import onboarding
+import ooo
+import ooo_browser_runner
+import ooo_connections
+import ooo_holidays
 import orientation
 from compensation import catalog_payload, preset_from_verified_profile
 import product_feedback
@@ -113,6 +117,7 @@ class Store:
         runner=(Runner(self.root,self.folder,delegation_queue,email,'scripts/do_for_me.py','automations/do-for-me.md')
                 if self.mode=='personal' and email and verified_settings(self.root,self.folder,email) else None)
         self.dfy=Dispatcher(self.folder,delegation_queue,runner)
+        self.ooo_worker=None
         self.state_path=self.folder/'state.json';self.progress_path=self.folder/'progress.json'
         if not self.state_path.exists():
             name='demo-state.json' if self.mode=='demo' else 'empty-state.json'
@@ -371,6 +376,27 @@ class Store:
             progress=read_json(self.progress_path);state=self.project_demo_tasks(project_archive(state,progress),progress)
             task_freshness.project(self.folder,state);outreach_groups.project(state)
             result=update_order(current,body,state.get('morning_plan',{}),progress,utcnow());atomic_json(path,result);return result
+    def out_of_office_config(self):
+        if self.mode!='personal':
+            return None
+        identity=read_json(self.profile_path,self.profile).get('identity',{})
+        if identity.get('verified') is not True or not isinstance(identity.get('email'),str):
+            return None
+        config=ooo_connections.config(self.folder)
+        required=('email','name','manager','timezone','shared_calendar','segment','team')
+        if (any(not isinstance(config.get(key),str) for key in required)
+                or config['email'].casefold()!=identity['email'].casefold()):
+            return None
+        return config
+
+    def start_out_of_office(self):
+        with self.lock:
+            if self.ooo_worker is None and self.out_of_office_config():
+                self.ooo_worker=ooo_browser_runner.Worker(self.root,self.folder,self.out_of_office_config)
+                self.ooo_worker.start()
+                ooo_connections.start_worker(self.root,self.folder,self.out_of_office_config)
+        return self.ooo_worker
+
     def suggestion(self,body):
         with self.lock:
             state=read_json(self.state_path);item=next((x for x in state.get('weekly_suggestions',{}).get('items',[]) if x['id']==body.get('id')),None)
@@ -432,6 +458,21 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
 
     def do_GET(self):
         route=urlsplit(self.path).path
+        if route in {'/api/out-of-office','/api/out-of-office/holidays'}:
+            port=self.server.server_address[1]
+            if self.headers.get('Host') not in {f'127.0.0.1:{port}',f'localhost:{port}'}:
+                return self.send(403,{'error':'Local host required'})
+            try:
+                store=self.selected_store()
+                settings=store.out_of_office_config()
+                if not settings:return self.send(404,{'error':'Out of office is not configured.'})
+                adapter=ooo_connections.WorkConnections(store.root,settings)
+                if route.endswith('/holidays'):
+                    month=parse_qs(urlsplit(self.path).query).get('month',[''])[0]
+                    return self.send(200,ooo_holidays.snapshot(settings,adapter,month))
+                return self.send(200,ooo.state(store.folder,settings,adapter))
+            except (OSError,ValueError,KeyError,TypeError):
+                return self.send(503,{'error':'Out-of-office details are unavailable.'})
         if route in ['/setup','/setup/']:
             # Older bookmarks still enter the app. Setup is handled by the assistant.
             try:mode=self.selected_store().mode
@@ -522,8 +563,13 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
         files['/branding/openai-blossom-white.svg']=('app/branding/openai-blossom-white.svg','image/svg+xml')
         files['/branding/gong-icon.png']=('app/branding/gong-icon.png','image/png')
         files['/branding/lexend-deca.ttf']=('app/branding/lexend-deca.ttf','font/ttf')
+        if route in {'/ooo.js','/ooo.css'}:
+            files[route]=('app'+route,'text/javascript' if route.endswith('.js') else 'text/css')
         if route in files:
-            file,mime=files[route];return self.send(200,(self.server.store.root/file).read_bytes(),mime)
+            file,mime=files[route];body=(self.server.store.root/file).read_bytes()
+            if route=='/' and parse_qs(urlsplit(self.path).query).get('mode',[self.server.store.mode])[0]=='personal' and self.selected_store().start_out_of_office():
+                body=body.replace(b'</head>',b'<link rel="stylesheet" href="/ooo.css"><script defer src="/ooo.js"></script></head>',1)
+            return self.send(200,body,mime)
         return self.send(404,{'error':'Not found'})
     def do_POST(self):
         port=self.server.server_address[1];allowed={f'http://127.0.0.1:{port}',f'http://localhost:{port}'}
@@ -537,7 +583,19 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             store=self.selected_store();usage_config=read_json(store.root/'app/usage-collector.json',{})
             if store.mode=='personal' and usage_reporting.configured(usage_config) and route not in {'/api/adoption-reporting','/api/usage-reporting','/api/local-changes'}:
                 usage_reporting.require_acceptance(store.folder,usage_config,named=True)
-            if route=='/api/do-for-me':
+            if route=='/api/out-of-office':
+                if self.headers.get('Origin') not in allowed or self.headers.get('Host')!=self.headers['Origin'].removeprefix('http://'):
+                    return self.send(403,{'error':'Personal Workbench origin required'})
+                settings=store.out_of_office_config()
+                if not settings:return self.send(404,{'error':'Out of office is not configured.'})
+                adapter=ooo_connections.WorkConnections(store.root,settings)
+                try:
+                    result=ooo.update(store.folder,settings,body,adapter,queue_browser=True)
+                except ooo.ProviderBlocked as error:return self.send(409,{'error':str(error)})
+                worker=store.start_out_of_office()
+                if worker and any(entry.get('browser_state')=='queued' for entry in result['entries']):
+                    worker.trigger()
+            elif route=='/api/do-for-me':
                 if store.mode!='personal' or self.headers.get('Origin') not in allowed or self.headers.get('Host') != self.headers['Origin'].removeprefix('http://'):
                     return self.send(403,{'error':'Personal Workbench origin required'})
                 if body=={'action':'run_now'}:
@@ -649,6 +707,7 @@ def main():
     if args.command=='import':print(json.dumps(store.import_packet(read_json(Path(args.packet)))));return
     server=ThreadingHTTPServer(('127.0.0.1',getattr(args,'port',8781)),Handler);server.store=store
     if store.mode=='personal':store.dfy.start()
+    store.start_out_of_office()
     if store.mode=='personal':adoption_reporting.observe_start(store.folder)
     if store.mode=='personal':codex_usage.start_worker(store.folder)
     if store.mode=='personal':usage_reporting.start_worker(store.folder,usage_config,lambda:read_json(store.progress_path,{}),(ROOT/'VERSION').read_text().strip(),lambda:read_json(store.profile_path,store.profile).get('organization',{}).get('timezone') or 'UTC')
