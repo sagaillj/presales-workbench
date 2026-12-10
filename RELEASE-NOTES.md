@@ -1,5 +1,5 @@
-# Workbench v0.15.2
+# Workbench v0.15.3
 
-- See a live animation, current job and elapsed time in the header while a Workbench review or DFY job is running.
-- Use the gear icon to open Settings and the matching split button to run a task for you or add context.
-- Open Daily recap in Internal work to see verified outcomes from your latest daily review, including customer calls logged, roadblocks submitted and DFY work completed when available.
+- Count verified daily-review receipts even when Codex usage capture could not bind to the owning chat. A review recorded by both paths counts once. Daytime checks and polls stay out of daily totals.
+- Keep tokens and provider cost tied to measured daily-review windows. Missing measurements remain unavailable.
+- Record local diagnostic categories when the daily runner context or Codex binding is unavailable, so setup issues can be traced without collecting source content.

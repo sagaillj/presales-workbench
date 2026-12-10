@@ -293,6 +293,42 @@ def _sync_operations(folder, candidates, registry):
         operations.record_warning(folder)
 
 
+def verified_daily_runs(folder, observed):
+    """Read sealed daily receipts even when no Codex usage window bound."""
+    folder = Path(folder)
+    processed = folder/'review-executions'/'processed'
+    if not processed.is_dir() or processed.is_symlink() or processed.parent.is_symlink():
+        return {}
+    registry = load_registry(folder/REGISTRY_FILENAME)
+    sealed = registry['ingested_attempts']
+    runs = {}
+    ignored = dict.fromkeys(('poll_or_nonterminal','missing_or_invalid_actual_clocks',
+        'missing_actual_identity','missing_structured_terminal_outcomes','origin_run_mismatch'),0)
+    for path in processed.glob('*.json'):
+        try:
+            if path.is_symlink() or path.stat().st_size > 1_000_000:
+                continue
+            payload = json.loads(path.read_text())
+            review, run = payload['review'], payload['run']
+            if (review.get('workflow') != 'daily'
+                    or hashlib.sha256(json.dumps(payload,sort_keys=True).encode()).hexdigest()!=path.stem):
+                continue
+            ident = review.get('run_id')
+            origin = _digest([ident,'origin',ident])
+            for candidate in _candidates(review,run,_safe_version(payload.get('version')),ignored):
+                if (candidate['id'] != origin or sealed.get(origin) != candidate['manifest']
+                        or _clock(candidate['completed_at']) > observed):
+                    continue
+                state = candidate['terminal_state']
+                status = 'completed' if state in SUCCESS else 'failed' if state in FAILURE else (
+                    'blocked' if state == 'blocked' else 'partial')
+                runs[ident] = {'run_id':ident,'state':status,'start_at':candidate['started_at'],
+                               'finished_at':candidate['completed_at']}
+        except (AttributeError,KeyError,OSError,TypeError,ValueError):
+            continue
+    return runs
+
+
 def sync_saved_review(folder, review, run, version='unknown'):
     """Sync actual terminal receipts once, under bounded CAS, for server status UI.
 

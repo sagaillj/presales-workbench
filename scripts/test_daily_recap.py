@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from workbench import Store, atomic_json
 from daily_recap import latest_execution
+from adoption_reporting import _daily_runs
 
 
 class DailyRecapTests(unittest.TestCase):
@@ -66,6 +67,15 @@ class DailyRecapTests(unittest.TestCase):
         self.assertTrue(recap['partial'])
         self.assertEqual([item['kind'] for item in recap['cards']],['calls','feedback','dfy'])
         self.assertEqual(recap['cards'][-1]['detail'],'Verified task')
+
+    def test_unbound_daily_receipt_counts_once_without_counting_manual_or_poll(self):
+        self.save_review('actual-daily')
+        self.save_review('actual-daily')
+        self.save_review('manual',workflow='manual')
+        self.save_review('poll',status='running')
+        runs = _daily_runs(self.store.folder,datetime.now(timezone.utc))
+        self.assertEqual(set(runs),{'actual-daily'})
+        self.assertEqual(runs['actual-daily']['state'],'partial')
 
 
 if __name__ == '__main__':

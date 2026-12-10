@@ -338,9 +338,18 @@ def _end(run):
 def daily_start(folder, run_id, workspace_root, *, codex_home=None, observed=None):
     """Start a real daily review now. No past-run import or generic chat attribution."""
     run_id, at, home = _run_id(run_id), _clock(observed), _home(codex_home)
-    thread = _current_daily_thread(workspace_root, home)
-    path = _rollout(home, thread)
-    stat = path.stat()
+    try:
+        thread = _current_daily_thread(workspace_root, home)
+        path = _rollout(home, thread)
+        stat = path.stat()
+    except (OSError, ValueError, sqlite3.Error):
+        category = 'daily_binding_unavailable' if os.environ.get('CODEX_THREAD_ID') else 'daily_runner_context_missing'
+        try:
+            with _db(folder) as db:
+                _gap(db, 'local-daily-runner', category, at.isoformat())
+        except (OSError, sqlite3.Error):
+            pass
+        raise
     key = hashlib.sha256(f'{stat.st_dev}:{stat.st_ino}'.encode()).hexdigest()
     with _db(folder) as db:
         existing = db.execute('SELECT * FROM daily_runs WHERE run_id=?', (run_id,)).fetchone()
@@ -556,7 +565,7 @@ def summary(folder, *, week=None, zone='America/New_York', observed=None):
         coverage[field] = {'intervals':len(values),'threads':len({r['thread_id'] for r in values}),
                            'excluded_boundary_intervals':sum(r['field']==field and r['run_id'] in ids and _clock(r['start_at'])<start<=_clock(r['at'])<end for r in native)}
     limitations = [g for g in gaps if g['code']=='daily_first_token_baseline']
-    active_gaps = [g for g in gaps if g not in limitations and start<=_clock(g['last_at'])<end and any(r['thread_id']==g['thread_id'] for r in selected)]
+    active_gaps = [g for g in gaps if g not in limitations and start<=_clock(g['last_at'])<end and (g['thread_id']=='local-daily-runner' or any(r['thread_id']==g['thread_id'] for r in selected))]
     times = [r['last_token_at'] for r in checks if r['last_token_at']]
     checked = [r['last_checked_at'] for r in checks if r['last_checked_at']]
     return {'schema_version':2,'provider':'codex','scope':'daily_review_runs','local_only':True,

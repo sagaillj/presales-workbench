@@ -139,8 +139,20 @@ def validate(report):
     return report
 
 
+def _daily_runs(folder, observed):
+    import codex_usage
+    from review_recovery_adapter import verified_daily_runs
+    with codex_usage._db(folder, read_only=True) as db:
+        exists = db.execute("SELECT 1 FROM sqlite_master WHERE name='daily_runs'").fetchone()
+        captured = {row['run_id']:dict(row) for row in db.execute("SELECT * FROM daily_runs")} if exists else {}
+    for ident, receipt in verified_daily_runs(folder,observed).items():
+        if ident not in captured or captured[ident]['state'] in {'active','expired'}:
+            captured[ident] = receipt
+    return captured
+
+
 def preview(folder, progress, version, zone='UTC', observed=None, config=None):
-    import codex_usage, usage_reporting_v2
+    import usage_reporting_v2
     at = observed or ops.now()
     config = config if config is not None else usage.read(Path(__file__).with_name('usage-collector.json'), {})
     state = settings(folder, config)
@@ -148,17 +160,15 @@ def preview(folder, progress, version, zone='UTC', observed=None, config=None):
     base = usage_reporting_v2.preview(folder, progress, version, zone, observed=at)
     week = base['week']
     counts = Counter({s: 0 for s in RUN_STATES});last = None
-    with codex_usage._db(folder, read_only=True) as db:
-        exists = db.execute("SELECT 1 FROM sqlite_master WHERE name='daily_runs'").fetchone()
-        for row in db.execute('SELECT start_at,expires_at,finished_at,state FROM daily_runs') if exists else []:
-            start = ops.clock(row['start_at'])
-            if start > at:continue
-            if last is None or start > ops.clock(last):last = row['start_at']
-            local = start.astimezone(ZoneInfo(zone)).date()
-            if not week <= local.isoformat() < (date.fromisoformat(week)+timedelta(days=7)).isoformat():continue
-            status = row['state']
-            if status == 'active' and ops.clock(row['expires_at']) < at:status = 'expired'
-            counts[status] += 1
+    for row in _daily_runs(folder,at).values():
+        start = ops.clock(row['start_at'])
+        if start > at:continue
+        if last is None or start > ops.clock(last):last = row['start_at']
+        local = start.astimezone(ZoneInfo(zone)).date()
+        if not week <= local.isoformat() < (date.fromisoformat(week)+timedelta(days=7)).isoformat():continue
+        status = row['state']
+        if status == 'active' and ops.clock(row['expires_at']) < at:status = 'expired'
+        counts[status] += 1
     errors = Counter()
     for row in ops.rows(folder):
         local = ops.clock(row['at']).astimezone(ZoneInfo(zone)).date()
@@ -177,10 +187,8 @@ def preview(folder, progress, version, zone='UTC', observed=None, config=None):
 
 def _terminal_marker(folder):
     """Local-only terminal identities detect new real work, never status polls."""
-    import codex_usage
-    with codex_usage._db(folder, read_only=True) as db:
-        exists = db.execute("SELECT 1 FROM sqlite_master WHERE name='daily_runs'").fetchone()
-        records = [list(row) for row in db.execute("SELECT run_id,state,finished_at FROM daily_runs WHERE state!='active' ORDER BY run_id")] if exists else []
+    runs = _daily_runs(folder,ops.now())
+    records = [[key,row['state'],row['finished_at']] for key,row in sorted(runs.items()) if row['state']!='active']
     return ops.digest(records)
 
 
