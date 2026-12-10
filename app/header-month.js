@@ -11,6 +11,7 @@ function currentMonth(now=new Date(),zone='America/New_York'){
 function shift(month,amount){if(!valid(month)||!Number.isInteger(amount))return null;const d=new Date(month+'-15T12:00:00Z');d.setUTCMonth(d.getUTCMonth()+amount);return d.toISOString().slice(0,7)}
 function label(month,long=false){return valid(month)?new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:long?'long':'short',year:'numeric'}).format(new Date(month+'-15T12:00:00Z')):'Month unavailable'}
 function monthName(month){return valid(month)?new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'long'}).format(new Date(month+'-15T12:00:00Z')):'Unavailable'}
+function localDay(now,zone){return new Intl.DateTimeFormat('en-US',{timeZone:zone,day:'numeric'}).format(now)}
 function clock(value){return typeof value==='string'&&/(Z|[+-]\d{2}:\d{2})$/.test(value)&&Number.isFinite(Date.parse(value))?Date.parse(value):null}
 function latest(candidates){return candidates.filter(Boolean).sort((a,b)=>(clock(b.as_of)??-Infinity)-(clock(a.as_of)??-Infinity))[0]}
 function noCalls(month){return {month,external:null,internal:null,build:null,unclassified:null,ids_by_group:{external:[],internal:[],build:[],unclassified:[]},state:'unavailable',basis:'No month-specific saved CALL inventory is available. Missing coverage does not establish zero calls.'}}
@@ -67,13 +68,15 @@ function project(data,selection,now=new Date()){
 }
 function selectorHTML(month,{now=new Date(),zone='America/New_York',minMonth}={}){
  const current=currentMonth(now,zone),selected=valid(month)&&month<=current?month:current,prev=shift(selected,-1),next=shift(selected,1);
- return '<nav class="header-month-selector" aria-label="Header metrics month"><button type="button" class="header-month-step" data-header-month="'+prev+'" aria-label="Previous month: '+esc(label(prev,true))+'" '+(valid(minMonth)&&prev<minMonth?'disabled':'')+'><span aria-hidden="true">‹</span></button><span class="header-month-label" aria-live="polite" aria-atomic="true" aria-label="'+esc(label(selected,true))+'" title="'+esc(label(selected,true))+'">'+esc(monthName(selected))+'</span><button type="button" class="header-month-step" data-header-month="'+next+'" aria-label="Next month: '+esc(label(next,true))+'" '+(next>current?'disabled':'')+'><span aria-hidden="true">›</span></button></nav>';
+ const day=localDay(now,zone),date=current+'-'+day.padStart(2,'0');
+ const today=selected===current?'<time class="header-month-day" datetime="'+date+'" aria-label="Today, '+esc(monthName(current)+' '+day)+'">'+day+'</time>':'';
+ return '<nav class="header-month-selector" aria-label="Header metrics month"><button type="button" class="header-month-step" data-header-month="'+prev+'" aria-label="Previous month: '+esc(label(prev,true))+'" '+(valid(minMonth)&&prev<minMonth?'disabled':'')+'><span aria-hidden="true">‹</span></button><span class="header-month-label" aria-live="polite" aria-atomic="true" aria-label="'+esc(label(selected,true))+'" title="'+esc(label(selected,true))+'">'+esc(monthName(selected))+today+'</span><button type="button" class="header-month-step" data-header-month="'+next+'" aria-label="Next month: '+esc(label(next,true))+'" '+(next>current?'disabled':'')+'><span aria-hidden="true">›</span></button></nav>';
 }
 function mount(host,options={}){
  if(!host)return;host.classList.add('header-month-host');host.querySelector(':scope > .header-month-selector')?.remove();host.insertAdjacentHTML('afterbegin',selectorHTML(options.month,options));
  const nav=host.querySelector(':scope > .header-month-selector');nav.addEventListener('click',event=>{const b=event.target.closest('[data-header-month]');if(!b||b.disabled)return;const backwards=b.getAttribute('aria-label').startsWith('Previous');options.onChange?.(b.dataset.headerMonth,b);const replacement=host.querySelectorAll('[data-header-month]')[backwards?0:1];if(replacement&&!replacement.disabled)replacement.focus({preventScroll:true});else{const label=host.querySelector('.header-month-label');label?.setAttribute('tabindex','-1');label?.focus({preventScroll:true});}});
  return nav;
 }
-const api={valid,currentMonth,shift,label,zoneFor,clock,callsFor,revenueFor,roadblocksFor,project,selectorHTML,mount};
+const api={valid,currentMonth,localDay,shift,label,zoneFor,clock,callsFor,revenueFor,roadblocksFor,project,selectorHTML,mount};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.WorkbenchHeaderMonth=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

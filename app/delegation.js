@@ -27,16 +27,9 @@ globalThis.WorkbenchDelegation=(()=>{
   run.hidden=!queue?.items?.some(row=>row.status==='queued');
   run.disabled=dispatch?.running===true||run.dataset.pending==='true';
   run.title=dispatch?.ready?'Start the queued DFY batch now':'Copy a prompt to run the batch in Codex';
-  run.textContent=dispatch?.ready?'Run now':'Copy run prompt';
-  dialog.querySelector('[data-batch-status]').textContent=dispatch?.ready?'Tasks batch for 30 minutes from the first addition.':'Automatic launch starts after the connector tests pass. Scheduled checks continue while you set it up.';
+  dialog.querySelector('[data-batch-status]').textContent=dispatch?.ready?'Tasks batch for 30 minutes from the first addition.':'Automatic launch needs a connected Codex runner. Run now copies the batch prompt.';
   if(dispatch?.running||queue?.items?.some(row=>row.status==='running'&&!row.return_pending)){value.textContent='DFY job running';return;}
   if(dispatch?.failed){value.textContent='DFY launch needs attention.';return;}
-  if(!dispatch?.ready&&queue?.schedule?.next_at){
-   const slot=new Intl.DateTimeFormat(undefined,{weekday:'short',hour:'numeric',minute:'2-digit',
-    timeZone:queue.schedule.timezone,timeZoneName:'short'}).format(new Date(queue.schedule.next_at));
-   value.textContent='Next scheduled check '+slot;
-   return;
-  }
   if(!dispatch?.next_at){value.textContent='';return;}
   const seconds=Math.max(0,Math.ceil((Date.parse(dispatch.next_at)-Date.now())/1000));
   value.textContent=seconds?'Batch window ends in '+Math.floor(seconds/60)+'m '+(seconds%60)+'s':dispatch.ready?'Batch ready to start':'Batch ready';
@@ -110,10 +103,14 @@ globalThis.WorkbenchDelegation=(()=>{
   const info=card.querySelector('.demo-build-tooltip');
   if(info)info.textContent=button.title;
   const context=document.createElement('button');
-  context.className='quiet-button delegate-more';context.type='button';context.textContent='⌄';
+  context.className='quiet-button delegate-more';context.type='button';
+  context.innerHTML='<svg viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="m2.5 4.25 3.5 3.5 3.5-3.5"/></svg>';
   context.title='Add context to Do this for me';context.setAttribute('aria-label',context.title);
+  context.setAttribute('aria-haspopup','dialog');
   context.dataset.delegateContext=button.dataset.delegateId;
-  button.after(context);
+  const group=document.createElement('span');
+  group.className='card-delegate-group';
+  button.before(group);group.append(button,context);
   const issue=task.delegation_issue;
   if(issue){
    const alert=document.createElement('aside');alert.className='delegation-return';
@@ -132,7 +129,7 @@ globalThis.WorkbenchDelegation=(()=>{
   const tasks=new Map(cards.map(row=>[row.task_id||row.id,row]));
   for(const card of document.querySelectorAll('[data-task-card]')){
    const task=tasks.get(card.dataset.taskCard);
-   if(task&&!task.waiting&&!card.querySelector('[data-delegate-id]'))addControl(card,task);
+   if(task&&!task.waiting&&task.delegation_form?.action!=='calendar_invite'&&!card.querySelector('[data-delegate-id]'))addControl(card,task);
   }
   for(const panel of document.querySelectorAll('#external-panel,#internal-panel')){
    let button=panel.querySelector('[data-open-delegation]');
@@ -169,7 +166,7 @@ globalThis.WorkbenchDelegation=(()=>{
   const task=[...current.morning_plan.priorities,...current.morning_plan.internal].find(r=>(r.task_id||r.id)===id);
   const body={action:'queue',task_id:id};
   if(!task){button.disabled=false;return;}
-  if(directDraft(task,card))body.slack_text=draftText(card);
+  if(directDraft(task,card))body.slack_text=WorkbenchReplies.slackMarkup(draftText(card));
   const agenda=card.querySelector('[data-demo-agenda]');
   if(agenda)body.flow=agenda.value.split('\n').map(line=>line.trim()).filter(Boolean);
   if(button.hasAttribute('data-delegate-context')){

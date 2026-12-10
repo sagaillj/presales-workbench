@@ -51,6 +51,10 @@ def record(folder, ident, run, action, evidence):
                 return {'can_submit': False, 'previous': previous}
             if any(evidence.get(field) != approval['target'][field] for field in ('team', 'conversation')):
                 raise ValueError('Reverify the exact Slack workspace and recipient DM before sending.')
+            if any(other.get('status') == 'intent' and all(other.get('approval', {}).get('target', {}).get(field) == approval['target'][field]
+                       for field in ('team', 'conversation'))
+                   for other in receipts.values()):
+                return {'can_submit': False, 'reason': 'A prior send in this DM needs native readback.'}
             receipts[ident] = {'status': 'intent', 'approval': approval, 'at': datetime.now().astimezone().isoformat()}
             save(path, receipts)
             return {'can_submit': True}

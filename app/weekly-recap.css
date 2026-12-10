@@ -1,0 +1,27 @@
+.weekly-recap{box-sizing:border-box;margin:27px 0 15px;padding:16px;border:1px solid var(--line);border-radius:13px;background:var(--surface)}
+.weekly-recap[hidden]{display:none}
+.recap-heading{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:11px}
+.recap-heading h2{margin:0 0 4px;font-size:17px;color:var(--ink);letter-spacing:-.1px}
+.recap-heading p{margin:0;font-size:11px;color:var(--muted)}
+.recap-controls{display:flex;align-items:center;gap:7px;flex:none}
+.recap-controls button{width:28px;height:27px;padding:0;border:1px solid var(--line);border-radius:7px;background:transparent;color:var(--ink);font:600 18px/1 system-ui;cursor:pointer}
+.recap-controls button:disabled{opacity:.35;cursor:default}
+.recap-controls output{min-width:28px;text-align:center;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.recap-track{position:relative;display:flex;align-items:stretch;gap:11px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:thin;padding-block-end:10px;overscroll-behavior-inline:contain}
+.recap-card{box-sizing:border-box;flex:0 0 100%;min-width:0;scroll-snap-align:start;padding:8px;border:1px solid var(--line);border-radius:9px;background:color-mix(in srgb,var(--surface) 92%,var(--ink))}
+.recap-thumbnail{display:block;width:min(100%,650px);aspect-ratio:2.8;padding:0;overflow:hidden;border:0;border-radius:5px;background:#151820;cursor:zoom-in}
+.recap-thumbnail img{display:block;width:100%;height:100%;object-fit:contain}
+.recap-card h3{font-size:14px;line-height:1.35;margin:9px 2px 4px}
+.recap-card p{color:var(--detail);font-size:12px;line-height:1.45;margin:0 2px 3px}
+.recap-lightbox{width:min(920px,calc(100vw - 28px));max-height:89vh;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}
+.recap-lightbox::backdrop{background:#070b14bf}
+.recap-lightbox>div{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:8px}
+.recap-lightbox h3{margin:0;font-size:15px}
+.recap-lightbox img{display:block;max-width:100%;max-height:calc(89vh - 70px);margin:auto;object-fit:contain}
+@media(max-width:540px){
+ .weekly-recap{padding:11px}
+ .recap-card{flex-basis:100%}
+}
+
+.recap-actions,.recap-archived>div{display:flex;align-items:center;justify-content:flex-end;gap:7px}.recap-archived>div{justify-content:space-between;padding:8px 0;border-block-end:1px solid var(--line)}
+.recap-actions>.done-button{background:var(--orange);border-color:var(--orange);color:var(--on-orange,#19232a);font-weight:700}

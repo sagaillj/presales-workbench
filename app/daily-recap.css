@@ -1,0 +1,22 @@
+.daily-recap-launch{width:100%;display:flex;gap:10px;align-items:center;text-align:left;background:color-mix(in srgb,var(--teal) 7%,var(--surface,var(--paper)));color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:8px 12px;font-size:13px;font-weight:650;margin:0 0 10px}
+.daily-recap-launch small{font-size:11px;font-weight:450;color:var(--muted)}
+.daily-recap-chevron{margin-left:auto;color:var(--teal);font-size:18px;line-height:1}
+.daily-recap-launch:hover{border-color:var(--teal)}
+.daily-recap-dialog{margin:auto;width:min(630px,calc(100vw - 24px));max-height:calc(100dvh - 36px);padding:22px;border:1px solid var(--line);border-radius:16px;background:var(--surface,var(--paper));color:var(--ink);overflow:auto}
+.daily-recap-dialog::backdrop{background:rgb(0 0 0 / .65)}
+.daily-recap-dialog header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:15px;gap:12px}
+.daily-recap-dialog h2{margin:0;font-size:22px;line-height:1.2}
+.daily-recap-date,.daily-recap-note{margin:0;color:var(--muted);font-size:11px}
+.daily-recap-note{margin-top:12px}
+.daily-recap-close{border:1px solid var(--line);border-radius:8px;min-width:30px;min-height:30px;background:transparent;color:var(--ink);line-height:1}
+.daily-recap-cards{display:grid;gap:8px}
+.daily-recap-card{border:1px solid var(--line);border-left:3px solid var(--teal);border-radius:9px;padding:12px 14px;background:var(--paper)}
+.daily-recap-card h3{margin:0 0 4px;font-size:15px}
+.daily-recap-card p{font-size:13px;line-height:1.45;margin:0}
+.daily-recap-links{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font-size:11px}
+.daily-recap-links a{color:var(--teal)}
+.screen-utility .manager-mode-link{display:grid;place-items:center;order:2;width:39px;height:39px;border:1px solid var(--line);border-radius:10px;background:var(--surface,var(--paper));color:var(--muted);padding:7px;text-decoration:none}
+.screen-utility .manager-mode-link svg{width:20px;height:20px}
+.screen-utility .manager-mode-link:hover,.screen-utility .manager-mode-link:focus-visible{color:var(--teal);border-color:var(--teal)}
+@media(max-width:1420px){.screen-utility .manager-mode-link{width:35px;height:35px}}
+@media(min-width:1290px) and (max-width:1420px){.screen-utility{flex-direction:column}}

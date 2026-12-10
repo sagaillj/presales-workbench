@@ -21,9 +21,11 @@ ROOT=Path(__file__).resolve().parent
 sys.path.insert(0,str(ROOT/'app'))
 import local_changes, call_capture, automation_preferences, feature_execution
 import live_activity, outreach_groups, slack_draft, task_freshness, task_references
-import delegation_queue, delegation_slack
+import delegation_queue, delegation_slack, delegation_inputs, workbench_intros
 from delegation_dispatch import Dispatcher
 from dfy_runner import Runner, verified_settings
+import weekly_recap
+import daily_recap
 import onboarding
 import orientation
 from compensation import catalog_payload, preset_from_verified_profile
@@ -46,7 +48,7 @@ if (ROOT/'VERSION').exists():
 from card_order import update_order
 from task_archive import apply_archive, archive_state, project_archive, ArchiveConflict
 ALLOWED_DIRS={'.agents','.claude','app','automations','docs','examples','scripts'}
-ALLOWED_FILES={'workbench.py','README.md','START-HERE.html','START-HERE.txt','AGENTS.md','CLAUDE.md','profile.example.json','.gitignore','Start Workbench.command','Start Workbench.cmd','VERSION','RELEASE-NOTES.md','BUNDLE-MANIFEST.json','PACKAGE-REPORT.json','SETUP-PROMPT.txt','USAGE-TERMS.md'}
+ALLOWED_FILES={'workbench.py','README.md','START-HERE.html','START-HERE.txt','AGENTS.md','CLAUDE.md','profile.example.json','.gitignore','Start Workbench.command','Start Workbench.cmd','Start Leadership Pilot.command','VERSION','RELEASE-NOTES.md','BUNDLE-MANIFEST.json','PACKAGE-REPORT.json','SETUP-PROMPT.txt','USAGE-TERMS.md'}
 STATE_KEYS={'demo_requests','demo_calendar','task_briefs','date','updated_at','queue','tasks','internal_work','calls','changes','notes','roster','sms_brief','communications','coaching','morning_plan','snapshot','metric_insights','workbench_calendar','weekly_suggestions','source_limits','prep_links','product_roadblocks','email_review','intake','task_history'}
 LIST_KEYS={'demo_requests':'id','items':'id','tasks':'id','internal_work':'id','calls':'call_id','changes':'id','notes':'id','roster':'id','priorities':'task_id','deal_work':'task_id','first_touchpoints':'task_id','internal':'id','feedback':'id','evidence':'id','focus':'id','qci_goals':'id','weekly_reviews':'id','schedule':'id','feed':'id','bundles':'id','roadblocks':'id'}
 
@@ -154,6 +156,8 @@ class Store:
             task_freshness.project(self.folder,state)
             outreach_groups.project(state)
             state=demo_preparation.project_tasks(self.folder,state)
+            if self.mode == 'personal':
+                workbench_intros.project(self.folder,state)
             references=task_references.assign(self.folder,state['morning_plan'])
             state['task_references']={key:references[key]['code'] for key in catalog(state) if key in references}
             if self.mode == 'personal':
@@ -189,15 +193,16 @@ class Store:
             progress = state['progress']['tasks'].get(ident, {})
             if progress.get('done') or progress.get('archived'):
                 raise ValueError('This task is no longer active.')
-            context = body.get('context', '')
-            if not isinstance(context, str) or len(context) > 1600:
-                raise ValueError('Keep extra context under 1,600 characters.')
+            context, approval, _ = delegation_inputs.resolve(task, body)
             title = task.get('title') or task.get('label') or ident
             saved = {key: task[key] for key in ('title', 'why', 'short_action', 'recommendation', 'done_when',
                                                 'link', 'source_url', 'deal_url', 'deal_id', 'task_ids') if key in task}
             prompt = 'Resolve this exact Workbench task using current source evidence and its permitted scope.'
-            approval = None
-            if 'slack_text' in body:
+            if approval and approval['type'] == 'calendar_invite':
+                prompt = ('Recheck both calendars and use only the exact approved 30-minute slot. '
+                          'Verify any existing invite or Slack send before attempting a write. '
+                          'When a Slack draft is attached, verify the Slack send before inviting.')
+            elif 'slack_text' in body:
                 approval = delegation_slack.approval_for(state, task, body)
                 prompt = 'Recheck the exact recipient and current need, then send only this approved Slack draft.'
             if task.get('demo_build'):
@@ -212,6 +217,8 @@ class Store:
     def project_demo_tasks(self,state,progress):
         state['progress']=progress
         state['profile']=read_json(self.profile_path,self.profile)
+        if self.mode == 'personal':
+            workbench_intros.project(self.folder,state)
         return demo_preparation.project_tasks(self.folder,state)
     def sync_review_recovery(self):
         """Ingest only actual saved review receipts. Reads/polls never send or repair."""
@@ -446,9 +453,24 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             store=self.selected_store()
             if store.mode!='personal':return self.send(404,{'error':'Personal Workbench required'})
             return self.send(200,store.dfy_dashboard(read_json(store.progress_path)))
-        if route=='/api/live-activity':
+        if route.startswith('/intro-calendar-crop/'):
             store=self.selected_store()
-            return self.send(200,live_activity.status(store.folder,dfy_started_at=store.dfy.active_since))
+            asset=workbench_intros.crop_asset(store.folder,route.removeprefix('/intro-calendar-crop/'))
+            if asset:return self.send(200,asset.read_bytes(),'image/jpeg')
+            return self.send(404,{'error':'Calendar image unavailable'})
+        if route=='/api/workbench-recap':
+            return self.send(200,weekly_recap.latest(self.selected_store().folder))
+        if route=='/api/daily-recap':
+            store=self.selected_store()
+            if store.mode!='personal':return self.send(200,None)
+            profile=read_json(store.profile_path,store.profile)
+            zone=profile.get('organization',{}).get('timezone') or 'UTC'
+            return self.send(200,daily_recap.latest_execution(store.folder,zone))
+        if route.startswith('/workbench-recap/'):
+            asset=weekly_recap.image_asset(self.selected_store().folder,route.removeprefix('/workbench-recap/'))
+            if asset:return self.send(200,asset.read_bytes(),'image/webp' if asset.suffix=='.webp' else 'image/png')
+            return self.send(404,{'error':'Recap image unavailable'})
+        if route=='/api/live-activity':return self.send(200,live_activity.status(self.selected_store().folder))
         if route=='/api/codex-usage':return self.send(200,codex_usage.summary(self.selected_store().folder,week=parse_qs(urlsplit(self.path).query).get('week',[None])[0],zone=read_json(self.server.store.profile_path,self.server.store.profile).get('organization',{}).get('timezone') or 'UTC'))
         if route=='/api/demo-preparation':
             try:
@@ -495,8 +517,10 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             if derived:profile=deepcopy(profile);profile['compensation']=derived
             return self.send(200,{'profile':profile,'compensation_catalog':catalog,'handoff':onboarding.handoff(profile),'orientation_status':orientation.orientation_status(profile),'schedule_status':orientation.schedule_status(profile)})
         files={'/cadence-settings.js':('app/cadence-settings.js','text/javascript'),'/cadence-settings.css':('app/cadence-settings.css','text/css'),'/demo-prep-settings.js':('app/demo-prep-settings.js','text/javascript'),'/demo-prep-settings.css':('app/demo-prep-settings.css','text/css'),'/reply-links.js':('app/reply-links.js','text/javascript'),'/reply-cards.css':('app/reply-cards.css','text/css'),'/branding/slack-icon.svg':('app/branding/slack-icon.svg','image/svg+xml'),'/branding/gmail-icon.svg':('app/branding/gmail-icon.svg','image/svg+xml'),'/card-order.js':('app/card-order.js','text/javascript'),'/':('app/index.html','text/html; charset=utf-8'),'/completion.js':('app/completion.js','text/javascript'),'/favicon.svg':('app/favicon.svg','image/svg+xml'),'/favicon.ico':('app/favicon.svg','image/svg+xml'),'/branding/hubspot-sprocket.svg':('app/branding/hubspot-sprocket.svg','image/svg+xml'),'/branding/workbench-hammock.png':('app/branding/workbench-hammock.png','image/png')}
-        for asset in ['sprocket-spin.js','delegation.js','delegation.css','compact-work.css','compact-work.js','live-activity.js','live-activity.css','adoption-reporting.js','demo-preparation.js','demo-preparation.css','task-archive.js','task-archive.css','metrics-focus.js','metrics-focus.css','coaching-focus.js','coaching-focus.css','header-details.js','workbench-updates.js','insight-views.js','insight-views.css','header-variants.css','appearance.js','product-feedback.js','product-feedback.css','presentation.js','automation-settings.js','automation-settings.css','local-changes.js','review-recovery.js','review-recovery.css','operations.js','operations.css','usage-reporting.js','career-opportunities.js','workbench-navigation.js','workbench-navigation.css','header-month.js','header-month.css','codex-usage.js']:
+        for asset in ['sprocket-spin.js','task-card-actions.js','task-card-actions.css','intro-cards.js','intro-cards.css','weekly-recap.js','weekly-recap.css','daily-recap.js','daily-recap.css','delegation.js','delegation.css','compact-work.css','compact-work.js','live-activity.js','live-activity.css','adoption-reporting.js','demo-preparation.js','demo-preparation.css','task-archive.js','task-archive.css','metrics-focus.js','metrics-focus.css','coaching-focus.js','coaching-focus.css','header-details.js','workbench-updates.js','insight-views.js','insight-views.css','header-variants.css','appearance.js','product-feedback.js','product-feedback.css','presentation.js','automation-settings.js','automation-settings.css','local-changes.js','review-recovery.js','review-recovery.css','operations.js','operations.css','usage-reporting.js','career-opportunities.js','workbench-navigation.js','workbench-navigation.css','header-month.js','header-month.css','codex-usage.js']:
             files['/'+asset]=('app/'+asset,'text/javascript; charset=utf-8' if asset.endswith('.js') else 'text/css; charset=utf-8')
+        files['/branding/openai-blossom-white.svg']=('app/branding/openai-blossom-white.svg','image/svg+xml')
+        files['/branding/gong-icon.png']=('app/branding/gong-icon.png','image/png')
         files['/branding/lexend-deca.ttf']=('app/branding/lexend-deca.ttf','font/ttf')
         if route in files:
             file,mime=files[route];return self.send(200,(self.server.store.root/file).read_bytes(),mime)
@@ -586,6 +610,11 @@ def main():
     parser=argparse.ArgumentParser(description='Local Workbench with accepted aggregate reporting; no CRM or message transport')
     commands=parser.add_subparsers(dest='command')
     serve=commands.add_parser('serve');serve.add_argument('--port',type=int,default=8781);serve.add_argument('--mode',choices=['demo','personal']);serve.add_argument('--open',action='store_true')
+    if (ROOT/'app/leadership_pilot.py').is_file():
+        leadership=commands.add_parser('leadership',help='Open the local read-only leadership pilot')
+        leadership.add_argument('--port',type=int,default=8785)
+        leadership.add_argument('--open',action='store_true')
+        leadership.add_argument('--sample-only',action='store_true')
     commands.add_parser('doctor')
     commands.add_parser('setup-status')
     commands.add_parser('discover-capture')
@@ -596,6 +625,11 @@ def main():
         receipt_command=commands.add_parser(command);receipt_command.add_argument('receipt',help='Assistant-only source or native scheduler readback receipt');receipt_command.add_argument('--mode',choices=['personal'],default='personal')
     export=commands.add_parser('export');export.add_argument('destination')
     args=parser.parse_args()
+    if args.command=='leadership':
+        import leadership_pilot
+        leadership_pilot.serve(ROOT,port=args.port,open_browser=args.open,sample_only=args.sample_only)
+        return
+
     if args.command=='export':print(export_bundle(ROOT,args.destination));return
     if args.command=='discover-capture':print(json.dumps(call_capture.discover(),indent=2));return
     if args.command=='capture-changes':print(json.dumps(local_changes.capture(ROOT),indent=2));return
@@ -614,15 +648,14 @@ def main():
     if args.command=='record-schedule':print(json.dumps(store.record_schedule(read_json(Path(args.receipt)))));return
     if args.command=='import':print(json.dumps(store.import_packet(read_json(Path(args.packet)))));return
     server=ThreadingHTTPServer(('127.0.0.1',getattr(args,'port',8781)),Handler);server.store=store
+    if store.mode=='personal':store.dfy.start()
     if store.mode=='personal':adoption_reporting.observe_start(store.folder)
     if store.mode=='personal':codex_usage.start_worker(store.folder)
     if store.mode=='personal':usage_reporting.start_worker(store.folder,usage_config,lambda:read_json(store.progress_path,{}),(ROOT/'VERSION').read_text().strip(),lambda:read_json(store.profile_path,store.profile).get('organization',{}).get('timezone') or 'UTC')
     url=f'http://127.0.0.1:{server.server_address[1]}' ;print('Workbench '+url,flush=True)
     if getattr(args,'open',False):webbrowser.open(url+'/?mode='+store.mode)
     try:
-        with runtime_lock.exclusive(ROOT/'workspace/.app-runtime.lock'):
-            if store.mode=='personal':store.dfy.start()
-            server.serve_forever()
+        with runtime_lock.exclusive(ROOT/'workspace/.app-runtime.lock'):server.serve_forever()
     except KeyboardInterrupt:pass
     finally:
         store.dfy.stop()

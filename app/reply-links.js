@@ -51,14 +51,75 @@
   const target=channelTarget({...draft,source_url:null,destination});
   return target.channel==='Slack'?target.href:null;
  }
+ function draftUrl(value){
+  try{
+   const url=new URL(value);
+   if(!['https:','http:'].includes(url.protocol)||url.username||url.password)return null;
+   return url.href.replace(/[|<>]/g,char=>encodeURIComponent(char));
+  }catch{return null}
+ }
+ function draftLinkParts(text){
+  const parts=[];
+  let start=0;
+  for(const match of text.matchAll(/\[((?:\\[\\\[\]]|[^\r\n\[\]\\])+)\]\(<([^<>\r\n]+)>\)/g)){
+   const href=draftUrl(match[2]);
+   if(!href)continue;
+   parts.push({text:text.slice(start,match.index)},{label:match[1].replace(/\\([\\\[\]])/g,'$1'),href});
+   start=match.index+match[0].length;
+  }
+  parts.push({text:text.slice(start)});
+  return parts;
+ }
+ function slackMarkup(text){
+  const parts=draftLinkParts(text);
+  if(!parts.some(part=>part.href))return text;
+  const escape=value=>value.replace(/[&<>]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[char]);
+  return parts.map(part=>part.href
+   ?'<'+escape(part.href)+'|'+escape(part.label).replaceAll('|','｜')+'>'
+   :escape(part.text)).join('');
+ }
+ function copySlackDraft(text,clipboard=root.navigator?.clipboard){
+  const parts=draftLinkParts(text);
+  if(!parts.some(part=>part.href))return clipboard.writeText(text);
+  const plain=parts.map(part=>part.href?part.label+' ('+part.href+')':part.text).join('');
+  if(!clipboard.write||!root.ClipboardItem)return clipboard.writeText(plain);
+  const html=parts.map(part=>part.href?'<a href="'+esc(part.href)+'">'+esc(part.label)+'</a>':esc(part.text).replace(/\r?\n/g,'<br>')).join('');
+  return clipboard.write([new root.ClipboardItem({
+   'text/plain':new Blob([plain],{type:'text/plain'}),
+   'text/html':new Blob(['<div>'+html+'</div>'],{type:'text/html'})
+  })]);
+ }
+ function installDraftLinks(document,notify){
+  document.addEventListener('keydown',event=>{
+   const editor=event.target.closest('textarea[data-slack-link-editor]');
+   if(!editor||!(event.metaKey||event.ctrlKey)||event.altKey||event.shiftKey||event.key.toLowerCase()!=='k')return;
+   const {selectionStart:start,selectionEnd:end}=editor;
+   if(start===end)return;
+   event.preventDefault();
+   const selected=editor.value.slice(start,end);
+   if(/[\r\n]/.test(selected)){notify('Select a single line to add a Slack link.');return;}
+   const prior=draftLinkParts(selected);
+   const existing=prior.length===3&&!prior[0].text&&!prior[2].text?prior[1]:null;
+   const entered=root.prompt('Link URL',existing?.href||'https://');
+   if(entered===null)return;
+   const url=draftUrl(entered.trim());
+   if(!url){notify('Enter a valid http or https URL.');return;}
+   const label=(existing?.label||selected).replace(/[\\\[\]]/g,char=>'\\'+char);
+   const link='['+label+'](<'+url+'>)';
+   if(editor.maxLength>=0&&editor.value.length-(end-start)+link.length>editor.maxLength){notify('This link would make the draft too long.');return;}
+   editor.setRangeText(link,start,end,'select');
+   editor.dispatchEvent(new Event('input',{bubbles:true}));
+   notify('Link added to Slack draft');
+  });
+ }
  async function handoffSlack({href,text,copy,open,prepare}){
   if(!/^slack:\/\/(channel|user)\?team=[TE][A-Z0-9]+&id=[UCDG][A-Z0-9]+$/.test(href||'')&&!slackWeb(href))throw Error('Slack destination unavailable');
   if(!text.trim())throw Error('Draft is empty');
-  const state=prepare?await prepare(text):'manual';
+  const state=prepare&&!draftLinkParts(text).some(part=>part.href)?await prepare(text):'manual';
   if(!['manual','manual_opened','permission_required'].includes(state))return state;
   await copy(text);
   if(state!=='manual_opened')open(href);
   return state==='permission_required'?'permission_required':'clipboard';
  }
- const api={copyIcon,slackWeb,slackConversation,gmailCompose,channelTarget,channelLink,label,intakeDraft,draftText,saveDraftText,slackHandoffTarget,handoffSlack};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.WorkbenchReplies=api;
+ const api={copyIcon,slackWeb,slackConversation,gmailCompose,channelTarget,channelLink,label,intakeDraft,draftText,saveDraftText,slackHandoffTarget,handoffSlack,copySlackDraft,slackMarkup,installDraftLinks};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.WorkbenchReplies=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

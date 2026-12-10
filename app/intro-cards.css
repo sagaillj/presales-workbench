@@ -1,0 +1,26 @@
+.intro-picker{display:grid;grid-template-columns:minmax(0,1.26fr) minmax(0,1fr);gap:8px 18px;align-items:start;margin-bottom:8px}
+.workspace .intro-brief{max-width:none}
+.intro-picker fieldset{min-width:0;margin:0;padding:0;border:0}
+.intro-picker legend{font-size:12px;font-weight:700;padding:0;margin-bottom:6px}
+.intro-time-option{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin-bottom:5px;padding:4px 6px 4px 9px;border:1px solid var(--line);border-radius:7px}
+.intro-time-option:has(input:checked){border-color:var(--teal);background:color-mix(in srgb,var(--teal) 10%,var(--surface))}
+.intro-time-option label{display:flex;align-items:center;gap:7px;font-size:12px;cursor:pointer}
+.intro-time-option input{flex:none}
+.intro-calendar-icon{display:grid;place-items:center;width:29px;height:28px;padding:0}
+.intro-calendar-icon svg{width:13px;height:13px}
+.intro-message .reply-footer{justify-content:flex-end}
+.intro-picker>:is(.intro-extra,.intro-error){grid-column:1/-1}
+.intro-extra textarea{display:block;box-sizing:border-box;width:100%}
+.intro-picker [hidden]{display:none}
+.intro-calendar-dialog{box-sizing:border-box;width:min(1500px,calc(100% - 28px));max-width:none;max-height:calc(100dvh - 28px);color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.intro-calendar-dialog::backdrop{background:#000a}
+.intro-calendar-dialog header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:5px}
+.intro-calendar-dialog h3{margin:0;font-size:14px}
+.intro-image-viewer{overflow:auto}
+.intro-image-viewer[data-zoomed]>*{min-width:148%}
+.intro-image-columns{display:grid;grid-template-columns:var(--intro-calendar-divider,50%) 1fr;font-size:11px}
+.intro-image-columns span{padding:4px 10px}
+.intro-calendar-shot{position:relative}
+.intro-calendar-shot img{display:block;width:100%;height:auto}
+.intro-calendar-highlight{position:absolute;inset:var(--intro-calendar-top) 0 auto var(--intro-calendar-left);height:var(--intro-calendar-height);border-block:2px solid #ebc2ff;background:#b24ce455}
+@media(max-width:720px){.intro-picker{grid-template-columns:minmax(0,1fr)}}

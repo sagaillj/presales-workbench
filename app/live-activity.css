@@ -1,21 +1,96 @@
-.wordmark{position:relative}
-.workbench-activity{position:absolute;right:-18px;top:0;z-index:4;line-height:1}
-.workbench-activity[hidden]{display:none}
-.workbench-activity>button{display:grid;place-items:center;width:18px;height:18px;padding:0;border:0;border-radius:5px;background:transparent;color:var(--teal);cursor:pointer}
-.activity-mark{position:relative;display:block;width:13px;height:13px;color:var(--teal)}
-.activity-mark::before,.activity-mark::after{position:absolute;content:""}
-.activity-mark[data-style="orbit"]::before{inset:0;border:1px solid currentColor;border-inline-end-color:transparent;border-radius:50%;box-shadow:0 0 5px color-mix(in srgb,currentColor 35%,transparent);animation:wb-orbit 1.2s linear infinite}
-.activity-mark[data-style="orbit"]::after{inset:5px;border-radius:50%;background:currentColor}
-.activity-mark[data-style="pulse"]::before{inset:3px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor;animation:wb-pulse 1.7s ease-in-out infinite}
-.activity-mark[data-style="scan"]::before{inset:5px 0;border-radius:3px;background:color-mix(in srgb,currentColor 25%,transparent)}
-.activity-mark[data-style="scan"]::after{inset:5px 0;width:5px;border-radius:3px;background:currentColor;box-shadow:0 0 7px currentColor;animation:wb-scan 1.5s ease-in-out infinite alternate}
-.workbench-activity .activity-popover{display:none;position:absolute;inset-block-start:21px;inset-inline-start:0;width:max-content;max-width:min(225px,calc(100vw - 28px));background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--ink);box-shadow:0 6px 20px #0005;font:500 12px/1.5 var(--ui-font,system-ui)}
-.workbench-activity:is(:hover,:focus-within) .activity-popover{display:block}
+.compact-header .header-brand:has(.activity-brandline){flex-wrap:wrap}
+.compact-header .activity-brandline{--signal:#5ef3cc;--cycle:10s;position:relative;display:flex;align-items:center;gap:5px;min-width:0;flex:none}
+.compact-header .activity-brandline[data-live-showing]{padding:11px 0 9px}
+.compact-header .activity-brandline .wordmark{flex:none}
+.compact-header .activity-brandline .wordmark>svg{display:block;width:5.198em;height:auto;overflow:visible;color:var(--ink)}
+.workbench-live-sign{position:relative;display:grid;grid-template-columns:minmax(100px,max-content) 64px minmax(54px,max-content);grid-template-rows:minmax(0,1fr);align-items:center;gap:4px;padding:0 7px;box-sizing:border-box;flex:none;height:42px;border:1px solid #3c5c60;border-radius:7px;background:radial-gradient(ellipse at 62% 50%,#143c4a,#080f1b 73%);color:var(--signal);box-shadow:inset 0 0 10px #0508127d}
+.workbench-live-sign[hidden]{display:none}
+.live-signal{display:block;width:100%;height:58px;overflow:visible;stroke-linecap:round;stroke-linejoin:round}
+.live-signal circle{vector-effect:non-scaling-stroke}
+.activity-job,.activity-runtime{color:#dcfff6;text-shadow:0 0 4px #56e7cf,0 0 8px #2ac6b4;font:750 15px/1.25 system-ui;text-align:center;white-space:nowrap}
+.activity-runtime{font-variant-numeric:tabular-nums;min-width:4ch}
+
+.activity-popover{display:none;position:absolute;z-index:12;top:calc(100% + 6px);right:0;white-space:normal;width:max-content;max-width:min(190px,55vw);padding:6px 9px;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px #0004;color:var(--ink);font:500 12px/1.45 system-ui;letter-spacing:normal}
+.workbench-live-sign:is(:hover,:focus) .activity-popover{display:block}
 .activity-popover span{display:block;color:var(--muted)}
-.activity-previews{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
-.activity-previews button{display:flex;gap:6px;align-items:center}
-.activity-previews button[aria-pressed="true"]{border-color:var(--teal)}
-@keyframes wb-orbit{to{transform:rotate(360deg)}}
-@keyframes wb-pulse{50%{opacity:.45;transform:scale(.8)}}
-@keyframes wb-scan{to{transform:translateX(8px)}}
-@media(prefers-reduced-motion:reduce){.activity-mark::before,.activity-mark::after{animation:none!important}}
+
+/* Wires trace from fixed sprocket terminals. Only the artwork rotates. */
+.workbench-sprocket{transform-box:view-box;transform-origin:1252.33370681px -265.40700869px}
+.wired-cables{position:absolute;z-index:2;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;visibility:hidden}
+[data-live-showing] .wired-cables{visibility:visible}
+.wired-cables path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.wired-line{stroke:#36968f;stroke-width:1.2;stroke-dasharray:100 105}
+[data-theme="light"] .wired-line{stroke:#177779}
+.wired-travel{opacity:0;stroke-width:2;stroke-dasharray:8 110}
+.wired-travel-forward{stroke:#a8fff0;filter:drop-shadow(0 0 2px #27e9c7)}
+.wired-travel-back{stroke:#ffbf91;filter:drop-shadow(0 0 2px #fa8259)}
+.wired-case{fill:#0b1220;stroke:#347381;stroke-width:1}
+.wired-halo{fill:none;stroke:#a1ffed;stroke-width:2;opacity:0}
+.wired-flywheel{fill:none;stroke:#79eace;stroke-width:1.5;stroke-dasharray:19 10 4 15;opacity:.8;transform-box:view-box;transform-origin:107px 22px}
+[data-live-showing] .workbench-sprocket{animation:wired-spin var(--cycle) linear infinite,wired-sprocket-pulse var(--cycle) ease-out infinite}
+[data-live-showing] .wired-line{animation:wired-connect var(--cycle) linear infinite}
+[data-live-showing] .wired-travel-forward{animation:wired-send var(--cycle) linear infinite}
+[data-live-showing] .wired-travel-back{animation:wired-return var(--cycle) linear infinite}
+[data-live-showing] .wired-halo{animation:wired-pod-pulse var(--cycle) ease-out infinite}
+[data-live-showing] .wired-flywheel{animation:wired-pod-turn 18s linear infinite}
+[data-live-showing] .activity-job{animation:wired-job-glow 3.8s ease-in-out infinite}
+[data-live-showing] .wired-pod{transform-box:view-box;transform-origin:107px 22px;animation:wired-pod-scale var(--cycle) ease-out infinite}
+.wired-cables g:nth-child(2) .wired-travel{animation-delay:120ms}
+.wired-cables g:nth-child(3) .wired-travel{animation-delay:240ms}
+@keyframes wired-spin{
+ 0%,2%{transform:rotate(0deg) scale(1)}
+ 34%,81%{transform:rotate(360deg) scale(1)}
+ 85%{transform:rotate(360deg) scale(1.08)}
+ 91%,100%{transform:rotate(360deg) scale(1)}
+}
+@keyframes wired-connect{
+ 0%,40%{opacity:0;stroke-dashoffset:100}
+ 43%{opacity:.5;stroke-dashoffset:100}
+ 59%,83%{opacity:.8;stroke-dashoffset:0}
+ 91%,100%{opacity:0;stroke-dashoffset:0}
+}
+@keyframes wired-send{
+ 0%,44%{opacity:0;stroke-dashoffset:8}
+ 45%{opacity:1;stroke-dashoffset:8}
+ 60%{opacity:1;stroke-dashoffset:-100}
+ 61%,100%{opacity:0;stroke-dashoffset:-100}
+}
+@keyframes wired-pod-pulse{
+ 0%,59%,70%,100%{opacity:0;filter:drop-shadow(0 0 0 transparent)}
+ 63%{opacity:1;filter:drop-shadow(0 0 6px #5fffe1)}
+ 67%{opacity:.65;filter:drop-shadow(0 0 3px #5fffe1)}
+}
+@keyframes wired-pod-scale{
+ 0%,59%,71%,100%{transform:scale(1)}
+ 63%{transform:scale(1.085)}
+}
+@keyframes wired-pod-turn{to{transform:rotate(1turn)}}
+@keyframes wired-job-glow{
+ 0%,100%{text-shadow:0 0 3px #56e7cf65,0 0 5px #2ac6b436}
+ 50%{text-shadow:0 0 5px #90ffeb,0 0 11px #2ac6b4}
+}
+@keyframes wired-return{
+ 0%,66%{opacity:0;stroke-dashoffset:-100}
+ 67%{opacity:1;stroke-dashoffset:-100}
+ 81%{opacity:1;stroke-dashoffset:8}
+ 82%,100%{opacity:0;stroke-dashoffset:8}
+}
+@keyframes wired-sprocket-pulse{
+ 0%,81%,91%,100%{filter:drop-shadow(0 0 0 transparent)}
+ 85%{filter:drop-shadow(0 0 84px #ff9966)}
+}
+@media(min-width:1051px){
+ .compact-header:has([data-live-showing]){grid-template-columns:max-content minmax(0,1fr)}
+}
+@media(max-width:620px){
+ .compact-header .header-brand:has(.activity-brandline){flex-wrap:wrap;align-items:center;row-gap:4px}
+ .compact-header .activity-brandline{flex-wrap:wrap}
+ .compact-header .activity-brandline .wordmark{font-size:clamp(16px,4.6vw,26px)}
+ .workbench-live-sign{height:34px;grid-template-columns:minmax(0,55px) 46px auto;padding-inline:3px;gap:2px}
+ .live-signal{height:45px}
+ .activity-job{font-size:11px;white-space:normal}
+ .activity-runtime{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){
+ [data-live-showing] :is(.workbench-sprocket,.wired-line,.wired-travel,.wired-halo,.wired-flywheel,.wired-pod,.activity-job){animation:none!important}
+}

@@ -51,4 +51,4 @@ does not inherit stale provider totals from an older schema 2 snapshot.
 
 Release verification includes Python/JavaScript interoperability, privacy, retry, receipt, consent and week-window checks. Run `python3 scripts/verify_usage_release.py` to verify the shipped capability and fresh-acceptance requirement without a source read or send.
 
-Daily windows are recorded at actual daily-start, daily-heartbeat and daily-finish. There is no initial history backfill. A first token/native observation is a baseline; only whole in-window intervals count. Heartbeat expiry is ten minutes, the hard cap six hours. Interrupted windows cannot absorb later manual work, and no verified window is unmeasured/null.
+Daily windows are recorded at actual daily-start, daily-heartbeat and daily-finish. There is no initial history backfill. A first token/native observation is a baseline; only whole in-window intervals count. Heartbeat expiry is ten minutes, the hard cap thirty minutes. Interrupted windows cannot absorb later manual work, and no verified window is unmeasured/null.

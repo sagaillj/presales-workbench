@@ -30,7 +30,7 @@ NATIVE_FIELDS = {'native_usd_micros': 'nativeUsageUsdMicros',
                  'estimated_credits_micros': 'estimatedUsageCreditsMicros'}
 MAX_BYTES = 8 * 1024 * 1024
 DAILY_TTL = timedelta(minutes=10)
-DAILY_MAX_DURATION = timedelta(hours=6)
+DAILY_MAX_DURATION = timedelta(minutes=30)
 MAX_LINE = 1024 * 1024
 _WORKERS = {}
 _WORKER_LOCK = threading.Lock()

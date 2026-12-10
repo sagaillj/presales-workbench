@@ -98,4 +98,8 @@ Save an evidence JSON file with `native_id`, `rrule`, `timezone`, and
 The batch panel shows the next verified scheduled job while the local runner is being tested. Finished items clear
 individually. Failed items return to Customer work or Internal work with the
 reason. A draft send requires its exact recipient and current text to be
-approved with the button. Existing daily and daytime schedules retain their cadence.
+approved with the button. The worker uses that approval for the exact send and
+honors the tool's required confirmations. It prefers the verified Slack plugin
+and other approved connectors. Independent checks can run in parallel under
+one coordinator, with same-target work and browser actions kept in order.
+Existing daily and daytime schedules retain their cadence.

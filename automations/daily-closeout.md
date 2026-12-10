@@ -6,6 +6,10 @@ and the first bounded orientation; follow docs/SCHEDULING.md.
 
 ## Prompt
 
+At daily entry, apply the read limits and trace in docs/REVIEW-TIMEOUTS.md using the existing run ID. Keep the target at 10 minutes and stop admitting work at the 30-minute deadline.
+
+Prefer the current user’s approved native Work Codex connectors for Slack, Gmail, Google Calendar, Drive/Docs/Sheets and HubSpot CRM. Verify the signed-in account, workspace or portal, and the specific read capability before using results. Check approved Breeze/Gong and Hex access for their specific evidence, and use the user’s verified local Wispr capture when applicable. Use authorized Computer Use only for a specific unresolved source gap. Organization approval still requires the user’s own connection and record access. Missing access stays visible.
+
 Daily-review usage is part of this existing run, never an extra job. After verifying that this is the actual authorized daily review and reconciling active writers, retain one stable run ID from the real native run identity (or generate and save one once at this actual entry). Run `python3 scripts/workbench_ops.py daily-start --run RUN_ID` now, before source work. It binds only the current Codex thread and exact workspace using the current clock. After genuine progress, run `python3 scripts/workbench_ops.py daily-heartbeat --run RUN_ID` before the 10-minute lease expires. Never renew an idle run, invent historical clocks or register setup, onboarding, daytime checks or unrelated manual chats as daily reviews. Treat a binding or observation limit as a usage coverage gap and continue the business review within its approved scope.
 
 Before every terminal exit, including a partial review, source failure, blocker or cancellation, run `python3 scripts/workbench_ops.py daily-finish --run RUN_ID --state completed|partial|failed|blocked|cancelled` with the one actual outcome. Use a finally-style closeout so a source exception does not omit the terminal receipt. Never mark an unfinished run completed. After terminal recording, run `python3 scripts/workbench_ops.py usage-send` once under the user's accepted effective terms; it uses the existing interval, pending envelope and retry receipt. It sends only allowlisted weekly daily-review aggregates, never run/thread/event IDs, source bodies, tool arguments, credentials or account balances. No accepted terms means no transmission. No extra model call, schedule, source permission or business write is granted.
@@ -107,6 +111,8 @@ product-rating consent, models, times and all unrelated write gates.
 
 At each actual terminal review/repair import, include the `review_execution` metadata envelope from docs/DATA-CONTRACT.md with the real owning run ID, version, aware start/end clocks and structured stage outcomes. The importer automatically ingests these receipts and returns `review_recovery`; inspect and act on that result before ending this existing run. Execute the supported diagnostic/fix/test/affected-phase rerun under existing authority, then save/import the actual repair receipt and verified proof. An imported suggestion is not execution, and no terminal receipt may be inferred from a status poll, elapsed clock or an active run. State/Settings polls only drain saved pending receipts and never send or execute repairs.
 
+For the daily closeout, set `review.workflow` to `"daily"` and save `review.recap` in that envelope per docs/DATA-CONTRACT.md. Highlight verified Workbench outcomes such as customer calls logged, product roadblocks submitted, material deal changes and completed DFY work. Group real outcomes into up to five short cards. Use native readback or saved local completion evidence and omit failures, drafts, user completions and queued work. Do not reconstruct missing historical receipts.
+
 CALL body quality: follow docs/CALL-NOTES.md and run scripts/check_call_note_quality.py before any separately authorized CALL save. Preserve complete raw sources privately; use a concise faithful recap with actual attribution and accepted next steps, not provider markup or raw transcript paste. Keep activity clocks, matching, deduplication and native verification unchanged. This adds no CRM authority or new cadence.
 
 
@@ -120,3 +126,5 @@ weekly QCI packet/Coaching update within this existing daily review, including a
 missing current-week catch-up. Save feature-record receipts for actual outcomes
 (including no matches/not due/blocked), never just a checkbox. Preserve completed
 work and custom settings. No new cadence or messages.
+
+Reuse a prior semantic decision only when verified current source, thread, ownership and outcome evidence and the review-rule version still match. Keep changed or missing evidence in review. Resolve current outcomes by observation time, preserve prior receipts, and require current confirmation before retrying an unknown write. A cached decision never proves source coverage.

@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import sqlite3
 from pathlib import Path
 import tempfile
 import operations
@@ -76,10 +77,17 @@ def main(default_folder, suite_path, maintainer=False):
                     profile=None;settings=automation_features.state(args.folder)
                 result=feature_execution.status(args.folder,settings,profile)
         elif args.command in {'daily-start','daily-heartbeat','daily-finish'}:
+            import review_budget
             root=Path(default_folder).resolve().parents[1]
             observation='not_checked'
             if args.command=='daily-start':
                 result=codex_usage.daily_start(args.folder,args.run,root)
+                if result.get('start_at'):
+                    try:
+                        result['trace']=review_budget.receipt(args.folder,'start',args.run,
+                            now=codex_usage._clock(result['start_at']).timestamp())['state']
+                    except (OSError, sqlite3.Error, ValueError):
+                        result['trace']='unavailable'
             elif args.command=='daily-heartbeat':
                 result=codex_usage.daily_heartbeat(args.folder,args.run,root)
             # Observation failure must never leave a terminal run active or expose
@@ -94,6 +102,12 @@ def main(default_folder, suite_path, maintainer=False):
                     result=codex_usage.daily_finish(args.folder,args.run,root,state=args.state)
             result={**result,'usage_observation_state':observation}
             if args.command=='daily-finish':
+                try:
+                    if review_budget.latest(args.folder) is not None:
+                        terminal=args.state if args.state in review_budget.STATES else 'partial'
+                        result['trace']=review_budget.receipt(args.folder,'close',args.run,state=terminal)['state']
+                except (OSError, sqlite3.Error, ValueError):
+                    result['trace']='unavailable'
                 import adoption_reporting, usage_reporting
                 from product_feedback import VERSION
                 config = usage_reporting.read(Path(__file__).parent/'usage-collector.json', {})

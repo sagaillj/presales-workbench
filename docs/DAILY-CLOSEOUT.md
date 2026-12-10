@@ -1,5 +1,7 @@
 # Daily closeout
 
+Use [Daily-review time limits and trace](REVIEW-TIMEOUTS.md) for the current daily run, including terminal partial closeout.
+
 Follow ONBOARDING.md for the first bounded orientation. Run this recurring workflow only after the current user explicitly approved its read-only scope and upkeep; a profile flag alone is not authorization. Reuse the light-check receipts and checkpoints instead of repeating unchanged source reads. Run only when the relevant workflow is enabled in workspace/profile.json and its required sources are approved. Report skipped or inaccessible sources without silently expanding scope.
 For actual daily-review execution, begin the current-clock daily-start / real-progress daily-heartbeat / finally-style daily-finish contract in CODEX-USAGE.md, preserving one stable actual run ID. Initial onboarding and setup audits do not register daily windows. Record the real terminal state on all exit paths, then usage-send once under the effective accepted terms. A usage-source gap does not stop the approved business review.
 
@@ -20,6 +22,8 @@ Immediately after each new or changed business-call transcript and matched CALL,
 Reconcile completed work before suggesting more. Preserve user edits, original added dates, accepted prep and saved completion. Copying a draft or checking a box is not proof it was sent, that a presentation happened, or that the customer accepted the technical scope. New follow-through on a completed action gets a new phase ID.
 
 Publish a small source-backed import packet and a short closeout: useful work prepared, verified calls/changes, next workday priorities, internal commitments and material coverage gaps. Use DATA-CONTRACT.md. Capture new feedback for Friday without performing another daily call-scoring exercise. Keep reruns incremental; no useful change should not produce duplicate tasks or a new journal chore.
+
+Prefer the current user’s approved native Work Codex connectors for Slack, Gmail, Google Calendar, Drive/Docs/Sheets and HubSpot CRM. Verify the signed-in account, workspace or portal, and the specific read capability before using results. Check approved Breeze/Gong and Hex access for their specific evidence, and use the user’s verified local Wispr capture when applicable. Use authorized Computer Use only for a specific unresolved source gap. Organization approval still requires the user’s own connection and record access. Missing access stays visible.
 
 ## Action presentation
 
@@ -92,6 +96,8 @@ Optional body-free technical reporting: follow docs/TECHNICAL-FAILURE-REPORTS.md
 
 At each actual terminal review/repair import, include the `review_execution` metadata envelope from docs/DATA-CONTRACT.md with the real owning run ID, version, aware start/end clocks and structured stage outcomes. The importer automatically ingests these receipts and returns `review_recovery`; inspect and act on that result before ending this existing run. Execute the supported diagnostic/fix/test/affected-phase rerun under existing authority, then save/import the actual repair receipt and verified proof. An imported suggestion is not execution, and no terminal receipt may be inferred from a status poll, elapsed clock or an active run. State/Settings polls only drain saved pending receipts and never send or execute repairs.
 
+For daily reviews, record verified outcomes in the local Daily recap with `review.workflow: "daily"` and `review.recap` as documented in DATA-CONTRACT.md. Include calls logged, product roadblocks submitted, and DFY work completed when supported by saved evidence.
+
 For local review health and actual phase receipts follow [OPERATIONS.md](OPERATIONS.md). Starts, real-progress heartbeats and terminal outcomes supplement existing source/recovery guards. Setup actions record local content-free runtime outcomes automatically. Usage exports require a separate explicit user sharing decision and create no background reporting.
 
 
@@ -111,3 +117,31 @@ work and custom settings. No new cadence or messages.
 Run `python3 scripts/task_recheck.py due` during the existing closeout. Because it uses the original creation or recorded addition clock, an unchanged card becomes due after 24 hours and again 24 hours after a verified recheck. Reuse current evidence from the delta where it covers the exact task, then read only the remaining task's current CRM assignment or latest conversation. Retain the stable task ID and original dates. Refresh the saved recommendation and source-bound wording through the normal import when the ask remains relevant. A reply that says the rep will reach out when ready is a waiting item. If a rep confirms no help is needed or the deal was reassigned, record the decisive source and retire the task.
 
 Save verified outcomes with `python3 scripts/task_recheck.py record <local-evidence.json>`. This takes a JSON array of objects with `task_id`, `decision` (`current`, `obsolete` or `source_unavailable`), `checked_at` (an ISO timestamp with timezone), `source` and `reason`. A source gap leaves the task due. Never retire work from absence alone. On rerun, start at each source's verified checkpoint and keep unresolved ranges open.
+
+### Internal introductions
+
+When a manager conversation contains a specific accepted request to book an
+introduction, use the approved calendar and Slack sources to identify the
+colleague and verify their internal work address. Create the card with
+`python3 scripts/do_for_me.py capture-intro --evidence FILE`. The private JSON
+contains `name`, `email`, `identity_source` and `source` with the exact `id`,
+`speaker`, `quote`, zoned `at` and optional secure `url` and `meeting_label`.
+Supply current `availability` only when the verified organizer and attendee
+have bounded calendar coverage. It contains `organizer`, `attendee`, `start`,
+`end`, `checked_at`, both participant busy arrays (`organizer_busy` and
+`attendee_busy`) and optional `organizer_events`. Every busy interval has an
+exact zoned `start` and `end`. Organizer events also have a title. Record a
+specific `availability_blocker` when the source cannot establish availability.
+
+For a source-backed Slack draft, supply `outreach` with `email`, `workspace`,
+`verified_by` and `body`. For the manual Slack shortcut, include a verified
+`slack_profile` containing that same workspace as `team_id` and the exact
+`member_id`. Keep optional native calendar crops in the local
+`workspace/personal/intro-calendar-crops/` directory. Its `index.json` binds
+the recipient email and exact offered ISO start to a local JPEG filename and
+the native frame geometry (`width`, `height`, `start_x`, `start_y`,
+`slot_height` and `divider`). Keep neighboring meeting details private.
+Preparation creates a local card only. A booking needs the user's selection,
+the installed runner and its approved sources.
+
+Reuse a prior semantic decision only when verified current source, thread, ownership and outcome evidence and the review-rule version still match. Keep changed or missing evidence in review. Resolve current outcomes by observation time, preserve prior receipts, and require current confirmation before retrying an unknown write. A cached decision never proves source coverage.

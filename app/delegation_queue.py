@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 
 from usage_reporting import edit_lock, read, save
 from delegation_slack import verified as slack_verified
+from workbench_intros import booking_verified
 
 
 FILE = 'do-for-me-batch.json'
@@ -58,7 +59,10 @@ def require_action_readback(folder, ident):
             continue
         if row['status'] == 'cancelled':
             continue
-        if approval['type'] != 'slack_outreach' or not slack_verified(folder, key, approval):
+        if approval['type'] == 'calendar_invite':
+            if not booking_verified(folder, key, approval):
+                raise ValueError('Verify the exact calendar invitation and any approved Slack draft before completing the task.')
+        elif approval['type'] != 'slack_outreach' or not slack_verified(folder, key, approval):
             raise ValueError('Verify the exact Slack send before marking this delegated draft complete.')
 
 

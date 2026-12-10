@@ -5,6 +5,8 @@ import json
 import sqlite3
 
 from codex_usage import DB_NAME, DAILY_TTL
+from delegation_queue import public
+from usage_reporting import read
 
 LABELS = {'review': 'Reviewing work', 'discovery': 'Finding conversations',
           'read': 'Checking Slack', 'reconcile': 'Reconciling actions',
@@ -23,22 +25,31 @@ def rows(path, query, params):
         return []
 
 
-def status(folder, now=None, *, dfy_started_at=None):
+def status(folder, now=None):
     now = now or datetime.now(timezone.utc)
     point = now.isoformat()
     active = rows(folder / DB_NAME,
-                  "SELECT 1 FROM daily_runs WHERE state='active' AND start_at<=? AND expires_at>? LIMIT 1",
+                  "SELECT start_at FROM daily_runs WHERE state='active' AND start_at<=? AND expires_at>? ORDER BY start_at DESC LIMIT 1",
                   (point, point))
     updates = ['Daily review in progress'] if active else []
+    kind, started = ('Daily Review', active[0][0]) if active else (None, None)
+    in_progress = [row for row in public(folder, read(folder/'progress.json', {}), now)['items']
+                   if row['status'] == 'running' and not row.get('return_pending')]
+    if in_progress:
+        updates.append('Checking the Do for me batch')
+        if not kind:
+            kind = 'Do for me check'
+            starts = [row['started_at'] for row in in_progress if row.get('started_at')]
+            started = min(starts, default=None)
     operations = rows(folder / 'operations.sqlite3', """
-        SELECT latest.payload FROM events AS latest
+        SELECT latest.payload, (SELECT min(first.at) FROM events AS first WHERE first.attempt=latest.attempt) FROM events AS latest
         WHERE latest.at >= ? AND latest.at <= ?
         AND NOT EXISTS (SELECT 1 FROM events AS later WHERE later.attempt=latest.attempt
                         AND later.at<=? AND (later.at>latest.at OR
                             (later.at=latest.at AND later.rowid>latest.rowid)))
         ORDER BY latest.at DESC LIMIT 15
     """, ((now - DAILY_TTL).isoformat(), point, point))
-    for (raw,) in operations:
+    for raw, first_at in operations:
         try:
             event = json.loads(raw)
         except (TypeError, ValueError):
@@ -47,7 +58,7 @@ def status(folder, now=None, *, dfy_started_at=None):
             label = LABELS[event['phase']]
             if label not in updates:
                 updates.append(label)
-    if dfy_started_at:
-        updates.append('DFY job running')
-    return {'active': bool(updates), 'updates': updates[:4],
-            **({'kind': 'Do for me check','started_at': dfy_started_at} if dfy_started_at else {})}
+            if not kind:
+                kind = 'Deal check' if event.get('workflow') == 'daytime' else 'Workbench review'
+                started = first_at
+    return {'active': bool(updates), 'updates': updates[:4], 'kind': kind, 'started_at': started}

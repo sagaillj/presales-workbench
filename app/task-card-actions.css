@@ -1,0 +1,37 @@
+.workspace [data-task-card]>.work-card-footer{justify-content:flex-start;align-items:center;flex-wrap:wrap;gap:6px;margin-top:8px}
+.workspace [data-task-card]>.work-card-footer>.task-row-controls{position:static;display:flex;align-items:center;justify-content:flex-end;gap:6px;margin:0 0 0 auto}
+.workspace .compact-card>.work-card-footer .work-task-handoff{position:static}
+.workspace .compact-card:has(>.compact-summary[open]) .compact-summary>summary{padding-inline-end:0}
+.workspace .compact-card:has(>.compact-summary:not([open]))>.task-row-controls>:is(.card-delegate-group,.demo-build-actions,.intro-delegate-controls){display:none}
+.card-delegate-group,.intro-delegate-controls{display:inline-flex;align-items:stretch;white-space:nowrap}
+.work-card-footer .demo-build-actions{margin:0;gap:6px;align-items:center;flex-wrap:nowrap}
+.work-card-footer .demo-build-tooltip{left:auto;right:0}
+.workspace .work-card-footer>.card-context{margin:0;padding:0;border:0}
+.card-context>summary{display:inline-flex;align-items:center;gap:5px;padding:4px 3px;list-style:none;white-space:nowrap;cursor:pointer}
+.card-context>summary::-webkit-details-marker{display:none}
+.card-context>summary::before{content:'+';color:var(--muted)}
+.card-context[open]>summary::before{content:'−'}
+.workspace .work-card-footer>.card-context[open]{flex:1 0 100%;order:1;margin-top:4px;padding-top:6px;border-top:1px solid var(--line)}
+@supports selector(details::details-content){
+ .workspace .work-card-footer>.card-context{display:contents}
+ .work-card-footer>.card-context[open]::details-content{flex:1 0 100%;order:1;margin-top:4px;padding-top:6px;border-top:1px solid var(--line)}
+}
+
+.source-slack-request{margin:8px 0 13px;padding:10px 12px 7px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.source-slack-request blockquote{margin:0;padding:0;border:0;font-size:13px;line-height:1.6;color:var(--ink)}
+.source-slack-request figcaption{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-top:6px;color:var(--muted);font-size:10px}
+.source-slack-request a{display:inline-flex;align-items:center;gap:4px}
+.decision-brief:has(.source-slack-request) .brief-recommendation{border-inline-start:3px solid var(--teal);background:color-mix(in srgb,var(--teal) 11%,var(--surface))}
+
+/* Artifacts share the height of the brief on wide cards. */
+.decision-brief.decision-with-artifacts{display:grid;grid-template-columns:minmax(0,760px) minmax(130px,1fr);align-items:start;gap:8px 22px;max-width:none}
+.decision-body{min-width:0}
+.task-artifact-rail{min-width:0;justify-self:end}
+.task-artifact-rail>.artifact-links{display:flex;flex-direction:column;align-items:flex-end;gap:6px;margin:0}
+.artifact-links .gong-recording{display:inline-flex;align-items:center;gap:6px;font-size:11px}
+.gong-recording img{display:block;width:18px;height:18px;border-radius:4px}
+@media(max-width:760px){
+ .decision-brief.decision-with-artifacts{grid-template-columns:minmax(0,1fr)}
+ .task-artifact-rail{justify-self:start}
+ .task-artifact-rail>.artifact-links{flex-direction:row;flex-wrap:wrap}
+}

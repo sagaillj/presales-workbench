@@ -106,6 +106,24 @@ inspect real source/runtime evidence and record a proved terminal outcome.
 There is no new watchdog, polling loop or schedule. Keep a still-active run as
 its owner rather than inventing a terminal failure or competing writer.
 
+### Daily recap
+
+For an actual daily review, set `review.workflow` to `"daily"` and add a compact
+`review.recap` array to the same envelope. Each entry has `kind` (calls, deal,
+feedback, calendar, prep, tasks, metrics or dfy), `title`, `detail`,
+`actor: "workbench"`, `verified: true` and a `receipt` pointing to saved local
+evidence. Optional `links` contain a short `label` and native HTTPS `url`.
+Group related results, such as logged customer calls, reported roadblocks and
+verified CRM changes. Use up to five cards and fewer on quiet days. Include
+only verified outcomes from Workbench, with no raw transcripts or source
+diagnostics. A task being queued or a user checking it off does not count.
+
+Internal work opens the recap for the latest saved daily review with a
+completed or partial closeout. Its date uses the run's start in the user's
+configured time zone. Verified DFY completions from that local day can be
+shown from the local batch record when the recap has no DFY card. Recap details
+and their receipt references stay local. The existing usage reports are unaffected.
+
 ## Demo preparation
 
 Optional demo_requests is a list of source-backed future demo preparation records. Optional demo_calendar contains verified event metadata. Follow DEMO-BUILD.md for fields, source clocks, cancellation/deduplication and permissions. Calls/tasks can carry a nested demo_request; never infer one solely from a logged demo type. These aids do not earn completion metrics from a copy action.
