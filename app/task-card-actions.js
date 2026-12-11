@@ -23,7 +23,6 @@ globalThis.WorkbenchCardActions=(()=>{
     if(done)done.type='button';
     const demo=card.querySelector('.demo-build-actions');
     if(demo)primary.insertBefore(demo,done);
-    const code=data.task_references?.[card.dataset.taskCard];
     let context=card.querySelector('.first-touch-context,.decision-brief > details.more-context,.decision-body > details.more-context,.demo-build-body > details:last-child');
     if(context){
      const summary=context.querySelector(':scope > summary');
@@ -34,15 +33,11 @@ globalThis.WorkbenchCardActions=(()=>{
       }
       summary.textContent='More context';
      }
+     summary.innerHTML='<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m4.5 2.5 3.5 3.5-3.5 3.5"/></svg>';
+     summary.title='More context';summary.setAttribute('aria-label','More context');
      if(!context.id)context.id='context-'+card.dataset.taskCard;
      context.classList.add('card-context');
      footer.prepend(context);
-    }
-    if(code){
-     const reference=document.createElement('button');
-     reference.type='button';reference.className='work-task-reference';reference.dataset.taskReference=code;
-     reference.textContent=code;reference.title='Copy task reference for Codex';
-     footer.insertBefore(reference,footer.querySelector('[data-archive-card]'));
     }
    }
    place(card);

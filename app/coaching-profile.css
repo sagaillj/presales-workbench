@@ -1,0 +1,31 @@
+.coaching-profile-nav{display:flex;gap:6px;margin:0 0 12px}
+.coaching-profile-nav button{background:transparent;border:1px solid transparent;border-radius:8px;color:var(--muted);padding:6px 10px;font:inherit;font-size:12px;font-weight:650;cursor:pointer}
+.coaching-profile-nav button[aria-pressed="true"]{background:var(--surface);border-color:var(--line);color:var(--ink)}
+.shared-coaching-profile{display:grid;gap:12px;color:var(--ink)}
+.shared-coaching-profile[hidden]{display:none}
+.shared-coaching-profile>header,.shared-profile-section{padding:16px;border:1px solid var(--line);background:var(--surface);border-radius:12px;min-width:0}
+.shared-coaching-profile>header h2,.shared-profile-section h3{margin:0;font-size:16px}
+.shared-coaching-profile>header h2{font-size:21px}
+.shared-profile-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:12px}
+.shared-profile-list{list-style:none;margin:10px 0 0;padding:0}
+.shared-profile-list li{margin:0;padding:10px 0;border-top:1px solid var(--line);font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.shared-profile-list li:last-child{padding-bottom:0}
+.shared-profile-list p,.shared-profile-muted{margin:4px 0 0;font-size:13px;line-height:1.5}
+.shared-profile-muted{color:var(--muted)}
+.shared-profile-links{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px}
+.shared-profile-links a{color:var(--teal);font-size:12px;text-decoration:underline;text-underline-offset:2px}
+@media(max-width:610px){.shared-profile-groups{grid-template-columns:minmax(0,1fr)}}
+.workspace-profile-header{display:flex;align-items:center;gap:18px;padding:22px 24px;margin:0 0 10px;border:1px solid var(--line);border-radius:13px;background:linear-gradient(110deg,color-mix(in srgb,var(--surface) 92%,var(--teal)),var(--surface));color:var(--ink)}
+.workspace-profile-header h2{font-size:clamp(20px,3vw,26px);line-height:1.15;margin:0;letter-spacing:-.035em}
+.workspace-profile-portrait{position:relative;display:grid;place-items:center;flex:0 0 54px;width:54px;height:54px;overflow:hidden;border-radius:14px;background:var(--paper);border:1px solid var(--line);color:var(--teal);font-weight:700;letter-spacing:.04em}
+.workspace-profile-portrait img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.workspace-profile-identity{min-width:0}
+.workspace-profile-identity p{margin:4px 0 0;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.workspace-profile-roster{flex:1;min-width:0;padding-left:20px;margin-left:7px;border-left:1px solid var(--line);font-size:12px}
+.workspace-profile-people{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:5px;color:var(--muted)}
+.workspace-profile-nav{margin-block:0 12px}
+.workspace-profile-usage{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin:10px 0 16px}
+.workspace-profile-usage>div{padding:13px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.workspace-profile-usage dt{color:var(--muted);font-size:12px}
+.workspace-profile-usage dd{margin:5px 0 0;font-size:22px;font-weight:700}
+@media(max-width:600px){.workspace-profile-header{padding:14px;gap:12px;flex-wrap:wrap}.workspace-profile-roster{flex:0 0 100%;padding:10px 0 0;margin:0;border:0;border-top:1px solid var(--line)}}

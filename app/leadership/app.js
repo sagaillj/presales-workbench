@@ -12,19 +12,68 @@ let person = 'all';
 let coachPerson = 'self';
 let scorePerson = 'all';
 let revision = 0;
-let metricsView = 'overview';
+let profileView = 'coaching';
 let teamCalendarOpen = false;
 let teamCalendarWeek = '';
+const scheduleButton=document.getElementById('sidebar-toggle');
+const scheduleDialog=document.getElementById('manager-schedule');
+if(document.body.hasAttribute('data-manager-preview'))scheduleButton.hidden=true;
+else if(scheduleButton&&scheduleDialog){
+ scheduleDialog.querySelector('button').onclick=()=>scheduleDialog.close();
+ scheduleDialog.addEventListener('click',event=>{
+  const box=scheduleDialog.getBoundingClientRect();
+  if(event.target===scheduleDialog&&(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom))scheduleDialog.close();
+ });
+ scheduleButton.onclick=async()=>{
+  const list=scheduleDialog.querySelector('.manager-schedule-events');
+  list.replaceChildren(el('p','Loading schedule…','muted'));
+  scheduleDialog.showModal();
+  try{
+   const response=await fetch('/api/leadership/day'+viewQuery(),{cache:'no-store'});
+   if(!response.ok)throw Error('Schedule unavailable');
+   const {events,timezone}=await response.json();
+   const now=new Date(),label=WorkbenchSchedule.displayDate(now,timezone);
+   scheduleDialog.querySelector('time').textContent=label;
+   const clock=new Intl.DateTimeFormat('en-US',{timeZone:timezone,hour:'numeric',minute:'2-digit'});
+   const today=events.filter(row=>Number.isFinite(Date.parse(row.at))&&WorkbenchSchedule.displayDate(new Date(row.at),timezone)===label);
+   list.replaceChildren(...today.map(row=>{
+    const item=append(el('div',undefined,'feed-item'),el('strong',row.title),el('p',clock.format(new Date(row.at)),'schedule-time'));
+    item.insertAdjacentHTML('beforeend',WorkbenchSchedule.actions(row));
+    return item;
+   }));
+   if(!today.length)list.append(el('p','No events in today’s saved schedule.','muted'));
+  }catch{list.replaceChildren(el('p','Could not load today’s schedule.','muted'));}
+ };
+}
 const usageHost = document.createElement('div');
 const usageControls = document.createElement('div');
 usageControls.id = 'workbench-usage-controls';
-try {
-  const saved = localStorage.getItem('workbench-theme');
-  document.documentElement.dataset.theme = saved === 'dark' || saved !== 'light' &&
-    matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-} catch (_) {
-  document.documentElement.dataset.theme = 'light';
+const managerThemeKey='workbench-manager-theme';
+const themePicker=document.getElementById('manager-appearance');
+const managerSettings=document.getElementById('manager-settings');
+const managerSettingsToggle=document.getElementById('settings-toggle');
+function applyManagerTheme() {
+  let preference='inherit', shared='';
+  try {
+    preference=localStorage.getItem(managerThemeKey)||'inherit';
+    shared=localStorage.getItem('workbench-theme');
+  } catch (_) {}
+  const theme=['light','dark'].includes(preference)?preference:shared;
+  if(themePicker)themePicker.value=['light','dark'].includes(preference)?preference:'inherit';
+  document.documentElement.dataset.theme=theme==='dark'||theme!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
 }
+applyManagerTheme();
+themePicker?.addEventListener('change',()=>{
+  try{localStorage.setItem(managerThemeKey,themePicker.value);}catch(_){}
+  applyManagerTheme();
+});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyManagerTheme);
+window.addEventListener('storage',event=>{
+  if(event.key===managerThemeKey||event.key==='workbench-theme')applyManagerTheme();
+});
+managerSettingsToggle?.addEventListener('click',()=>managerSettings.showModal());
+managerSettings?.querySelector('.manager-settings-close').addEventListener('click',()=>managerSettings.close());
+managerSettings?.addEventListener('close',()=>managerSettingsToggle.focus());
 
 function el(tag, text, className) {
   const node = document.createElement(tag);
@@ -553,9 +602,6 @@ async function showCallHighlights(host, selected, snapshotRevision) {
 
 function showWork(internal) {
   if (internal) {
-    const recap = el('div');
-    panel.append(recap);
-    WorkbenchDailyRecap.mount(recap,'/api/leadership/daily-recap' + viewQuery());
     panel.append(cards(data.internal_actions, (row,index) => {
       const prep = row.coaching_member ? el('button','Open 1:1 prep','link') : null;
       prep?.addEventListener('click',() => {coachPerson=row.coaching_member;selectTab('coaching',true);});
@@ -672,19 +718,28 @@ function renderMonth() {
   const capacityNote = capacityRows.length && values.team_capacity_pct == null ?
     `${capacityRows.length} of ${data.members.length} direct reports matched · Worked deals ÷ benchmarks` : '';
   const cells = [
-    ['Team iMRR',revenue],
-    ['Team goal attainment',pct(values.team_attainment_pct)],
     ['Led + Assisted wins',Number.isInteger(values.led_assisted_wins) ? String(values.led_assisted_wins) : '—'],
     ['Team capacity (30d)',pct(values.team_capacity_pct ?? capacity),capacityNote]
   ];
+  const attained=values.team_attainment_pct;
+  const goal=el('div',undefined,'manager-goal-track');
+  if(Number.isFinite(attained)){
+    const progress=el('span',undefined,'manager-goal-fill');
+    progress.style.width=Math.max(0,Math.min(attained,100))+'%';
+    goal.append(progress);
+  }
+  goal.append(el('span',pct(attained),'manager-goal-value'));
+  goal.setAttribute('aria-label',Number.isFinite(attained)?'Team goal attainment '+pct(attained):'Team goal attainment unavailable');
+  const revenueCell=append(el('div',undefined,'metric manager-revenue'),
+    append(el('div',undefined,'manager-revenue-top'),el('span',revenue,'metric-value'),el('span','Team iMRR','metric-label')),goal);
   document.getElementById('manager-metrics').replaceChildren(...cells.map(([label,value,hint]) => {
     const cell = append(el('div',undefined,'metric'), el('span',value,'metric-value'),el('span',label,'metric-label'));
     cell.title = hint || (value === '—' ? 'No verified Hex value for this period' :
       (data.mode === 'sample' ? 'Fictional example · ' : 'Hex · ') + monthSelector.label(selectedMonth,true));
     return cell;
-  }));
+  }),revenueCell);
   monthSelector.mount(document.querySelector('.metrics-dock'),{
-    month:selectedMonth,zone,onChange(month) {selectedMonth=month;renderMonth();if(current==='metrics')render();}
+    month:selectedMonth,zone,onChange(month) {selectedMonth=month;renderMonth();if(current==='profile'&&profileView==='metrics')render();}
   });
 }
 function showCapacity(snapshot) {
@@ -707,29 +762,6 @@ function showCapacity(snapshot) {
     source(snapshot.source_url,'Open Hex')));
 }
 function showMetrics() {
-  if (window.WorkbenchAdoption) {
-    const nav = el('nav',undefined,'metrics-secondary');
-    nav.setAttribute('aria-label','Metrics views');
-    for (const [key,label] of [['overview','Overview'],['usage','Workbench Usage']]) {
-      const button = el('button',label);
-      button.id = 'manager-metrics-' + key;
-      button.type = 'button';
-      button.setAttribute('aria-pressed',String(metricsView === key));
-      button.addEventListener('click',() => {
-        metricsView = key;
-        render();
-        document.getElementById(button.id)?.focus();
-      });
-      nav.append(button);
-    }
-    panel.append(nav);
-    if (metricsView === 'usage') {
-      nav.append(usageControls);
-      panel.append(usageHost);
-      window.WorkbenchAdoption.mount(usageHost,{endpoint:'/api/leadership/workbench-usage'+viewQuery(),toolbar:usageControls});
-      return;
-    }
-  }
   const report = selectedScorecard();
   if (data.hex_capacity) showCapacity(data.hex_capacity);
   if (!report) {
@@ -777,7 +809,7 @@ function showMetrics() {
       report.metrics.length + ' of ' + report.members.length + ' reports · Read ' + report.observed_at.slice(0,10)),
     report.source_url ? source(report.source_url,'Open Hex') : null));
 }
-const profileTabs={overview:'Overview',meetings:'1:1 history',pipeline:'Pipeline',highlights:'Highlights',metrics:'Metrics'};
+const profileTabs={overview:'Overview',shared:'Shared profile',meetings:'1:1 history',pipeline:'Pipeline',highlights:'Highlights',metrics:'Metrics'};
 let profileRange='quarter', pipelineStatus='Active', pipelineCount=8;
 const contributorCache=new Map();
 const moneyPeriod = period => new Intl.DateTimeFormat('en-US',{month:'long',year:'numeric',timeZone:'UTC'})
@@ -958,13 +990,16 @@ async function showContributor(id, token, section) {
       if (section===key) link.setAttribute('aria-current','page');
       return link;
     }));
-    const body = section==='meetings' ? [profileGroup('1:1 history',null,profile.history.length ?
+    const shared=section==='shared' ? el('div') : null;
+    if(shared) WorkbenchCoachingProfile.render(shared,profile.shared_profile);
+    const body = shared ? [shared] : section==='meetings' ? [profileGroup('1:1 history',null,profile.history.length ?
       profile.history.map(historyEntry) : [el('p','No verified 1:1 history is loaded.','muted')]),
       profileEvidence('Manager feedback',profile.evidence.feedback)] :
       section==='pipeline' ? contributorPipeline(profile) :
       section==='highlights' ? contributorHighlights(profile) :
       section==='metrics' ? contributorMetrics(profile) : contributorOverview(profile);
-    append(host,head,metricsStrip(profile),menu,append(el('div',undefined,'contributor-content'),...body));
+    if(!shared) append(host,head,metricsStrip(profile));
+    append(host,menu,append(el('div',undefined,'contributor-content'),...body));
   } catch (_) {
     if(token===revision) host.replaceChildren(empty('This contributor profile is unavailable.'));
   }
@@ -973,11 +1008,11 @@ async function showContributor(id, token, section) {
 function render() {
   const token = ++revision;
   panel.replaceChildren();
-  if (data.mode === 'unavailable') {
-    panel.append(empty('No verified team roster is available. Choose a manager to open their preview.'));
+  if (data.mode === 'unavailable' && current!=='profile') {
+    panel.append(empty('No verified team roster is available.'));
     return;
   }
-  if (data.mode === 'sample' && current !== 'metrics') {
+  if (data.mode === 'sample' && current !== 'profile') {
     panel.append(el('p','Sample roster and work. No verified direct-report roster is loaded.','notice'));
   }
   const route=new URLSearchParams(location.search);
@@ -989,10 +1024,35 @@ function render() {
   }
   if (current === 'team' && teamCalendarOpen && data.team_calendar_enabled) showTeamCalendar(token);
   else if (current === 'team' || current === 'internal') showWork(current === 'internal');
-  if (current === 'coaching') showCoaching(token);
-  if (current === 'metrics') showMetrics();
+  if (current === 'profile') {
+    const header=el('header');
+    WorkbenchCoachingProfile.renderHeader(header,data.profile,data.members);
+    const nav=el('nav',undefined,'metrics-secondary workspace-profile-nav');
+    nav.setAttribute('aria-label','Profile views');
+    for(const [key,label] of [['coaching','Coaching'],['metrics','Metrics'],['usage','Workbench Usage']]){
+      const button=el('button',label);
+      button.type='button';button.id='manager-profile-'+key;
+      button.setAttribute('aria-pressed',String(profileView===key));
+      button.addEventListener('click',()=>{
+        profileView=key;render();document.getElementById(button.id)?.focus();
+      });
+      nav.append(button);
+    }
+    panel.append(header,nav);
+    if(profileView==='coaching')showCoaching(token);
+    if(profileView==='metrics')showMetrics();
+    if(profileView==='usage'){
+      if(window.WorkbenchAdoption){
+        nav.append(usageControls);panel.append(usageHost);
+        window.WorkbenchAdoption.mount(usageHost,{endpoint:'/api/leadership/workbench-usage'+viewQuery(),toolbar:usageControls});
+      }else{
+        const usage=el('section');panel.append(usage);WorkbenchCoachingProfile.renderUsage(usage);
+      }
+    }
+  }
 }
 function selectTab(view, focus = false) {
+  if(view==='coaching'||view==='metrics'){profileView=view;view='profile';}
   if (new URLSearchParams(location.search).has('person')) history.replaceState(null,'',profileURL());
   if (current !== view) {person = 'all'; current = view;}
   for (const tab of tabs) {
@@ -1043,3 +1103,5 @@ function viewQuery(hasQuery = false) {
     panel.removeAttribute('aria-busy');
   }
 })();
+
+WorkbenchDailyRecap.install('/api/leadership/daily-recap' + viewQuery());

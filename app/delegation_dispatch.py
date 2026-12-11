@@ -24,12 +24,12 @@ def batch_window(items, *, now=None, runner_ready=False):
             continue
         queued.append((at, row['task_id']))
         if row.get('dispatch_now'):
-            manual.append(at)
+            manual.append((at,row['task_id']))
     if not queued:
         return {'ready': runner_ready, 'next_at': None, 'task_ids': []}
-    deadline = min(manual) if manual else min(at for at, _ in queued) + BATCH_WINDOW
+    deadline = min(manual)[0] if manual else min(at for at, _ in queued) + BATCH_WINDOW
     return {'ready': runner_ready, 'next_at': deadline.isoformat(),
-            'task_ids': [ident for _, ident in sorted(queued)]}
+            'task_ids': [ident for _, ident in sorted(manual or queued)]}
 
 
 class Dispatcher:
@@ -63,7 +63,7 @@ class Dispatcher:
             return 'runner_unavailable'
         with edit_lock(self.folder, QUEUE_LOCK, wait=True):
             ledger = self.queue.entries(self.folder)
-            ids = self.status(self._items())['task_ids']
+            ids = [row['task_id'] for row in self._items() if row['status']=='queued']
             if not ids:
                 return 'empty'
             for ident in ids:

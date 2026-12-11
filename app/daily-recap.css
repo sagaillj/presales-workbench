@@ -1,20 +1,104 @@
-.daily-recap-launch{width:100%;display:flex;gap:10px;align-items:center;text-align:left;background:color-mix(in srgb,var(--teal) 7%,var(--surface,var(--paper)));color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:8px 12px;font-size:13px;font-weight:650;margin:0 0 10px}
-.daily-recap-launch small{font-size:11px;font-weight:450;color:var(--muted)}
-.daily-recap-chevron{margin-left:auto;color:var(--teal);font-size:18px;line-height:1}
-.daily-recap-launch:hover{border-color:var(--teal)}
-.daily-recap-dialog{margin:auto;width:min(630px,calc(100vw - 24px));max-height:calc(100dvh - 36px);padding:22px;border:1px solid var(--line);border-radius:16px;background:var(--surface,var(--paper));color:var(--ink);overflow:auto}
-.daily-recap-dialog::backdrop{background:rgb(0 0 0 / .65)}
-.daily-recap-dialog header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:15px;gap:12px}
-.daily-recap-dialog h2{margin:0;font-size:22px;line-height:1.2}
-.daily-recap-date,.daily-recap-note{margin:0;color:var(--muted);font-size:11px}
-.daily-recap-note{margin-top:12px}
-.daily-recap-close{border:1px solid var(--line);border-radius:8px;min-width:30px;min-height:30px;background:transparent;color:var(--ink);line-height:1}
-.daily-recap-cards{display:grid;gap:8px}
-.daily-recap-card{border:1px solid var(--line);border-left:3px solid var(--teal);border-radius:9px;padding:12px 14px;background:var(--paper)}
-.daily-recap-card h3{margin:0 0 4px;font-size:15px}
-.daily-recap-card p{font-size:13px;line-height:1.45;margin:0}
-.daily-recap-links{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font-size:11px}
-.daily-recap-links a{color:var(--teal)}
+.daily-recap-dialog {
+  --recap-night:#111927; --recap-ink:#fcfaf6; --recap-muted:#bac5d6;
+  position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none;
+  margin:0; padding:clamp(12px,3.2vw,48px); box-sizing:border-box; border:0;
+  color:var(--recap-ink); background:transparent; overflow:auto; overscroll-behavior:contain;
+}
+.daily-recap-dialog::backdrop {background:#080d17da; backdrop-filter:blur(9px); transition:opacity .28s ease}
+.daily-recap-dialog.recap-leaving::backdrop {opacity:0}
+.daily-recap-dialog[open] {display:grid;grid-template-columns:minmax(0,1fr);align-items:center;justify-items:center}
+.daily-recap-report {
+  position:relative; width:min(100%,1040px); min-width:0; margin:auto; padding:clamp(20px,4vw,48px);
+  box-sizing:border-box; border:1px solid #44506c; border-radius:clamp(16px,3vw,32px);
+  background:radial-gradient(ellipse at 93% 4%,#2e4962 0,transparent 42%),
+    radial-gradient(ellipse at 27% 27%,#222c49 0,transparent 58%),var(--recap-night);
+  box-shadow:0 28px 92px #020611a3; isolation:isolate;overflow-x:clip;
+  animation:recap-appear .32s cubic-bezier(.23,.68,.37,1) both;
+}
+@keyframes recap-appear {from{transform:translateY(11px) scale(.98);opacity:0}to{transform:none;opacity:1}}
+.daily-recap-report:before {
+  content:""; position:absolute; z-index:-1; width:clamp(110px,23vw,318px); aspect-ratio:1;
+  top:11px; right:7%; opacity:.28; pointer-events:none;
+  background:repeating-radial-gradient(ellipse,#ffffff00 0 13px,#acd6fa49 14px 15px,#ffffff00 16px 29px);
+  mask-image:linear-gradient(125deg,#0000,#000 44%,#0000 95%); transform:rotate(-21deg) scaleY(.72);
+}
+.recap-head {display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:clamp(10px,2vw,24px)}
+.recap-date {margin:0;color:#d8e9fa;font:700 12px/1.4 system-ui,sans-serif;letter-spacing:.09em;text-transform:uppercase}
+.recap-close {display:grid;place-items:center;width:36px;height:36px;flex:none;padding:0;border:1px solid #8190af70;border-radius:50%;background:#7283a11a;color:inherit;font-size:23px;line-height:1;cursor:pointer}
+.recap-close:hover {background:#99add333}
+.recap-hero {position:relative;margin-bottom:clamp(16px,3vw,30px)}
+.recap-hero h2 {max-width:780px;margin:0 0 16px;font-size:clamp(32px,5.5vw,72px);line-height:1.02;letter-spacing:-.044em;word-spacing:.03em;font-weight:810;text-wrap:balance;color:var(--recap-ink)}
+.recap-status,.recap-time {display:inline-flex;align-items:center;gap:7px;line-height:1.25;font-size:13px}
+.recap-status {border:1px solid #bedbcc52;border-radius:99px;padding:5px 10px;background:#253e36;color:#c5ffe0;font-weight:700}
+.recap-status[data-status="partial"],.recap-status[data-status="attention"] {background:#573923;color:#ffe0ac;border-color:#eca54565}
+.recap-time {margin-left:13px;color:#fcfaf6;font-size:15px;vertical-align:middle}
+.recap-icon {display:inline-grid;place-items:center;width:1.2em;height:1.2em;flex:none}
+.recap-icon svg,.recap-icon img {display:block;width:100%;height:100%}
+.recap-metrics {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,148px),1fr));gap:9px}
+.recap-metric {
+  --tile:#d9effb;--tile-ink:#162b40;
+  display:flex;flex-direction:column;align-items:flex-start;min-height:168px;
+  min-width:0;padding:14px;border-radius:15px;color:var(--tile-ink);background:var(--tile);
+  box-shadow:inset 0 0 0 1px #ffffff82; box-sizing:border-box;
+}
+.recap-metric[data-kind="feedback"],.recap-metric[data-kind="tech_win"] {--tile:#fbdcb7;--tile-ink:#402a21}
+.recap-metric[data-kind="deal"],.recap-metric[data-kind="tabs"] {--tile:#dfd9fa;--tile-ink:#2f2352}
+.recap-metric[data-kind="prep"],.recap-metric[data-kind="dfy"] {--tile:#d5eecc;--tile-ink:#243923}
+.recap-metric[data-kind="email"] {--tile:#f6dfeb;--tile-ink:#4d2940}
+.recap-metric-icon {display:grid;place-items:center;width:32px;height:32px;margin-bottom:7px;border-radius:10px;background:#ffffff83;font-size:18px}
+.recap-number {font-size:clamp(33px,4vw,52px);line-height:1;letter-spacing:-.055em;font-variant-numeric:tabular-nums}
+.recap-metric h3 {margin:4px 0 8px;color:inherit;font-size:14px;line-height:1.2;font-weight:770;overflow-wrap:anywhere}
+.recap-metric h3.recap-word-metric {font-size:19px;letter-spacing:-.035em;line-height:1.1}
+.recap-metric-information {margin-top:auto;font-size:12px;line-height:1.4;width:100%;overflow-wrap:anywhere}
+.recap-metric-information summary {cursor:pointer;text-decoration:underline;text-underline-offset:3px;width:fit-content}
+.recap-metric-detail {display:none;padding-top:5px}
+.recap-metric-information[open] .recap-metric-detail {display:block}
+@media(hover:hover){.recap-metric-information:not([open]):hover .recap-metric-detail {display:block}}
+.recap-metric-detail p {margin:4px 0;color:inherit}
+.daily-recap-links {display:flex;flex-wrap:wrap;gap:3px 10px;margin-top:6px}
+.daily-recap-links a,.manager .daily-recap-links a {color:inherit;text-underline-offset:2px}
+.recap-run-details {margin-top:clamp(12px,2vw,20px);font-size:13px;color:var(--recap-muted);line-height:1.5;overflow-wrap:anywhere}
+.recap-coverage {color:var(--recap-muted);font-size:13px;margin:0 0 9px}
+.recap-run-logs {border-top:1px solid #a2b4d23a;padding-top:9px}
+.recap-run-logs summary {cursor:pointer;color:#eef5ff;width:fit-content}
+.recap-source-limits,.recap-new-tasks{margin:9px 0;padding:10px 13px;border-radius:9px}
+.recap-source-limits{border:1px solid #dda55475;background:#704c2945;color:#ffe8c5}
+.recap-new-tasks{border:1px solid #83d8c250;background:#27433f75;color:#e1fff1}
+.recap-run-logs :is(.recap-source-limits,.recap-new-tasks) h3{font-size:13px;margin:0;font-weight:750}
+.recap-run-logs :is(.recap-source-limits,.recap-new-tasks) ul{margin:5px 0 0}
+.recap-run-logs ul,.recap-attention ul {padding-left:18px;margin:7px 0}
+.recap-run-logs li {margin-bottom:6px}
+.recap-run-logs li>span {margin-left:8px;color:#d1dcf0;font-size:11px}
+.recap-run-logs p,.recap-attention h3,.recap-attention h4 {margin:0}
+.recap-attention {margin-bottom:12px;padding:10px 13px;border:1px solid #b9885275;border-radius:11px;background:#6e492c38;color:#ffe6c7}
+.recap-attention textarea {display:block;width:100%;min-height:8em;margin-top:6px}
+.recap-quiet,.recap-repair {padding:5px 8px;border:1px solid currentColor;border-radius:7px;color:inherit;background:transparent;cursor:pointer;font-size:12px}
+.recap-quiet:hover,.recap-repair:hover {text-decoration:underline}
+.recap-copy-feedback {margin-left:8px}
+.recap-history:empty {display:none}
+.recap-history>h3 {margin:5px 0 8px;font-size:14px;color:var(--ink)}
+.recap-history-run {margin:0 0 7px;border:1px solid var(--line);border-radius:9px;color:var(--ink);background:var(--surface,var(--paper))}
+.recap-history-open {display:flex;align-items:center;gap:7px;width:100%;padding:7px 8px;cursor:pointer;border:0;border-radius:8px;background:transparent;color:inherit;font-size:12px;font-weight:650}
+.recap-history-open:hover {background:color-mix(in srgb,var(--teal) 10%,transparent)}
+.recap-history-open::after {content:'›';color:var(--teal);font-size:16px;line-height:1}
+.recap-history-open small {margin-left:auto;color:var(--muted);text-align:right;font-size:10px}
+.recap-history-open .recap-icon {color:var(--teal)}
+.recap-history-earlier>summary {padding:5px 0;color:var(--muted);font-size:12px;cursor:pointer}
+.recap-history-body {padding:0 9px 9px;color:var(--muted);font-size:12px}
+.recap-history-body ul {padding-left:16px;margin:3px 0 6px}
+.recap-manager-tray {position:fixed;z-index:8;right:16px;top:105px;bottom:20px;width:min(330px,calc(100vw - 32px));padding:14px;box-sizing:border-box;overflow:auto;border:1px solid var(--line);border-radius:13px;box-shadow:0 10px 36px #131b3b55;background:var(--surface);color:var(--ink)}
+.recap-manager-tray[hidden] {display:none}
+.recap-manager-tray header {display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.recap-manager-tray .recap-close {width:30px;height:30px}
+.recap-tray-glow {outline:2px solid var(--teal,#5ef3cc);outline-offset:3px;animation:recap-tray-highlight 1.25s ease-out}
+@keyframes recap-tray-highlight {0%,45%{box-shadow:0 0 0 6px #5ef3cc50,0 0 24px #5ef3cc9a}100%{box-shadow:none}}
+@media(max-width:530px){
+  .recap-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .recap-metric {min-height:124px;padding:9px;border-radius:11px}
+  .recap-metric-icon {width:27px;height:27px;margin-bottom:4px}
+  .recap-time {margin:8px 0 0;display:flex}
+}
+@media(prefers-reduced-motion:reduce){.daily-recap-report,.recap-tray-glow{animation:none}.daily-recap-dialog::backdrop{transition:none}}
 .screen-utility .manager-mode-link{display:grid;place-items:center;order:2;width:39px;height:39px;border:1px solid var(--line);border-radius:10px;background:var(--surface,var(--paper));color:var(--muted);padding:7px;text-decoration:none}
 .screen-utility .manager-mode-link svg{width:20px;height:20px}
 .screen-utility .manager-mode-link:hover,.screen-utility .manager-mode-link:focus-visible{color:var(--teal);border-color:var(--teal)}

@@ -8,12 +8,38 @@
  // Preserve the exact conversation; only use a team from its client URL or a verified recipient binding.
  function slackConversation(web,verifiedTeam,verifiedChannel){if(!web)return null;const u=new URL(web),parts=u.pathname.split('/'),client=parts[1]==='client',team=client?parts[2]:verifiedTeam,id=client?parts[3]:parts[2];if(!/^[TE][A-Z0-9]{6,}$/.test(team||'')||!/^([CDG])[A-Z0-9]{6,}$/.test(id||'')||client&&verifiedTeam&&team!==verifiedTeam||verifiedChannel&&id!==verifiedChannel)return null;return 'slack://channel?team='+encodeURIComponent(team)+'&id='+encodeURIComponent(id)}
  function gmailWeb(value){try{const u=new URL(value);return u.protocol==='https:'&&u.hostname==='mail.google.com'?u.href:null}catch{return null}}
- function gmailCompose(c,body){const d=c.delivery||{},verified=d.verified===true&&d.recipient_name===c.recipient_name,to=addresses(verified?d.to:c.to||c.recipient_email),cc=addresses(verified?d.cc:c.cc);if(!to.length)return null;const p=new URLSearchParams({view:'cm',fs:'1',tf:'1',to:to.join(','),su:String(c.subject||d.subject||''),body:String(body??c.display_body??c.body??'')});if(cc.length)p.set('cc',cc.join(','));if(verified&&email(d.from_email))p.set('authuser',d.from_email);return 'https://mail.google.com/mail/?'+p.toString()}
+ function gmailCompose(c,body,{allowEmpty=false}={}){const d=c.delivery||{},verified=d.verified===true&&d.recipient_name===c.recipient_name,to=addresses(verified?d.to:c.to||c.recipient_email),cc=addresses(verified?d.cc:c.cc);if(!to.length&&!allowEmpty)return null;const p=new URLSearchParams({view:'cm',fs:'1',tf:'1',su:String(c.subject||(verified?d.subject:'')||''),body:String(body??c.display_body??c.body??'')});if(to.length)p.set('to',to.join(','));if(cc.length)p.set('cc',cc.join(','));if(verified&&email(d.from_email))p.set('authuser',d.from_email);return 'https://mail.google.com/mail/?'+p.toString()}
+ function isEmailDraft(c){return c&&(/^(?:email|gmail)\b/i.test(c.channel||'')||channelTarget(c).channel==='Gmail');}
+ function gmailDraftButton(c){return isEmailDraft(c)?`<button type="button" class="quiet-button reply-slack reply-gmail" data-reply-gmail title="Open this draft in Gmail"><img src="/branding/gmail-icon.svg" width="15" height="15" alt="">Open Gmail draft</button>`:'';}
  function channelTarget(c,body){const d=c.delivery||{},bound=d.verified===true&&d.recipient_name===c.recipient_name,explicitMail=/^(email|gmail)(?:\b|$)/i.test(c.channel||''),explicitSlack=/^slack(?:\b|$)/i.test(c.channel||''),hints=[c.destination,c.source_url].join(' '),mailHint=/email|gmail|mail\.google/i.test(hints),slack=explicitSlack||!explicitMail&&!mailHint&&/slack|\bDM\b/i.test(hints+' '+d.channel),isMail=explicitMail||!explicitSlack&&mailHint;if(slack){const channelId=d.slack_channel_id,teamId=d.slack_team_id,channelWeb=bound?slackWeb(d.web_url):null;if(bound&&/^[CG][A-Z0-9]{6,}$/.test(channelId||'')&&/^[TE][A-Z0-9]{6,}$/.test(teamId||'')&&channelWeb){const u=new URL(channelWeb),parts=u.pathname.split('/');const matched=u.pathname.startsWith('/client/')?parts[2]===teamId&&parts[3]===channelId:parts[2]===channelId;if(matched)return {channel:'Slack',href:'slack://channel?team='+encodeURIComponent(teamId)+'&id='+encodeURIComponent(channelId),web:channelWeb,app:true,label:'Open Slack channel',title:'Open '+(d.channel_name||c.recipient_name||'the deal team channel')+' in the Slack app'}}const web=(bound?slackWeb(d.web_url):null)||slackWeb(c.destination)||slackWeb(c.source_url);if(bound&&/^U[A-Z0-9]{6,}$/.test(d.slack_user_id||'')&&/^[TE][A-Z0-9]{6,}$/.test(d.slack_team_id||''))return {channel:'Slack',href:'slack://user?team='+encodeURIComponent(d.slack_team_id)+'&id='+encodeURIComponent(d.slack_user_id),web,app:true,title:'Open '+(d.recipient_name||c.recipient_name||'this conversation')+' in the Slack app'};const native=slackConversation(web,bound?d.slack_team_id:null,bound?d.slack_channel_id:null);if(native)return {channel:'Slack',href:native,web,app:true,title:'Open '+(c.recipient_name||'this conversation')+' in the Slack app'};if(web)return {channel:'Slack',href:web,web,app:false,title:'Open the original Slack conversation'};return {channel:'Slack',href:null,title:'Slack destination has not been verified'}}
  if(isMail||addresses(c.to||c.recipient_email).length){const href=gmailCompose(c,body),web=gmailWeb(c.source_url)||gmailWeb(c.destination);return {channel:'Gmail',href:href||web,web,compose:!!href,title:href?'Open this draft in Gmail':'Open the original email'}}return {channel:'',href:null,title:'Channel is not verified'}
  }
- function channelLink(c,body){const t=channelTarget(c,body);if(!t.channel)return '';const icon='<img src="/branding/'+(t.channel==='Slack'?'slack-icon':'gmail-icon')+'.svg" width="15" height="15" alt="" aria-hidden="true">',text=icon+'<span>'+(t.label||t.channel)+'</span>';return t.href?`<a class="channel-shortcut" href="${esc(t.href)}" ${t.app?'':'target="_blank" rel="noopener"'} ${t.compose?'data-channel-compose="'+esc(c.id)+'"':''} title="${esc(t.title)}" aria-label="${esc(t.title)}">${text}</a>`:`<span class="channel-shortcut channel-unavailable" title="${esc(t.title)}">${text}</span>`}
+ function channelLink(c,body,{iconOnly=false}={}){const t=channelTarget(c,body);if(!t.channel||iconOnly&&!t.href)return '';const icon='<img src="/branding/'+(t.channel==='Slack'?'slack-icon':'gmail-icon')+'.svg" width="15" height="15" alt="" aria-hidden="true">',text=icon+(iconOnly?'':'<span>'+(t.label||t.channel)+'</span>');return t.href?`<a class="channel-shortcut${iconOnly?' channel-icon-only':''}" href="${esc(t.href)}" ${t.app?'':'target="_blank" rel="noopener"'} ${t.compose?'data-channel-compose="'+esc(c.id)+'"':''} title="${esc(t.title)}" aria-label="${esc(t.title)}">${text}</a>`:`<span class="channel-shortcut channel-unavailable" title="${esc(t.title)}">${text}</span>`}
+ function taskChannelRecord(task){
+  const source=task.source_url||task.responsibility?.source_url,d=task.delivery;
+  const emailChannel=/^(email|gmail)\b/i.test(task.channel||'');
+  if(!emailChannel&&d?.verified===true&&task.recipient_name&&d.recipient_name===task.recipient_name&&slackWeb(d.web_url||source)){
+   return {id:task.task_id||task.id,channel:'Slack',recipient_name:task.recipient_name,source_url:source,delivery:d};
+  }
+  const slack=emailChannel?null:slackWeb(source);
+  if(slack)return {id:task.task_id||task.id,channel:'Slack',source_url:slack};
+  const original=gmailWeb(source)||gmailWeb(task.link);
+  if(original&&/^\/mail(?:\/|$)/.test(new URL(original).pathname)){
+   return {id:task.task_id||task.id,channel:'Email',source_url:original};
+  }
+  return null;
+ }
  function label(v,n){if(v.recommended||n===0&&/recommended|prepared response|saved wording/i.test(v.label||''))return 'Default';if(/concise|short/i.test(v.label||''))return 'Concise';if(/detail|full context/i.test(v.label||''))return 'Detailed';return v.label||'Option '+(n+1)}
+ function meetingCheckIn(item, name, deal){
+  const meeting=item.draft_meeting;
+  if(!meeting?.source_url||!meeting.at||Date.parse(meeting.at)<=Date.now())return '';
+  const date=new Date(meeting.at);
+  if(!Number.isFinite(date.valueOf()))return '';
+  const format=options=>new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',...options}).format(date);
+  const when=format({month:'long',day:'numeric'})+' at '+format({hour:'numeric',minute:'2-digit'})+' ET';
+  const event=meeting.kind==='demo'?'customer demo':'customer call';
+  return 'Hey '+name.split(/\s+/)[0]+', looking forward to helping you with '+(meeting.name||deal)+'. How can I help ahead of your '+event+' on '+when+'?';
+ }
  function intakeDraft(item){
   const intake=item.intake||{};
   const recipient_name=item.recipient_name||intake.rep||intake.ae||'';
@@ -31,9 +57,9 @@
   }
   if(['outreach_sent','existing_contact_verified','assignment_and_existing_contact_verified_remaining_prep_open'].includes(intake.status)
      ||['outreach_sent','rep_confirmed_no_help','rep_acknowledged_standby','deal_contact_reported'].includes(intake.first_touch_state))return null;
-  const deal=(intake.name||item.company_name||item.deal_name||'').split(/\s+-\s+New Deal\b/i)[0].trim();
-  const greeting=recipient_name?'Hey '+recipient_name.split(/\s+/)[0]+',':'Hi,';
-  const fallback=greeting+' quick check-in'+(deal?' on '+deal:' on this deal')+'. Is there a technical question or upcoming meeting where SE help would be useful?';
+  const deal=(intake.name||'').split(/\s+-\s+New Deal\b/i)[0].trim();
+  const fallback=recipient_name&&deal&&intake.assignment_verified===true
+   ?meetingCheckIn(item,recipient_name,deal)||'Hey '+recipient_name.split(/\s+/)[0]+', I saw I was added to '+deal+'. Is there a specific technical question or upcoming meeting where SE help would be useful?':'';
   const body=[intake.draft_for_review_only,intake.prepared_draft,intake.draft,fallback].find(text=>typeof text==='string'&&text.trim());
   if(!body)return null;
   const versions=intake.review_draft_variants_source_body===body?intake.review_draft_variants:[];
@@ -121,5 +147,5 @@
   if(state!=='manual_opened')open(href);
   return state==='permission_required'?'permission_required':'clipboard';
  }
- const api={copyIcon,slackWeb,slackConversation,gmailCompose,channelTarget,channelLink,label,intakeDraft,draftText,saveDraftText,slackHandoffTarget,handoffSlack,copySlackDraft,slackMarkup,installDraftLinks};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.WorkbenchReplies=api;
+ const api={copyIcon,slackWeb,slackConversation,gmailCompose,isEmailDraft,gmailDraftButton,channelTarget,channelLink,taskChannelRecord,label,intakeDraft,draftText,saveDraftText,slackHandoffTarget,handoffSlack,copySlackDraft,slackMarkup,installDraftLinks};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.WorkbenchReplies=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

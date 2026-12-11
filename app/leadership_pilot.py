@@ -33,6 +33,12 @@ LEADERSHIP_ASSETS = {
     '/leadership-month.js': ('header-month.js', 'text/javascript'),
     '/daily-recap.js': ('daily-recap.js', 'text/javascript'),
     '/daily-recap.css': ('daily-recap.css', 'text/css'),
+    '/coaching-profile.js': ('coaching-profile.js', 'text/javascript'),
+    '/coaching-profile.css': ('coaching-profile.css', 'text/css'),
+    '/manual-review.js': ('manual-review.js', 'text/javascript'),
+    '/manual-review.css': ('manual-review.css', 'text/css'),
+    '/live-activity.js': ('live-activity.js', 'text/javascript'),
+    '/live-activity.css': ('live-activity.css', 'text/css'),
 }
 
 
@@ -45,7 +51,7 @@ def leadership_asset(path, *, workbench=ASSETS.parent, controls=b''):
     filename, kind = LEADERSHIP_ASSETS[path]
     if path in {'/leadership.css','/leadership.js'}:
         folder = ASSETS
-    elif path in {'/daily-recap.css','/daily-recap.js'}:
+    elif path in {'/daily-recap.css','/daily-recap.js','/coaching-profile.css','/coaching-profile.js'}:
         folder = ASSETS.parent
     else:
         folder = Path(workbench)
@@ -273,12 +279,17 @@ class Leadership:
             return {**{key:self.sample[key] for key in ('team','members','actions','deals','internal_actions')},
                     'mode':'sample','metrics':self.metrics(None)}
         metrics = self.metrics(scope)
+        identity = read_object(self.root/'workspace/profile.json').get('identity') or {}
+        if identity.get('email') != scope['email']:
+            identity = {'verified': True, 'email': scope['email']}
+        profile = {'name':scope['name'] or scope['team'].split('’s direct reports')[0],
+                   **contributor_profile.workspace_identity(self.root/'workspace/personal',identity)}
         scorecards = self.scorecards(scope, metrics)
         if self.preview_roster:
             return {'team':scope['team'], 'members':scope['members'], 'mode':'preview',
                     'observed_at':scope['observed_at'], 'source_url':scope['source_url'],
                     'actions':[], 'deals':[], 'internal_actions':[], 'metrics':metrics,
-                    'scorecards':scorecards, 'hex_capacity':self.capacity(scope)}
+                    'scorecards':scorecards, 'hex_capacity':self.capacity(scope),'profile':profile}
         report = read_object(self.folder/'review.json')
         source = report.get('manager_email') == scope['email'] and stamp(report.get('observed_at'))
         member_ids = {row['id'] for row in scope['members']}
@@ -329,7 +340,7 @@ class Leadership:
         return {'team':scope['team'], 'members':scope['members'], 'mode':'verified',
                 'observed_at':scope['observed_at'], 'source_url':scope['source_url'],
                 'actions':actions, 'deals':deals, 'internal_actions':internal, 'metrics':metrics,
-                'scorecards':scorecards, 'hex_capacity':self.capacity(scope)}
+                'scorecards':scorecards, 'hex_capacity':self.capacity(scope),'profile':profile}
 
     def coaching(self, member):
         scope = self.scope()
@@ -412,9 +423,12 @@ class Leadership:
                 progress=read_object(self.preview_roster.parent/'progress.json')
         history_path=self.folder/'hex-capacity-history'
         monthly = [self.capacity(scope,read_object(path)) for path in sorted(history_path.glob('????-??.json'),reverse=True)[:24]] if not preview else []
-        return contributor_profile.snapshot(scope,member,packet,self.scorecards(scope,scorecard),
+        profile=contributor_profile.snapshot(scope,member,packet,self.scorecards(scope,scorecard),
                  capacity,self.review(),preview=preview,backlog=history,capacity_history=[capacity,*monthly],
                  resources=resources,progress=progress,observer=observer)
+        profile['shared_profile']=contributor_profile.shared_profile(scope,member,packet,reviews,
+            progress=progress if preview else None,observer=observer if preview else None)
+        return profile
 
     def review(self):
         scope = self.scope()

@@ -28,6 +28,16 @@ def portable_handler():
 
 
 class ManualReviewTests(unittest.TestCase):
+    def test_open_review_visible_before_source_trace(self):
+        manual={'state':'active','active':True,'started_at':'2026-12-11T02:39:57Z'}
+        idle={'active':False,'kind':None,'started_at':None,'updates':[]}
+        active=review.live_status(idle,manual)
+        self.assertTrue(active['active'])
+        self.assertEqual(active['kind'],'Daily Review')
+        self.assertEqual(active['started_at'],manual['started_at'])
+        traced={**active,'updates':['Checking Slack']}
+        self.assertEqual(review.live_status(traced,manual)['updates'],['Checking Slack'])
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)

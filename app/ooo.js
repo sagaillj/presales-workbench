@@ -185,6 +185,8 @@ function install(doc){
  toggle.type='button';toggle.id='ooo-toggle';toggle.className='ooo-toggle';
  toggle.setAttribute('aria-label',HUB);toggle.title=HUB;
  toggle.setAttribute('aria-haspopup','dialog');toggle.setAttribute('aria-controls','ooo-dialog');toggle.innerHTML=PALM;
+ const review=gear.previousElementSibling;
+ if(review?.matches('.manual-review-controls'))stack.append(review);
  stack.append(gear,toggle);
  const dialog=doc.createElement('dialog');dialog.id='ooo-dialog';dialog.className='ooo-dialog';dialog.setAttribute('aria-labelledby','ooo-title');dialog.innerHTML=formMarkup();
  const confirm=doc.createElement('dialog');confirm.id='ooo-confirm';confirm.className='ooo-dialog ooo-confirm';confirm.setAttribute('aria-labelledby','ooo-confirm-title');

@@ -5,6 +5,17 @@ the same HubSpot, recording, Calendar, Slack, and Hex evidence the manager
 can already open. Hiding a prep card affects only that browser's task list.
 It does not mark an action completed or change the person's history.
 
+The contributor's **Coaching → My profile** and the manager's **Shared
+profile** use the same four sections. Only verified rows marked
+`visibility: "shared"` appear there. Mark the meeting, its summary, and each
+commitment or completion independently. Keep private feedback and transcript
+excerpts in the manager's existing record. A contributor installation can
+read a participant-approved `workspace/personal/shared-coaching-profile.json`
+with the contributor packet fields below, exact `contributor_email`,
+`contributor_name`, roster `member`, `manager_name`, and optional
+`coaching_reviews`. Keep only that person's shared evidence in this file.
+Workbench reads it locally and matches it to the verified workspace email.
+
 ## Existing evening review
 
 1. Match exact participants and current, confirmed Calendar occurrences for

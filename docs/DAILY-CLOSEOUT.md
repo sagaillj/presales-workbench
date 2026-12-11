@@ -106,6 +106,10 @@ At each actual terminal review/repair import, include the `review_execution` met
 
 For daily reviews, record verified outcomes in the local Daily recap with `review.workflow: "daily"` and `review.recap` as documented in DATA-CONTRACT.md. Include calls logged, product roadblocks submitted, and DFY work completed when supported by saved evidence.
 
+Save verified new to-do IDs and their before-and-after proof in `review.tasks_added`.
+Save the exact source limits in `review.coverage_limits` so the run log can put
+them before the stage history.
+
 For local review health and actual phase receipts follow [OPERATIONS.md](OPERATIONS.md). Starts, real-progress heartbeats and terminal outcomes supplement existing source/recovery guards. Setup actions record local content-free runtime outcomes automatically. Usage exports require a separate explicit user sharing decision and create no background reporting.
 
 
@@ -198,3 +202,5 @@ rules. See [Contributor and manager evidence](CONTRIBUTOR-PROFILES.md#manager-an
 
 
 Separate current action capture from older contact reconstruction with app/assignment_scope.py and app/projection_gate.py. Only an existing verified original assignment before the review month, contact_only plus historical_contact_unconfirmed and first_touch_state unconfirmed, current Tracking, and no fresh assignment/reassignment/personal-action trigger may be a named independent_historical_window residual. Keep its original source gaps and first-touch state. Active/Under Review, new assignments, current unanswered asks and mixed current-plus-historical work remain blocking. Record current_gaps and historical_residuals separately; strict historical audits use require_full_historical=True. Completing a bounded current review never proves historical contact or full source coverage, advances a historical watermark, or relaxes Slack/email guards. Do not invent outreach or a human chore to remove a source unknown.
+
+A footer must distinguish verified terminal execution with retained source limits from an unfinished partial review. Use completion wording only from matching saved terminal receipts, retain the source limits in Records & sources, and preserve failed/unfinished labels.

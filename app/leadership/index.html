@@ -7,10 +7,19 @@
 <link rel="stylesheet" href="/leadership-shell.css">
 <link rel="stylesheet" href="/leadership-header.css">
 <link rel="stylesheet" href="/leadership-month.css">
+<link rel="stylesheet" href="/coaching-profile.css">
+<link rel="stylesheet" href="/workbench-navigation.css">
+<link rel="stylesheet" href="/manual-review.css">
 <link rel="stylesheet" href="/leadership.css">
 <link rel="stylesheet" href="/daily-recap.css">
+<link rel="stylesheet" href="/live-activity.css">
+<script src="/live-activity.js" defer></script>
+<script src="/sprocket-spin.js" defer></script>
 <script src="/leadership-month.js" defer></script>
 <script src="/daily-recap.js" defer></script>
+<script src="/coaching-profile.js" defer></script>
+<script src="/manual-review.js" defer></script>
+<script src="/workbench-schedule.js" defer></script>
 <script src="/leadership.js" defer></script>
 </head>
 <body class="manager">
@@ -24,14 +33,33 @@
       <div class="tabs" aria-label="Work category" role="tablist">
         <button id="team-tab" role="tab" aria-selected="true" aria-controls="view" data-view="team">Teamwork</button>
         <button id="internal-tab" role="tab" aria-selected="false" aria-controls="view" tabindex="-1" data-view="internal">Internal work</button>
-        <button id="coaching-tab" role="tab" aria-selected="false" aria-controls="view" tabindex="-1" data-view="coaching">Coaching</button>
-        <button id="metrics-tab" role="tab" aria-selected="false" aria-controls="view" tabindex="-1" data-view="metrics">Metrics</button>
+        <button id="profile-tab" role="tab" aria-selected="false" aria-controls="view" tabindex="-1" data-view="profile">My profile</button>
       </div>
     </div>
   </header>
-  <div class="screen-utility manager-controls" aria-label="Workbench controls"><!-- MANAGER_SWITCH --></div>
+  <div class="screen-utility manager-controls" aria-label="Workbench controls">
+    <button type="button" id="sidebar-toggle" class="sidebar-toggle" title="Your day" aria-label="Your day" aria-haspopup="dialog" aria-controls="manager-schedule"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4m8-4v4M3 10h18m-13 4h7"/></svg></button>
+    <span class="manual-review-controls" hidden><span id="manual-review-message" class="manual-review-message" role="status" hidden></span><button type="button" id="manual-review-run" class="quiet-button manual-review-run" aria-disabled="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 7A5.6 5.6 0 1 0 14 9M13.5 3.5V7H10"/></svg><span data-manual-review-label>Run daily review</span></button></span>
+    <button type="button" id="settings-toggle" class="settings-toggle" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="manager-settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg></button>
+    <!-- MANAGER_SWITCH -->
+  </div>
   <section id="view" role="tabpanel" aria-labelledby="team-tab" tabindex="0" aria-busy="true"></section>
   <footer class="manager-scope muted"><span id="team"></span><span id="mode"></span></footer>
 </main>
+<dialog id="manager-schedule" class="manager-schedule" aria-labelledby="manager-day-title">
+  <header class="feed-heading"><h2 id="manager-day-title">Your day <time class="your-day-date"></time></h2><button type="button" class="manager-settings-close" aria-label="Close schedule">×</button></header>
+  <div class="manager-schedule-events"></div>
+</dialog>
+<dialog id="manager-settings" class="manager-settings" aria-labelledby="manager-settings-title">
+  <header><h2 id="manager-settings-title">Settings</h2><button type="button" class="manager-settings-close" aria-label="Close Settings">×</button></header>
+  <label for="manager-appearance">Manager view appearance</label>
+  <select id="manager-appearance">
+    <option value="inherit">Use Workbench theme</option>
+    <option value="dark">Dark</option>
+    <option value="light">Light</option>
+  </select>
+  <a href="/?mode=personal&amp;settings=1">Open all Workbench settings ↗</a>
+  <a href="/?mode=personal&amp;settings=1&amp;diagnostics=1">Diagnostics ↗</a>
+</dialog>
 </body>
 </html>

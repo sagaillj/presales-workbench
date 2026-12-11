@@ -2,10 +2,10 @@
 
 ## Queue-driven launch
 
-The DFY batch window ends 30 minutes after the oldest eligible queued
-task. Additional items join that batch without extending its deadline.
-Run now skips the wait when a verified same-workspace runner is connected.
-Use the countdown and status to distinguish a ready batch from a running job.
+New requests start immediately with a verified same-workspace runner. Existing
+unmarked queue entries retain the earlier 30-minute window. Run now starts all
+eligible pending work. Activity shows when a task is claimed, completed or
+returned to the work list with a blocker.
 Without a verified runner, Run now copies the scoped prompt for the signed-in Codex
 chat. It leaves the queue intact. Keep the existing authorized schedule
 until the replacement runner proves it can start with the same connectors,

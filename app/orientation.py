@@ -17,6 +17,17 @@ DEFAULT_SOURCES=('email','slack','crm','calendar','meeting_notes','hex')
 DEFAULT_LIGHT_TIMES=['09:00','12:00','15:00']
 DEFAULT_DAILY_TIME='17:30'
 
+def workbench_manager_light(profile, schedule):
+    if not Path(__file__).with_name('hourly_review.py').is_file():
+        return False
+    from workbench_edition import public
+    identity = profile.get('identity', {})
+    edition = public(profile.get('edition'), identity.get('email'))
+    jobs = [*schedule.get('jobs', []), *schedule.get('previous_jobs', [])]
+    legacy_light = any(isinstance(job, dict) and job.get('kind') == 'light'
+                       and job.get('native_id') for job in jobs)
+    return identity.get('verified') is True and edition.get('edition') == 'manager' and not legacy_light
+
 def ensure_orientation_tasks(state):
     """Add two local practice cards once, without replacing imported work or progress."""
     for lane,name,collection in [('external','Customer work','priorities'),('internal','Internal work','internal')]:
@@ -91,8 +102,11 @@ def propose_cadence(profile,body,stamp):
         saved['light']['enabled']=body['light_enabled']
     if 'light_times' in body:
         times=body['light_times']
-        if not isinstance(times,list) or any(not isinstance(v,str) for v in times) or not 1<=len(times)<=6 or len(set(times))!=len(times):raise ValueError('Choose one to six distinct local light-check times')
-        saved['light']['local_times']=sorted(clock(v) for v in times)
+        if workbench_manager_light(profile,saved):
+            saved['light']['local_times']=[f'{hour:02d}:00' for hour in range(9,17)]
+        else:
+            if not isinstance(times,list) or any(not isinstance(v,str) for v in times) or not 1<=len(times)<=6 or len(set(times))!=len(times):raise ValueError('Choose one to six distinct local light-check times')
+            saved['light']['local_times']=sorted(clock(v) for v in times)
     if 'daily_time' in body:saved['daily']['local_time']=clock(body['daily_time'])
     if 'weekdays_only' in body:
         if type(body['weekdays_only']) is not bool:raise ValueError('Choose a weekday preference')
@@ -119,7 +133,11 @@ def schedule_status(profile):
            'configured':'Native job identifiers are recorded; their matching schedule readback is still pending.',
            'verified':'Matching native scheduler readbacks are recorded. This is scheduling evidence, not proof of a successful run.',
            'changes_pending':'Settings changed. Existing native jobs have not been verified against this new cadence.'}
-    return {'state':state,'enabled':state=='verified' and value.get('enabled') is True,'recurring_requested':value['recurring_requested'],'timezone':value.get('timezone'),'timezone_verified':value.get('timezone_verified') is True,'light':value['light'],'daily':value['daily'],'job_count':len(value.get('jobs',[])),'note':notes.get(state,notes['proposed'])}
+    light=dict(value['light'])
+    if workbench_manager_light(profile,value):
+        light['runner']='workbench'
+        light['local_times']=[f'{hour:02d}:00' for hour in range(9,17)]
+    return {'state':state,'enabled':state=='verified' and value.get('enabled') is True,'recurring_requested':value['recurring_requested'],'timezone':value.get('timezone'),'timezone_verified':value.get('timezone_verified') is True,'light':light,'daily':value['daily'],'job_count':len(value.get('jobs',[])),'note':notes.get(state,notes['proposed'])}
 
 def _rule_times(rule,weekdays):
     nonempty(rule,'native recurrence',2000)
@@ -170,7 +188,8 @@ def record_schedule(profile,receipt,stamp):
         checked=observed(readback.get('checked_at'),stamp,'native readback time')
         if checked<authorized:raise ValueError('Native scheduler verification predates its chat authorization')
         nonempty(readback.get('reference'),'native scheduler tool readback reference')
-    expected_light=set(saved['light']['local_times']) if saved['light']['enabled'] else set()
+    expected_light=(set(saved['light']['local_times']) if saved['light']['enabled']
+                    and not workbench_manager_light(profile,saved) else set())
     if by_kind['light']!=expected_light or by_kind['daily']!={saved['daily']['local_time']}:raise ValueError('Native jobs do not cover the exact enabled cadence')
     saved.update(state='verified' if all_verified else 'configured',enabled=all_verified,timezone=tz,timezone_verified=True,timezone_evidence=deepcopy(proof),jobs=deepcopy(jobs),updated_at=stamp,authorization={'state':'chat_authorization_recorded','reference':reference,'authorized_at':receipt['authorized_at']})
     result=deepcopy(profile);result['schedules']=saved

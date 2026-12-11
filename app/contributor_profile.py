@@ -2,11 +2,12 @@
 from datetime import date, datetime, timedelta, timezone
 import json
 from pathlib import Path
+import re
 from tempfile import NamedTemporaryFile
 from zoneinfo import ZoneInfo
 
 from manager_continuity import clip, lock, moment, obj, read, rows, source
-from manager_review import deal_url, readable, safe_packet
+from manager_review import coaching, deal_url, readable, safe_packet
 from one_on_one_actions import display as action_status
 
 PHASES = {'Weekly portfolio', '1:1 prep'}
@@ -103,6 +104,75 @@ def meetings(values, now, preview, *, progress=None, observer=None):
                        'commitments':evidence(summary.get('commitments'),now,preview) if summary_text else []}
     return [{key:value for key,value in item.items() if key!='seen'}
             for item in sorted(result.values(),key=lambda row:row['at'],reverse=True)[:70]]
+
+
+def shared_profile(scope, member, packet, reviews, *, at=None, progress=None, observer=None):
+    """Return only evidence explicitly shared with the contributor."""
+    now=now_at(at)
+    person=next((row for row in scope['members'] if row['id']==member),None) if scope else None
+    if not person:
+        return None
+    data=obj(obj(packet.get('people')).get(member)) if safe_packet(packet,scope,now) else {}
+    notes=[]
+    for row in rows(data.get('meetings')):
+        summary=obj(row.get('summary'))
+        if not readable(row,True) or not readable(summary,True):
+            continue
+        actions=[]
+        for action in rows(summary.get('actions')):
+            if not readable(action,True):
+                continue
+            completion=obj(action.get('completion'))
+            actions.append(action if readable(completion,True) else {**action,'completion':None})
+        notes.append({**row,'summary':{**summary,'actions':actions}})
+    history=meetings(notes,now,True,progress=progress,observer=observer)
+    highlights=obj(coaching(scope,reviews,preview=True,at=now)['people'].get(member))
+    team_name, separator, _=scope.get('team','').partition('’s direct reports')
+    manager=scope.get('name') or (team_name if separator else None)
+    return {'name':person['name'],'manager':manager,
+            'history':[{key:row[key] for key in ('at','summary','source_url','summary_url')}
+                       for row in history if row['summary']],
+            'commitments':[row for meeting in history for row in [*meeting['actions'],*meeting['commitments']]],
+            'goals':evidence(data.get('goals'),now,True),
+            'highlights':highlights.get('highlights',[])}
+
+
+def workspace_identity(folder, identity):
+    """Public fields for the verified local account, using its own directory row."""
+    if identity.get('verified') is not True:
+        return {}
+    email = clip(identity.get('email'), 180).casefold()
+    directory = obj(read(Path(folder)/'workbench-usage-directory.json', max_size=PACKET_LIMIT).get('people'))
+    person = obj(directory.get(email))
+    slack_id = clip(identity.get('slack_id') or person.get('slack_id'), 32)
+    if not email or person.get('email') != email or person.get('slack_id') != slack_id or not person.get('verified_at'):
+        person = {}
+    photo = clip(identity.get('avatar_url') or person.get('avatar_url'), 350)
+    if not (re.fullmatch(r'https://ca\.slack-edge\.com/[A-Z0-9]+-' + re.escape(slack_id) + r'-[0-9a-f]+-(?:72|192|512)', photo)
+            or re.fullmatch(r'https://avatars\.slack-edge\.com/\d{4}-\d\d-\d\d/[\w.-]+', photo)):
+        photo = None
+    manager = obj(person.get('manager'))
+    fields={'avatar_url':photo,'title':clip(identity.get('title'),120),
+            'manager':clip(manager.get('name'),120) if manager.get('verified_at') else None}
+    return {key:value for key,value in fields.items() if value}
+
+
+def own_shared_profile(folder, identity, *, at=None):
+    """Read a locally supplied, verified shared packet for the signed-in identity."""
+    email=clip(identity.get('email'),180).casefold()
+    if identity.get('verified') is not True or not email:
+        return None
+    packet=read(folder/'shared-coaching-profile.json',max_size=PACKET_LIMIT)
+    manager=clip(packet.get('owner_email'),180).casefold()
+    member=clip(packet.get('member'),120)
+    name=clip(identity.get('display_name') or identity.get('name'),120)
+    header=workspace_identity(folder,identity)
+    if packet.get('contributor_email')!=email or not manager or manager==email or not member:
+        return {**header,'name':name or None,'history':[],'commitments':[],'goals':[],'highlights':[]}
+    scope={'email':manager,'name':clip(packet.get('manager_name'),120),
+           'members':[{'id':member,'name':name or clip(packet.get('contributor_name'),120)}]}
+    profile=shared_profile(scope,member,packet,packet,at=at)
+    return {**header,**profile,'manager':profile.get('manager') or header.get('manager')}
 
 
 def pipeline(values, now, preview):

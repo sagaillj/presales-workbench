@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from workbench import Store, atomic_json
-from daily_recap import latest_execution
+from daily_recap import dated_history, execution_history, latest, latest_execution
 from adoption_reporting import _daily_runs
 
 
@@ -76,6 +76,69 @@ class DailyRecapTests(unittest.TestCase):
         runs = _daily_runs(self.store.folder,datetime.now(timezone.utc))
         self.assertEqual(set(runs),{'actual-daily'})
         self.assertEqual(runs['actual-daily']['state'],'partial')
+
+    def test_dated_review_uses_only_matching_supplement_and_verified_fallback(self):
+        folder=self.store.folder
+        date='2026-12-10'
+        review=folder/f'{date}.json'
+        supplemental=folder/f'{date}.recap.json'
+        atomic_json(review,{'status':'completed','coverage_state':'partial','run_id':'daily-fixture',
+                            'finished_at':'2026-12-10T23:00:00Z','calls_logged':['100','101','101'],
+                            'stage_outcomes':{'calls':{'state':'completed','verified':True}}})
+        card={'kind':'feedback','title':'Submitted product feedback','detail':'Fictional result',
+              'actor':'workbench','verified':True,'receipt':'fixture/readback.json'}
+        atomic_json(supplemental,{'date':date,'run_id':'different-run','recap':[card]})
+        self.assertEqual(latest(folder)['cards'][0]['title'],'Logged 2 calls')
+        atomic_json(supplemental,{'date':date,'run_id':'daily-fixture','recap':[card]})
+        self.assertEqual(latest(folder)['cards'][0]['title'],card['title'])
+        self.assertTrue(latest(folder)['partial'])
+
+    def test_history_groups_repairs_and_keeps_failure_visible(self):
+        card={'kind':'calls','title':'Logged two calls','detail':'Fictional readback',
+              'actor':'workbench','verified':True,'receipt':'fixture/native.json','count':2,'label':'Calls logged'}
+        self.save_review('daily',offset=0,cards=[card])
+        self.save_review('daily',status='completed',offset=1)
+        self.save_review('failed',status='failed',offset=2)
+        runs=execution_history(self.store.folder,self.zone.key)
+        self.assertEqual([run['run_id'] for run in runs],['failed','daily'])
+        self.assertEqual(runs[0]['status'],'attention')
+        self.assertIn('including the reason and whether user action is required',runs[0]['repair_prompt'])
+        self.assertEqual(runs[1]['estimated_minutes'],20)
+        self.assertEqual(runs[1]['cards'][0]['count'],2)
+
+    def test_marker_only_failure_displays_user_actions_and_repair_logs(self):
+        day=self.started.astimezone(self.zone).date().isoformat()
+        marker={'status':'blocked','run_id':'daily-blocked','finished_at':self.finished.isoformat(),
+                'stage_outcomes':{'calls':{'state':'blocked','reason':'Missing attachment'}},
+                'pending_work':[{'action':'Attach the approved summary','requires_user':True},
+                                {'reason':'Agent-only follow-up'}],
+                'repair_attempts':[{'completed_at':self.finished.isoformat(),
+                                    'stage_outcomes':{'calls':{'state':'failed','reason':'Readback unavailable'}}}]}
+        atomic_json(self.store.folder/(day+'.run.json'),marker)
+        run,=dated_history(self.store.folder)
+        self.assertEqual(run['manual'],['Attach the approved summary'])
+        self.assertEqual(run['logs'][1]['detail'],'Readback unavailable')
+        self.assertEqual(run['attention'][0]['detail'],'Missing attachment')
+
+    def test_matching_supplement_counts_only_verified_unique_actions_and_source_limits(self):
+        day=self.started.astimezone(self.zone).date().isoformat()
+        review={'run_id':'recap-fixture','status':'completed','coverage_state':'partial',
+                'finished_at':self.finished.isoformat(),'retained_residuals':[
+                    {'kind':'documented_coverage_limitation','reason':'The private calendar cannot verify the prep hold.'},
+                    {'kind':'external_outcome','reason':'Customer acceptance is still pending.'}]}
+        folder=self.store.folder
+        atomic_json(folder/(day+'.json'),review)
+        packet={'run_id':'different-run','date':day,'tasks_added':{'verified':True,'receipt':'local-proof.json','items':[
+            {'id':'one','title':'First task'},{'id':'one','title':'Duplicate'},{'id':'two','title':'Second task'}]}}
+        atomic_json(folder/(day+'.recap.json'),packet)
+        run,=dated_history(folder)
+        self.assertIsNone(run['tasks_added'])
+        packet['run_id']='recap-fixture'
+        atomic_json(folder/(day+'.recap.json'),packet)
+        run,=dated_history(folder)
+        self.assertEqual(run['tasks_added'],2)
+        self.assertEqual(run['new_task_titles'],['First task','Second task'])
+        self.assertEqual(run['coverage_limits'],['The private calendar cannot verify the prep hold.'])
 
 
 if __name__ == '__main__':

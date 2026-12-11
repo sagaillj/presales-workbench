@@ -17,11 +17,11 @@ actual local URL after the first full review. Setup stays in the assistant chat;
 their own accounts, folder, approvals and native scheduling tools. A quiet audit
 is valid; sample cards never become your real work.
 
-## Try the demo yourself
+## Open Workbench
 
-Python 3.10+ is the only app requirement. No API key, npm install or cloud deployment is needed to view the demo.
+The browser version needs Python 3.10+. Workbench Desktop on macOS also uses Node.js and the pinned Electron runtime. Both open the same local workspace.
 
-- macOS: open `Start Workbench.command`, or ask your assistant to run it if your operating system requests confirmation.
+- macOS: open `Start Workbench.command`. When the download includes Workbench Desktop and Node.js is available, this opens Workbench in Electron and sets up the app-local runtime on the first launch. Use `./Start\ Workbench.command --browser` to open the browser directly.
 - Windows: open `Start Workbench.cmd` with Python installed.
 - Any supported computer: run `python3 workbench.py serve --open` from this folder. On Windows, `py -3` can replace `python3`.
 

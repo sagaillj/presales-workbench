@@ -28,15 +28,16 @@ def cli_binary():
 
 
 class AppServer:
-    def __init__(self, binary, root):
+    def __init__(self, binary, root, *, options=()):
         self.binary = binary
         self.root = root
+        self.options = tuple(options)
         self.inbox = Queue(maxsize=128)
         self.sequence = 0
 
     def __enter__(self):
         self.process = subprocess.Popen(
-            [self.binary, 'app-server', '--listen', 'stdio://'], cwd=self.root,
+            [self.binary, *self.options, 'app-server', '--listen', 'stdio://'], cwd=self.root,
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             text=True, start_new_session=True,
         )
@@ -106,11 +107,14 @@ class AppServer:
                 return event['result']
 
     def start_thread(self, *, canary=False, persistent=False, frontier=False):
-        return self.call('thread/start', {
-            'cwd': str(self.root), 'ephemeral': not persistent, 'model': resolve(self) if frontier or not canary else MODEL,
+        model = resolve(self) if frontier or not canary else MODEL
+        result = self.call('thread/start', {
+            'cwd': str(self.root), 'ephemeral': not persistent, 'model': model,
             'sandbox': 'read-only' if canary else 'workspace-write',
             'approvalPolicy': 'on-request', 'approvalsReviewer': 'auto_review',
-        })['thread']['id']
+        })
+        self.last_started_model = result.get('model') or model
+        return result['thread']['id']
 
     def tool(self, thread, name, args):
         data = self.call('mcpServer/tool/call', {
@@ -120,7 +124,7 @@ class AppServer:
             raise RuntimeError('A required Work connector call returned an error.')
         return data
 
-    def turn(self, thread, prompt, *, effort, timeout, collect=None):
+    def turn(self, thread, prompt, *, effort, timeout, collect=None, collect_usage=None):
         out = self.call('turn/start', {
             'threadId': thread, 'input': [{'type': 'text', 'text': prompt, 'text_elements': []}],
             'effort': effort,
@@ -134,6 +138,11 @@ class AppServer:
                 continue
             if event.get('method') == 'item/completed' and collect:
                 collect(details.get('item', {}))
+            if event.get('method') == 'thread/tokenUsage/updated' and collect_usage:
+                counters = details.get('tokenUsage', {}).get('total', {})
+                fields = ('inputTokens', 'cachedInputTokens', 'outputTokens', 'reasoningOutputTokens', 'totalTokens')
+                collect_usage({field: counters[field] for field in fields
+                               if type(counters.get(field)) is int and counters[field] >= 0})
             if event.get('method') == 'turn/completed' and details.get('turn', {}).get('id') == turn:
                 return details['turn'].get('status')
 
@@ -214,15 +223,17 @@ class Runner:
         self.email, self.script, self.runbook = email, script, runbook
 
     def __call__(self, ids):
+        initial = self.queue.entries(self.folder)['items']
+        initial = {ident:initial.get(ident,{}).get('queued_at') for ident in ids}
         binary = verified_settings(self.root, self.folder, self.email)
-        if not binary:
-            raise RuntimeError('The verified Codex runner is unavailable.')
         run = 'dfy-' + uuid4().hex
         started = datetime.now(timezone.utc).isoformat()
         receipt = {'run_id': run, 'started_at': started, 'state': 'running', 'task_count': len(ids)}
         save(self.folder / LATEST, receipt)
         issue = None
         try:
+            if not binary:
+                raise RuntimeError('The verified Codex runner is unavailable.')
             with AppServer(binary, self.root) as client:
                 thread = client.start_thread()
                 if not profile_matches(client.tool(thread, 'gmail.get_profile', {}), self.email):
@@ -241,6 +252,10 @@ class Runner:
                     self.queue.transition(self.folder, ident, 'block', run=run, reason=(
                         (issue or 'The DFY job ended without verified completion.')
                         + ' Check the exact prior outcome before retrying any external action.'))
+            elif row.get('status')=='queued' and row.get('queued_at')==initial[ident]:
+                try:self.queue.transition(self.folder,ident,'block_unclaimed',run=initial[ident],
+                    reason=issue or 'Codex finished without claiming this task. Review it and try again.')
+                except ValueError:pass
         rows = self.queue.entries(self.folder)['items']
         counts = {state: sum(rows.get(ident, {}).get('status') == state for ident in ids)
                   for state in ('queued', 'blocked', 'complete')}

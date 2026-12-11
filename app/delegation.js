@@ -12,14 +12,15 @@ globalThis.WorkbenchDelegation=(()=>{
  const actionDescription=(task,card)=>directDraft(task,card)
   ?'Send the Slack draft shown here to '+(task.recipient_name||task.intake?.rep||task.intake?.ae||'the assigned rep')+'.'
   :task.demo_build?'Build the demo using your edited agenda, then verify what is ready.'
-  :'Try to complete at the next check: '+(task.short_action||task.label||task.title||'this task');
+  :'Try to complete this task now: '+(task.short_action||task.label||task.title||'this task');
 
  async function change(body){
   const response=await fetch(route('/api/do-for-me'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const packet=await response.json();
   if(!response.ok)throw Error(packet.error||'Could not update the batch.');
   await refresh();
-  notify(body.action==='cancel'?'Returned to work':'Added to the DFY batch');
+  if(body.action==='queue')document.dispatchEvent(new Event('workbench-dfy-activity'));
+  notify(body.action==='cancel'?'Returned to work':current?.delegation_queue?.dispatch?.ready?'DFY started':'DFY pending');
  }
  function countdown(){
   const value=dialog.querySelector('time'),queue=current?.delegation_queue,dispatch=queue?.dispatch;
@@ -27,7 +28,7 @@ globalThis.WorkbenchDelegation=(()=>{
   run.hidden=!queue?.items?.some(row=>row.status==='queued');
   run.disabled=dispatch?.running===true||run.dataset.pending==='true';
   run.title=dispatch?.ready?'Start the queued DFY batch now':'Copy a prompt to run the batch in Codex';
-  dialog.querySelector('[data-batch-status]').textContent=dispatch?.ready?'Tasks batch for 30 minutes from the first addition.':'Automatic launch needs a connected Codex runner. Run now copies the batch prompt.';
+  dialog.querySelector('[data-batch-status]').textContent=dispatch?.ready?'New requests start immediately. Run now also starts earlier pending tasks.':'Automatic launch needs a connected Codex runner. Run now copies the batch prompt.';
   if(dispatch?.running||queue?.items?.some(row=>row.status==='running'&&!row.return_pending)){value.textContent='DFY job running';return;}
   if(dispatch?.failed){value.textContent='DFY launch needs attention.';return;}
   if(!dispatch?.next_at){value.textContent='';return;}

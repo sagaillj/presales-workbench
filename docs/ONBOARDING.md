@@ -57,6 +57,20 @@ Once Python works, start the server in this standalone folder, for example
 actual local HTTP response quietly. Keep the browser closed until the first review
 and import below have been attempted. Select another unused port if necessary; never stop an unrelated app.
 The normal launch URL is `http://127.0.0.1:<actual-port>/?mode=personal`.
+After the first review and import, use `Start Workbench.command` on macOS
+to open the same workspace in Workbench Desktop when its runtime is available.
+The local URL remains a fallback, including for supported custom ports.
+
+Verified Manager Edition users can opt into the Workbench-owned hourly light
+check using their existing daytime check preference. Use one hour at a time
+from 9 AM through 4 PM weekdays in the verified local time zone while the
+server runs. If a native light schedule is already recorded, preserve it and
+resolve the handoff before enabling a second dispatcher. Use the manager's own
+Slack, Gmail and Calendar permissions. File confirmed 1:1s with direct reports
+from their verified existing capture source into their private history. The
+hourly local Wispr adapter requires it to be configured and verified. Preserve
+waiting items and uncertain transcript gaps for the backstop. Keep owner-owned
+follow-through local, QCI evidence private, and external writes off.
 The old `/setup` address redirects to the normal app for compatibility. Do not
 walk the user through a browser questionnaire or ask them to click Enter. Keep
 the server alive and retain the actual folder, interpreter and URL for reopening.

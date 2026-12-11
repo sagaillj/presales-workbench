@@ -25,3 +25,6 @@ draft is not a sent message; a completed checkbox is not customer acceptance.
 Maintainers review contributions before merging or publishing a release.
 No private source access, production credentials or real customer test data are
 needed to run these checks.
+
+
+For user-requested recurring consolidation, use [Optional weekly maintenance](WEEKLY-REFACTORING.md). That reference preserves approval boundaries and does not install a schedule or grant publication.

@@ -122,7 +122,7 @@ class IntegratedStarterTests(unittest.TestCase):
         self.assertEqual(len(ops.rows(self.store.folder)),2)
         self.assertEqual(ops.health(self.store.folder)['attempts'][0]['at'],'2020-01-01T01:00:00+00:00')
         self.assertEqual(before,self.store.progress_path.read_bytes())
-    def test_http_mode_isolation_and_private_tab_absent(self):
+    def test_http_mode_isolation_and_personal_usage_tab(self):
         server=app.ThreadingHTTPServer(('127.0.0.1',0),app.Handler);server.store=self.store
         thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
         base='http://127.0.0.1:'+str(server.server_address[1])
@@ -130,7 +130,9 @@ class IntegratedStarterTests(unittest.TestCase):
             with urllib.request.urlopen(base+'/api/operations') as response:data=json.load(response)
             self.assertFalse(data['maintainer'])
             with urllib.request.urlopen(base+'/') as response:page=response.read()
-            self.assertIn(b'tab-operations',page);self.assertNotIn(b'tab-teamusage',page)
+            self.assertIn(b'id="settings-tab-diagnostics"',page);self.assertNotIn(b'id="tab-operations"',page)
+            self.assertTrue(b'data-personal-usage' in page)
+            self.assertFalse(b'/api/workbench-usage' in page or b'manager-preview-switch' in page)
             for route in ['/api/maintainer-usage','/workspace/personal/operations.sqlite3']:
                 with self.assertRaises(urllib.error.HTTPError) as ctx:urllib.request.urlopen(base+route)
                 self.assertEqual(ctx.exception.code,404);ctx.exception.close()

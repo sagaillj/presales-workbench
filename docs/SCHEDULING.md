@@ -88,8 +88,8 @@ pause through the native automation controls for this exact installation and
 only with the user's approval. Upgrades never pause or create a schedule.
 If a test fails or the local runner is unavailable, keep the existing check
 active and show the connector gap. Run now is available after verification.
-The deadline starts with the first queued task and requires an awake system
-and the running local Workbench process.
+New requests start immediately after saving when the verified runner is online.
+Automatic launch requires an awake system and the running local Workbench process.
 
 
 A user can enable the separate batch worker after approving its recurring

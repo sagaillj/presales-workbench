@@ -60,9 +60,10 @@ class SetupContinuationTests(unittest.TestCase):
         self.assertIn('Confirm the bounded source scope',status['next_step'])
         self.assertFalse(status['recurring_requested'])
         self.assertFalse(status['native_schedule_verified'])
-    def test_portable_settings_expose_two_accessible_sections_without_losing_controls(self):
+    def test_portable_settings_expose_accessible_sections_without_losing_controls(self):
         tree=SettingsTree();tree.feed((ROOT/'app/index.html').read_text())
-        self.assertEqual(set(tree.panels),{'general','automatic'})
+        self.assertEqual(set(tree.panels),{'general','automatic','diagnostics'})
+        self.assertIn('operations-panel',tree.panels['diagnostics'])
         self.assertEqual(len(tree.ids),len(set(tree.ids)))
         for control in ['appearance-settings','extra-sources-settings','release-settings','metric-definitions']:
             self.assertIn(control,tree.panels['general']);self.assertNotIn(control,tree.panels['automatic'])

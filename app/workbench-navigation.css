@@ -1,7 +1,26 @@
 .metrics-secondary{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 22px;padding-bottom:14px;border-bottom:1px solid var(--line)}
 .metrics-secondary button{font-size:12px;padding:8px 12px;background:var(--surface);color:var(--detail);border:1px solid var(--line);border-radius:8px}
 .metrics-secondary button[aria-pressed=true]{color:var(--teal);border-color:var(--teal)}
-.work-lane-footer{margin:28px 0 10px;padding-top:14px;border-top:1px solid var(--line)}
+.metrics-secondary.workspace-profile-nav{margin-bottom:12px;padding-bottom:9px}
+.feed-heading h2{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap}
+.your-day-date{color:var(--muted);font-size:.78em;font-weight:550}
+.schedule-actions{display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;margin-top:5px}
+.schedule-actions a{display:inline-flex;min-height:25px;align-items:center;font-size:11px;font-weight:650;line-height:1;text-decoration:none}
+.schedule-actions a:hover{text-decoration:underline}
+.schedule-actions .schedule-zoom{padding:3px;border:1px solid var(--line);border-radius:6px}
+#schedule-content>.feed-group:first-child{margin-top:0}
+.workbench-job-activity{margin-bottom:8px}
+.workbench-job[data-job-status=complete] .feed-icon{color:var(--teal)}
+.workbench-job[data-job-status=blocked] .feed-icon{color:var(--amber,#c88824)}
+.workbench-job[data-job-status=running] .feed-icon{color:var(--orange)}
+.work-card-footer :is(.skip-label,[data-archive-card]>span){display:none}
+.work-card-footer :is(.skip-for-now,[data-archive-card],.card-context>summary){display:inline-grid;place-items:center;min-width:27px;min-height:27px;padding:3px}
+.work-card-footer>.card-context>summary::before{content:none!important}
+.work-card-footer>.card-context>summary svg{width:13px;height:13px}
+.work-card-footer>.card-context[open]>summary svg{transform:rotate(90deg)}
+.work-lane-footer{display:flex;align-items:center;gap:16px;margin:28px 0 10px;padding-top:14px;border-top:1px solid var(--line)}
+.work-lane-footer:not(:has(>button:not([hidden]))){display:none}
+.work-lane-footer>button[hidden]{display:none}
 .work-lane-footer .archive-link{color:var(--link);padding:8px 0}
 .archive-navigation{display:flex;gap:12px;align-items:center;margin:0 0 20px}
 .archive-navigation #tab-archive{background:transparent;color:var(--muted);font-size:12px;padding:8px}

@@ -50,7 +50,7 @@ if (ROOT/'VERSION').exists():
     product_feedback.VERSION=(ROOT/'VERSION').read_text().strip()
 from card_order import update_order
 from task_archive import apply_archive, archive_state, project_archive, ArchiveConflict
-ALLOWED_DIRS={'.agents','.claude','app','automations','docs','examples','scripts'}
+ALLOWED_DIRS={'.agents','.claude','app','automations','desktop','docs','examples','scripts'}
 ALLOWED_FILES={'workbench.py','README.md','START-HERE.html','START-HERE.txt','AGENTS.md','CLAUDE.md','profile.example.json','.gitignore','Start Workbench.command','Start Workbench.cmd','Start Leadership Pilot.command','VERSION','RELEASE-NOTES.md','BUNDLE-MANIFEST.json','PACKAGE-REPORT.json','SETUP-PROMPT.txt','USAGE-TERMS.md'}
 STATE_KEYS={'demo_requests','demo_calendar','task_briefs','date','updated_at','queue','tasks','internal_work','calls','changes','notes','roster','sms_brief','communications','coaching','morning_plan','snapshot','metric_insights','workbench_calendar','weekly_suggestions','source_limits','prep_links','product_roadblocks','email_review','intake','task_history'}
 LIST_KEYS={'demo_requests':'id','items':'id','tasks':'id','internal_work':'id','calls':'call_id','changes':'id','notes':'id','roster':'id','priorities':'task_id','deal_work':'task_id','first_touchpoints':'task_id','internal':'id','feedback':'id','evidence':'id','focus':'id','qci_goals':'id','weekly_reviews':'id','schedule':'id','feed':'id','bundles':'id','roadblocks':'id'}
@@ -162,6 +162,8 @@ class Store:
             derived=preset_from_verified_profile(profile,catalog_payload(self.root/'workspace/compensation-role-catalog.json'))
             if derived:profile=deepcopy(profile);profile['compensation']=derived
             state['profile']=deepcopy(profile)
+            if self.mode=='personal' and isinstance(state.get('snapshot'),dict):
+                state['snapshot']=self.workspace_schedule(state['snapshot'],profile)
             state['automation_features']=automation_preferences.state(profile)
             state['automation_features']['execution']=feature_execution.status(self.folder,state['automation_features'],profile)
             state['customization_journal']=local_changes.capture_status(self.root,force=False)
@@ -192,6 +194,24 @@ class Store:
                 delegation_queue.hide_active(state['morning_plan'], batch, returned)
                 state['delegation_queue'] = batch
             return state
+    def workspace_schedule(self,snapshot,profile,*,reports=None):
+        from calendar_snapshot import refresh_calendar
+        from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+        identity=profile.get('identity') or {}
+        if identity.get('verified') is not True or not snapshot.get('schedule'):
+            return snapshot
+        owner=identity.get('email','').casefold()
+        packet=read_json(self.folder/'shared-coaching-profile.json',{})
+        manager=packet.get('owner_email') if packet.get('contributor_email')==owner else None
+        organization=profile.get('organization') or {}
+        manager=manager or (organization.get('manager') or {}).get('email')
+        profiles={manager:'/?mode=personal#profile'} if isinstance(manager,str) else {}
+        profiles.update(reports or {})
+        try:zone=ZoneInfo(organization.get('timezone') or 'UTC')
+        except (ValueError,ZoneInfoNotFoundError):zone=ZoneInfo('UTC')
+        review=read_json(self.folder/'calendar-prep-review.json',{})
+        return refresh_calendar(snapshot,review,owner=owner,profiles=profiles,
+                                portal=(profile.get('hubspot') or {}).get('portal_id'),zone=zone,existing_only=True)
     def dfy_dashboard(self, progress):
         batch=delegation_queue.dashboard(self.folder,progress)
         return {**batch,'dispatch':self.dfy.status(batch['items'])}
@@ -237,7 +257,7 @@ class Store:
                       'context': context, 'return_card': delegation_queue.return_card(task, 'internal' if task in lanes['internal'] else 'external')}
             if approval:
                 packet['approval'] = approval
-            return {'status': delegation_queue.enqueue(self.folder, packet)}
+            return {'status': delegation_queue.enqueue(self.folder, packet, dispatch_now=self.dfy.runner is not None)}
     def project_demo_tasks(self,state,progress):
         state['progress']=progress
         state['profile']=read_json(self.profile_path,self.profile)
@@ -428,7 +448,7 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
     def log_message(self,*args):pass
     def send(self,status,value,mime='application/json; charset=utf-8'):
         body=value if isinstance(value,bytes) else json.dumps(value).encode()
-        img_sources = "; img-src 'self' https://ca.slack-edge.com https://avatars.slack-edge.com" if urlsplit(self.path).path=='/manager' else ''
+        img_sources = "; img-src 'self' https://ca.slack-edge.com https://avatars.slack-edge.com" if urlsplit(self.path).path in {'/','/manager'} else ''
         self.send_response(status);self.send_header('Content-Type',mime);self.send_header('Content-Length',str(len(body)));self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'" + img_sources);self.end_headers();self.wfile.write(body)
     def selected_store(self):
         mode=parse_qs(urlsplit(self.path).query).get('mode',[self.server.store.mode])[0]
@@ -498,12 +518,24 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
                 return self.send(200,planner.state())
             except ValueError as error:return self.send(400,{'error':str(error)})
             except OSError:return self.send(503,{'error':'Out-of-office settings are unavailable.'})
-        if (route in {'/manager','/api/edition'} or route.startswith('/api/leadership')) and self.headers.get('Host') not in {f'127.0.0.1:{port}',f'localhost:{port}'}:
+        if (route in {'/manager','/api/edition','/api/my-profile'} or route.startswith('/api/leadership')) and self.headers.get('Host') not in {f'127.0.0.1:{port}',f'localhost:{port}'}:
             return self.send(403,{'error':'Local host required'})
+        if route=='/api/my-profile':
+            from contributor_profile import own_shared_profile
+            store=self.selected_store()
+            if store.mode!='personal':
+                return self.send(200,None)
+            profile=read_json(store.profile_path,store.profile)
+            result=own_shared_profile(store.folder,profile.get('identity') or {})
+            if result and not result.get('manager'):
+                result['manager']=(profile.get('organization',{}).get('manager') or {}).get('name')
+            return self.send(200,result)
         if route=='/api/edition':
             return self.send(200,self.edition() if self.selected_store().mode=='personal' else
                              workbench_edition.public({}))
-        if route=='/' and query.get('view')!=['ic'] and self.selected_store().mode=='personal' and self.edition()['edition']=='manager':
+        manager_settings=(route=='/' and self.selected_store().mode=='personal' and
+                          self.edition()['edition']=='manager' and query.get('settings')==['1'])
+        if route=='/' and self.selected_store().mode=='personal' and self.edition()['edition']=='manager' and not manager_settings:
             return self.redirect('/manager?mode=personal')
         if route=='/manager' or route.startswith('/api/leadership') or route.startswith('/leadership'):
             if self.selected_store().mode!='personal' or self.edition()['edition']!='manager':
@@ -512,22 +544,51 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             root=self.server.store.root
             pilot=Leadership(root,allow_sample=False)
             if route in {'/manager',*LEADERSHIP_ASSETS}:
-                back=b'<a class="manager-mode-link" data-ooo-anchor href="/?mode=personal&amp;view=ic" aria-label="Open personal Workbench" title="Open personal Workbench">Personal</a>'
-                body,kind=leadership_asset(route,workbench=root/'app',controls=back)
+                body,kind=leadership_asset(route,workbench=root/'app')
                 if route=='/manager':body=body.replace(b'</head>',b'<link rel="stylesheet" href="/ooo.css"><script defer src="/ooo.js"></script></head>',1)
                 return self.send(200,body,kind)
             if route=='/api/leadership':
                 state=pilot.state()
+                if not state.get('profile'):
+                    from contributor_profile import workspace_identity
+                    store=self.selected_store()
+                    identity=read_json(store.profile_path,store.profile).get('identity') or {}
+                    state['profile']={'name':identity.get('display_name') or identity.get('name'),
+                                      **workspace_identity(store.folder,identity)}
                 state['team_calendar_enabled']=state['mode']=='verified'
                 state['commitment_actions_enabled']=state['mode']=='verified'
                 return self.send(200,state)
+            if route=='/api/leadership/day':
+                from urllib.parse import urlencode
+                store=self.selected_store()
+                profile=read_json(store.profile_path,store.profile)
+                scope=pilot.scope() or {}
+                reports={member['work_email']:'/manager?'+urlencode({'mode':'personal','person':member['id'],'section':'shared'})
+                         for member in scope.get('members',[]) if member.get('work_email')}
+                snapshot=read_json(store.state_path,{}).get('snapshot') or {}
+                schedule=store.workspace_schedule(snapshot,profile,reports=reports)
+                return self.send(200,{'events':schedule.get('schedule',[]),
+                                      'timezone':profile.get('organization',{}).get('timezone') or 'UTC'})
             if route=='/api/leadership/prep':return self.send(200,pilot.continuity())
             if route=='/api/leadership/review':return self.send(200,pilot.review())
             if route=='/api/leadership/contributor':
                 selected=query.get('person',[])
                 profile=pilot.contributor(selected[0]) if len(selected)==1 else None
                 return self.send(200,profile) if profile else self.send(404,{'error':'Direct report unavailable'})
-            if route=='/api/leadership/daily-recap':return self.send(200,pilot.recap())
+            if route=='/api/leadership/daily-recap':
+                store=self.selected_store()
+                profile=read_json(store.profile_path,store.profile)
+                zone=profile.get('organization',{}).get('timezone') or 'UTC'
+                if query.get('history')==['1']:
+                    scope=pilot.scope()
+                    manager_runs=daily_recap.dated_history(pilot.folder/'daily-reviews',owner=scope['email']) if scope else []
+                    personal_runs=daily_recap.execution_history(store.folder,zone)
+                    combined={row['run_id']:row for row in [*personal_runs,*manager_runs]}
+                    return self.send(200,{'runs':sorted(combined.values(),key=lambda row:daily_recap.clock(row['finished_at']),reverse=True)[:30]})
+                manager_recap=pilot.recap()
+                personal_recap=daily_recap.latest_execution(store.folder,zone)
+                recap=max(filter(None,(manager_recap,personal_recap)),key=lambda row:row['date'],default=None)
+                return self.send(200,recap)
             if route=='/api/leadership/coaching':
                 selected=query.get('person',[])
                 notes=pilot.coaching(selected[0]) if len(selected)==1 else None
@@ -569,9 +630,13 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             return self.send(200,weekly_recap.latest(self.selected_store().folder))
         if route=='/api/daily-recap':
             store=self.selected_store()
+            if query.get('history')==['1'] and self.headers.get('Host') not in {f'127.0.0.1:{port}',f'localhost:{port}'}:
+                return self.send(403,{'error':'Local host required'})
+            if query.get('history')==['1'] and store.mode!='personal':return self.send(200,{'runs':[]})
             if store.mode!='personal':return self.send(200,None)
             profile=read_json(store.profile_path,store.profile)
             zone=profile.get('organization',{}).get('timezone') or 'UTC'
+            if query.get('history')==['1']:return self.send(200,{'runs':daily_recap.execution_history(store.folder,zone)})
             return self.send(200,daily_recap.latest_execution(store.folder,zone))
         if route.startswith('/workbench-recap/'):
             asset=weekly_recap.image_asset(self.selected_store().folder,route.removeprefix('/workbench-recap/'))
@@ -586,6 +651,8 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
                 return self.send(404,{'error':'Personal Workbench required'})
             activity=live_activity.status(store.folder) if route=='/api/live-activity' else None
             if store.mode!='personal':return self.send(200,activity)
+            if activity is not None and not activity['active'] and store.out_of_office:
+                activity=ooo.browser_activity(store.out_of_office.folder) or activity
             try:status=store.manual_daily_review().status()
             except (OSError,ValueError,TypeError,sqlite3.Error):
                 status={'state':'unavailable','available':False,'active':False,'message':'Could not check daily review status.'}
@@ -636,13 +703,20 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             if derived:profile=deepcopy(profile);profile['compensation']=derived
             return self.send(200,{'profile':profile,'compensation_catalog':catalog,'handoff':onboarding.handoff(profile),'orientation_status':orientation.orientation_status(profile),'schedule_status':orientation.schedule_status(profile),'edition':self.edition()})
         files={'/cadence-settings.js':('app/cadence-settings.js','text/javascript'),'/cadence-settings.css':('app/cadence-settings.css','text/css'),'/demo-prep-settings.js':('app/demo-prep-settings.js','text/javascript'),'/demo-prep-settings.css':('app/demo-prep-settings.css','text/css'),'/reply-links.js':('app/reply-links.js','text/javascript'),'/reply-cards.css':('app/reply-cards.css','text/css'),'/branding/slack-icon.svg':('app/branding/slack-icon.svg','image/svg+xml'),'/branding/gmail-icon.svg':('app/branding/gmail-icon.svg','image/svg+xml'),'/card-order.js':('app/card-order.js','text/javascript'),'/':('app/index.html','text/html; charset=utf-8'),'/completion.js':('app/completion.js','text/javascript'),'/favicon.svg':('app/favicon.svg','image/svg+xml'),'/favicon.ico':('app/favicon.svg','image/svg+xml'),'/branding/hubspot-sprocket.svg':('app/branding/hubspot-sprocket.svg','image/svg+xml'),'/branding/workbench-hammock.png':('app/branding/workbench-hammock.png','image/png')}
-        for asset in ['ooo.css','ooo.js','workbench-edition.css','workbench-edition.js','manual-review.js','manual-review.css','sprocket-spin.js','task-card-actions.js','task-card-actions.css','intro-cards.js','intro-cards.css','weekly-recap.js','weekly-recap.css','daily-recap.js','daily-recap.css','delegation.js','delegation.css','compact-work.css','compact-work.js','live-activity.js','live-activity.css','adoption-reporting.js','demo-preparation.js','demo-preparation.css','task-archive.js','task-archive.css','metrics-focus.js','metrics-focus.css','coaching-focus.js','coaching-focus.css','header-details.js','workbench-updates.js','insight-views.js','insight-views.css','header-variants.css','appearance.js','product-feedback.js','product-feedback.css','presentation.js','automation-settings.js','automation-settings.css','local-changes.js','review-recovery.js','review-recovery.css','operations.js','operations.css','usage-reporting.js','career-opportunities.js','workbench-navigation.js','workbench-navigation.css','header-month.js','header-month.css','codex-usage.js']:
+        for asset in ['ooo.css','ooo.js','workbench-edition.css','workbench-edition.js','manual-review.js','manual-review.css','sprocket-spin.js','task-card-actions.js','task-card-actions.css','intro-cards.js','intro-cards.css','weekly-recap.js','weekly-recap.css','daily-recap.js','daily-recap.css','coaching-profile.js','coaching-profile.css','delegation.js','delegation.css','compact-work.css','compact-work.js','live-activity.js','live-activity.css','adoption-reporting.js','demo-preparation.js','demo-preparation.css','task-archive.js','task-archive.css','metrics-focus.js','metrics-focus.css','coaching-focus.js','coaching-focus.css','header-details.js','workbench-updates.js','insight-views.js','insight-views.css','header-variants.css','appearance.js','product-feedback.js','product-feedback.css','presentation.js','automation-settings.js','automation-settings.css','local-changes.js','review-recovery.js','review-recovery.css','operations.js','operations.css','usage-reporting.js','career-opportunities.js','workbench-navigation.js','workbench-navigation.css','header-month.js','header-month.css','codex-usage.js']:
             files['/'+asset]=('app/'+asset,'text/javascript; charset=utf-8' if asset.endswith('.js') else 'text/css; charset=utf-8')
         files['/branding/openai-blossom-white.svg']=('app/branding/openai-blossom-white.svg','image/svg+xml')
         files['/branding/gong-icon.png']=('app/branding/gong-icon.png','image/png')
         files['/branding/lexend-deca.ttf']=('app/branding/lexend-deca.ttf','font/ttf')
         if route in files:
-            file,mime=files[route];return self.send(200,(self.server.store.root/file).read_bytes(),mime)
+            file,mime=files[route]
+            body=(self.server.store.root/file).read_bytes()
+            if manager_settings:
+                body=body.replace(b'</head>',b'<style>body{visibility:hidden}#settings-dialog{visibility:visible}</style></head>',1)
+                body=body.replace(b'</body>',b'<script>document.getElementById("settings-dialog").addEventListener("close",()=>location.replace("/manager?mode=personal"));</script></body>',1)
+            return self.send(200,body,mime)
+        if route=='/workbench-schedule.js':
+            return self.send(200,(self.server.store.root/'app/workbench-schedule.js').read_bytes(),'text/javascript; charset=utf-8')
         return self.send(404,{'error':'Not found'})
     def do_POST(self):
         port=self.server.server_address[1];allowed={f'http://127.0.0.1:{port}',f'http://localhost:{port}'}
@@ -744,8 +818,9 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
 def bundle_files(root):
     for p in sorted(Path(root).rglob('*')):
         rel=p.relative_to(root)
+        if any(x in {'__pycache__','.DS_Store','.git','node_modules'} for x in rel.parts):continue
         if p.is_symlink():raise ValueError('Bundle export does not follow symlinks')
-        if not p.is_file() or any(x in {'__pycache__','.DS_Store','.git','node_modules'} for x in rel.parts):continue
+        if not p.is_file():continue
         if len(rel.parts)==1 and rel.name in ALLOWED_FILES:yield p
         elif rel.parts[0] in ALLOWED_DIRS:yield p
 def export_bundle(root,destination):
@@ -880,6 +955,9 @@ def main():
     if args.command=='import':print(json.dumps(store.import_packet(read_json(Path(args.packet)))));return
     server=ThreadingHTTPServer(('127.0.0.1',getattr(args,'port',8781)),Handler);server.store=store
     if store.mode=='personal':store.dfy.start()
+    if store.mode=='personal':
+        from manager_hourly import start as start_manager_hourly
+        start_manager_hourly(ROOT,store.folder)
     if store.mode=='personal':adoption_reporting.observe_start(store.folder)
     if store.mode=='personal':codex_usage.start_worker(store.folder)
     if store.mode=='personal':usage_reporting.start_worker(store.folder,usage_config,lambda:read_json(store.progress_path,{}),(ROOT/'VERSION').read_text().strip(),lambda:read_json(store.profile_path,store.profile).get('organization',{}).get('timezone') or 'UTC')

@@ -1,4 +1,5 @@
 from datetime import datetime,timedelta
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -32,6 +33,46 @@ def receipt(at, status, close):
 
 
 class ContributorTests(unittest.TestCase):
+    def test_shared_profile_matches_own_identity_and_filters_private_evidence(self):
+        event={'id':'meeting-1','starts_at':date_offset(-4),'ends_at':date_offset(-3),
+               'status':'confirmed','observed_at':date_offset(-2),'verified':True,
+               'visibility':'shared','source_url':CALENDAR}
+        shared={'text':'Agreed on the practice goal.','source_url':GONG,
+                'observed_at':date_offset(-1),'verified':True,'visibility':'shared'}
+        action={'source_id':'accepted','assignee_email':'casey@example.test','title':'Practice the opener',
+                'excerpt':'I will practice the opener','speaker':'Casey','offset':'02:00',
+                'observed_at':date_offset(-1),'source_url':GONG,'verified':True,'visibility':'shared',
+                'completion':{'verified':True,'at':date_offset(-1),'source_url':DEAL,'visibility':'private'}}
+        batch={'start':'2026-12-03','end':'2026-12-10','published_from':'2026-12-10',
+               'checked_at':NOW.isoformat(),'coverage':'verified','visibility':'shared','people':{'casey':{
+                   'visibility':'shared','calls':[{'call_id':'call1','member':'casey','occurred_at':date_offset(-3),
+                   'customer_call':True,'call_url':GONG,'disposition':'reviewed','visibility':'shared'}],
+                   'highlights':[{'call_id':'call1','kind':'strong_example','verified':True,
+                       'title':'Strong example','point':'Confirmed criteria','visibility':'shared',
+                       'moments':[{'call_id':'call1','offset_seconds':15,'source_url':GONG,
+                           'summary':'Confirmed criteria','speaker_verified':True,'visibility':'shared'}]}]}}}
+        data={**packet({'casey':{
+            'meetings':[{**event,'summary':{**shared,'actions':[action,{**action,'title':'Private action','visibility':'private'}]}},
+                        {**event,'id':'private','summary':{**shared,'text':'Private notes','visibility':'private'}}],
+            'goals':[shared,{**shared,'text':'Private goal','visibility':'private'}],
+            'feedback':[{**shared,'text':'Private feedback'}]}}),'coaching_reviews':[batch]}
+        manager=profile.shared_profile(SCOPE,'casey',data,data,at=NOW)
+        self.assertEqual(len(manager['history']),1)
+        self.assertEqual(manager['history'][0]['summary'],shared['text'])
+        self.assertEqual([row['text'] for row in manager['commitments']],['Practice the opener'])
+        self.assertIsNone(manager['commitments'][0]['completion_url'])
+        self.assertEqual([row['text'] for row in manager['goals']],[shared['text']])
+        self.assertEqual([row['title'] for row in manager['highlights']],['Strong example'])
+        self.assertNotIn('Private',json.dumps(manager))
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/'shared-coaching-profile.json'
+            path.write_text(json.dumps({**data,'contributor_email':'casey@example.test','manager_name':'Test Lead','member':'casey'}))
+            identity={'verified':True,'email':'casey@example.test','name':'Casey'}
+            self.assertEqual(profile.own_shared_profile(path.parent,identity,at=NOW),manager)
+            different={**identity,'email':'somebody-else@example.test'}
+            self.assertFalse(profile.own_shared_profile(path.parent,different,at=NOW)['history'])
+            self.assertIsNone(profile.own_shared_profile(path.parent,{**identity,'verified':False},at=NOW))
+
     def test_first_snapshot_and_material_pipeline_delta(self):
         first=receipt(-7,'Tracking','2026-12-19')
         next_=receipt(-1,'Active','2026-12-22')

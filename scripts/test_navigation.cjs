@@ -20,26 +20,39 @@ function fixture(){
   addEventListener(name,fn){this.handlers[name]=fn;}focus(){doc.activeElement=this;}
  }
  const element=(id,parent)=>{const el=doc.createElement('div');el.id=id;parent?.append(el);return el;};
- const primary=element('primary');const lanes=['external','internal','archive','coaching','insights','operations','career','teamusage'];
+ const primary=element('primary');const lanes=['external','internal','archive','coaching','insights','career','teamusage'];
  for(const lane of lanes){const tab=element('tab-'+lane,primary);tab.setAttribute('role','tab');tab.setAttribute('data-lane',lane);element(lane+'-panel');}
  element('metrics-overview',doc.getElementById('insights-panel'));element('internal-work',doc.getElementById('internal-panel'));
  const emit=target=>{for(const fn of listeners.click||[])fn({target});};return {doc,primary,emit};
 }
-test('four primary tabs retain order; review health and private usage live inside Metrics',()=>{
+test('My profile groups coaching, metrics and usage; Diagnostics lives under Settings',()=>{
  const nav=api('workbench-navigation.js'),{doc,primary}=fixture();let selected;const installed=nav.install({document:doc,select:value=>{selected=value;installed.sync(value);}});
- assert.deepEqual(primary.children.map(el=>el.id),['tab-external','tab-internal','tab-coaching','tab-insights']);
- assert.equal(doc.getElementById('operations-panel').parentElement.id,'insights-panel');
- installed.sync('operations');assert.equal(doc.getElementById('insights-panel').hidden,false);assert.equal(doc.getElementById('metrics-main-content').hidden,true);assert.equal(doc.getElementById('tab-insights').getAttribute('aria-selected'),'true');
- assert.equal(doc.getElementById('tab-operations').getAttribute('role'),'button');assert.equal(doc.getElementById('tab-operations').getAttribute('aria-selected'),null);
+ assert.deepEqual(primary.children.map(el=>el.id),['tab-external','tab-internal','tab-coaching']);
+ assert.equal(installed.resolve('operations'),'insights');installed.sync('operations');
+ assert.equal(doc.getElementById('insights-panel').hidden,false);assert.equal(doc.getElementById('metrics-main-content').hidden,false);
+ assert.equal(doc.getElementById('tab-coaching').getAttribute('aria-selected'),'true');
+ assert.equal(doc.getElementById('tab-insights').getAttribute('aria-pressed'),'true');
+ installed.sync('teamusage');
+ assert.equal(doc.getElementById('coaching-panel').hidden,false);
+ assert.equal(doc.getElementById('profile-coaching-content').hidden,true);
+ assert.equal(doc.getElementById('tab-teamusage').getAttribute('aria-pressed'),'true');
+ const html=fs.readFileSync(path.join(app,'index.html'),'utf8');
+ assert.match(html,/<dialog id="settings-dialog"[^]*?id="settings-panel-diagnostics"[^>]*><div id="operations-panel"><\/div>/);
+ assert.doesNotMatch(html,/id="tab-operations"/);
  let prevented=false;primary.handlers.keydown({key:'ArrowRight',target:doc.getElementById('tab-internal'),preventDefault(){prevented=true;},stopImmediatePropagation(){}});
  assert.equal(selected,'coaching');assert.equal(doc.activeElement.id,'tab-coaching');assert.equal(prevented,true);
  assert.equal(installed.resolve('career'),'internal');installed.sync('internal');assert.equal(doc.getElementById('career-panel').parentElement.id,'internal-panel');assert.equal(doc.getElementById('tab-career').hidden,true);
 });
-test('Archive opens from either lane even when empty and returns focus to its originating lane',()=>{
+test('Archive opens from either lane when populated and hides its footer link when empty',()=>{
  const nav=api('workbench-navigation.js'),{doc,emit}=fixture();let selected;const installed=nav.install({document:doc,select:value=>{selected=value;installed.sync(value);}});
  const launchers=doc.querySelectorAll('[data-open-archive]');assert.equal(launchers.length,2);
+ assert.ok(launchers.every(button=>button.hidden));
+ installed.updateArchive({items:2,deleted:1});
  for(const button of launchers){emit(button);assert.equal(selected,'archive');assert.equal(doc.activeElement.getAttribute('data-archive-back'),'');emit(doc.activeElement);assert.equal(selected,button.dataset.openArchive);assert.equal(doc.activeElement,button);}
- installed.updateArchive({items:2,deleted:1});assert.equal(launchers[0].textContent,'Open Archive · 2');assert.equal(doc.getElementById('tab-archive').hidden,false);installed.updateArchive({items:0,deleted:0});assert.equal(doc.getElementById('tab-archive').hidden,false);
+ assert.equal(launchers[0].textContent,'Open Archive · 2');assert.equal(doc.getElementById('tab-archive').hidden,false);
+ installed.updateArchive({items:0,deleted:1});assert.equal(launchers[0].textContent,'Recently deleted · 1');assert.equal(launchers[0].hidden,false);
+ installed.updateArchive({items:0,deleted:0});assert.ok(launchers.every(button=>button.hidden));
+ assert.equal(doc.getElementById('tab-archive').hidden,false);
 });
 test('career cards retain source proof and private choices without task or savings controls',()=>{
  const career=api('career-opportunities.js');const html=career.roleHTML({id:'one',employer:'HubSpot',title:'<Solutions Architect>',decision:'saved',source:{author:'Example manager',at:'2026-12-01T10:00:00Z',url:'https://example.invalid/source',excerpt:'An exact example excerpt'},fit_evidence:[{author:'User',at:'2026-12-01T09:00:00Z',url:'https://example.invalid/goal',excerpt:'My stated career direction'}],fit_reasons:['Matches your explicit goal'],locations:['Remote'],url:'javascript:bad()',requirements_to_check:['Confirm location'],eligibility_note:'Eligibility has not been assessed.'});

@@ -156,8 +156,27 @@ def schedule(folder, now=None, automation_root=None, receipt=None):
 
 
 def dashboard(folder, progress):
-    items = public(folder, progress)['items']
-    return {'items': items, 'schedule': schedule(folder)}
+    batch=public(folder,progress)
+    current={row['task_id']:row for row in batch['items']}
+    earliest=datetime.now(timezone.utc)-timedelta(days=1)
+    activity=[]
+    for row in entries(folder)['items'].values():
+        ident=row['task_id']
+        visible=current.get(ident,row)
+        state='blocked' if visible.get('return_pending') else row['status']
+        if state not in {'queued','running','complete','blocked'}:
+            continue
+        at=row.get('finished_at') or row.get('started_at') or row.get('queued_at')
+        try:
+            if state in {'complete','blocked'} and datetime.fromisoformat(at)<earliest:
+                continue
+        except (TypeError,ValueError):
+            continue
+        activity.append({'task_id':ident,'title':row['title'],'at':at,'status':state,
+                         'reason':visible.get('reason') if state=='blocked' else None})
+    activity.sort(key=lambda row:(row['status'] in {'queued','running'},row['at']),reverse=True)
+    return {**batch,'activity':activity[:30],'schedule':schedule(folder)}
+
 
 
 def complete_claim(folder, body):
@@ -177,7 +196,7 @@ def complete_claim(folder, body):
     return row, {'summary': summary.strip(), **({'url': url} if url else {})}
 
 
-def enqueue(folder, packet):
+def enqueue(folder, packet, *, dispatch_now=False):
     ident = packet['task_id']
     with edit_lock(folder, '.do-for-me-edit.lock'):
         if completed(folder, ident):
@@ -193,6 +212,8 @@ def enqueue(folder, packet):
         data['items'][ident] = {'task_id': ident, 'title': packet['title'], 'prompt': packet['prompt'],
                                 'status': 'queued', 'queued_at': clock(), 'history': history[-12:],
                                 **{key: packet[key] for key in ('context', 'approval', 'return_card') if key in packet}}
+        if dispatch_now:
+            data['items'][ident]['dispatch_now']=True
         save(Path(folder) / FILE, data)
         return 'queued'
 
@@ -214,6 +235,9 @@ def transition(folder, ident, action, *, run=None, reason=None):
             row.update(status='complete', run=run, finished_at=clock(), reconciled_without_claim=True)
         elif action == 'cancel' and row['status'] in {'queued', 'blocked'}:
             row.update(status='cancelled', finished_at=clock())
+        elif (action == 'block_unclaimed' and row['status']=='queued' and run==row.get('queued_at')
+                and isinstance(reason,str) and 0<len(reason.strip())<=1000):
+            row.update(status='blocked',reason=reason.strip(),finished_at=clock())
         elif row['status'] == 'running' and run and row.get('run') == run:
             if action == 'finish' and recorded_outcome(folder, row):
                 require_action_readback(folder, ident)

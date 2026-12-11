@@ -4,7 +4,9 @@
 function install(doc){
   const button=doc.getElementById('manual-review-run');
   const note=doc.getElementById('manual-review-message');
-  if(!button||!note)return;
+  if(!button||!note||doc.body.hasAttribute('data-manager-preview'))return;
+  const settings=doc.getElementById('settings-toggle');
+  if(settings)settings.before(button.closest('.manual-review-controls'));
   const mode=new URLSearchParams(root.location.search).get('mode');
   const endpoint='/api/manual-review'+(mode==='personal'?'?mode=personal':'');
   let status, sending=false, error='';
@@ -16,8 +18,9 @@ function install(doc){
     button.closest('.manual-review-controls').hidden=!status;
     button.setAttribute('aria-disabled',String(active||!available));
     button.querySelector('[data-manual-review-label]').textContent=label;
+    button.setAttribute('aria-label',label);
     button.dataset.running=String(Boolean(active));
-    button.title=(!available&&status?.message)||'Review new Workbench activity since the last check';
+    button.title=(!available&&status?.message)||label;
     const recent=Date.now()-Date.parse(status?.finished_at||'')<3600000;
     const message=error||((active||!available||recent||status?.state==='interrupted')?status?.message:'')||'';
     if(note.textContent!==message)note.textContent=message;

@@ -7,6 +7,12 @@
 .manual-review-run:not([aria-disabled=true]):hover{color:var(--teal);border-color:var(--teal)}
 .manual-review-run:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 .manual-review-run[aria-disabled=true]{cursor:default;opacity:.72}
-.manual-review-run[data-running=true] svg{animation:manual-review-spin 2s linear infinite}
-@keyframes manual-review-spin{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){.manual-review-run[data-running=true] svg{animation:none}}
+.screen-utility .manual-review-controls{position:relative;display:grid;place-items:center}
+.screen-utility .manual-review-controls[hidden]{display:none}
+.screen-utility .manual-review-run{display:grid;place-items:center;width:32px;height:32px;min-height:0;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.screen-utility .manual-review-run svg{width:16px;height:16px}
+.screen-utility [data-manual-review-label]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.screen-utility .manual-review-message{position:absolute;z-index:7;top:0;right:calc(100% + 8px);width:max-content;max-width:min(32ch,68vw);padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--surface);font-size:11px;box-shadow:0 5px 14px #0002;pointer-events:none}
+.screen-utility .manual-review-message:is(:not([hidden])){display:none}
+.screen-utility .manual-review-controls:is(:hover,:focus-within) .manual-review-message:not([hidden]){display:block}
+@media(max-width:1420px){body:has(.ooo-utility-stack .manual-review-controls:not([hidden]))>.shell{padding-top:116px}}

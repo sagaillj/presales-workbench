@@ -796,6 +796,17 @@ def finish_browser_job(folder, ident, job_id, verified, issue):
         save(Path(folder)/FILE,data)
 
 
+def browser_activity(folder, *, observed=None):
+    at = current(observed)
+    for entry in load(folder)['entries'].values():
+        job = entry.get('browser_job',{})
+        if job.get('state') == 'running' and clock(job['deadline']) > at:
+            started = clock(job['deadline']) - BROWSER_LEASE
+            return {'active':True,'kind':'Out of office','started_at':started.isoformat(),
+                    'updates':['Verifying out-of-office settings']}
+    return None
+
+
 def tick(folder, config, adapter=None, *, observed=None):
     """Advance only due Slack boundaries. Never make repeated provider retries on a poll."""
     folder,at,caps = Path(folder),current(observed),availability(adapter)

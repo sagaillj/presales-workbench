@@ -231,7 +231,7 @@ Use verified native Work connectors and approved local capture. In this backgrou
 
 
 def live_status(activity, manual):
-    if not manual.get('active') or manual['state']=='active':
+    if not manual.get('active') or (manual['state']=='active' and activity.get('active')):
         return {**activity,'manual_review':manual}
     notice = 'Starting the daily review' if manual['state']=='starting' else 'Reviewing Workbench activity'
     return {'kind':'Daily Review','active':True,'started_at':manual['started_at'],

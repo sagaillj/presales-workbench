@@ -1,5 +1,11 @@
 # Optional weekly maintenance
 
+For an enabled Workbench-owned hourly workflow, compare hourly receipts with
+the daily backstop for misses and duplicates. Review private 1:1 and QCI
+intake where relevant. Use scripts/workbench-hourly-week.py to review scoped
+provider usage and identify repeated reads. Preserve source coverage, owner
+scope and private notes.
+
 When a user explicitly requests recurring maintenance, review changes and actual
 failure receipts since the previous pass. Consolidate repeated amendments into
 their owning runbooks/helpers and reference those sources from prompts. Preserve
