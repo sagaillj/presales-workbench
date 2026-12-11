@@ -11,9 +11,10 @@ from time import monotonic
 from uuid import uuid4
 
 from usage_reporting import read, save
+from frontier_model import FALLBACK, resolve
 
 BUNDLED_CLI = Path('/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex')
-MODEL = 'gpt-6.2-sol'
+MODEL = FALLBACK
 SETTINGS = 'dfy-runner.json'
 LATEST = 'dfy-runner-latest.json'
 CONNECTORS = frozenset({
@@ -104,9 +105,9 @@ class AppServer:
                     raise RuntimeError(f'Codex could not complete {method}.')
                 return event['result']
 
-    def start_thread(self, *, canary=False):
+    def start_thread(self, *, canary=False, persistent=False, frontier=False):
         return self.call('thread/start', {
-            'cwd': str(self.root), 'ephemeral': True, 'model': MODEL,
+            'cwd': str(self.root), 'ephemeral': not persistent, 'model': resolve(self) if frontier or not canary else MODEL,
             'sandbox': 'read-only' if canary else 'workspace-write',
             'approvalPolicy': 'on-request', 'approvalsReviewer': 'auto_review',
         })['thread']['id']

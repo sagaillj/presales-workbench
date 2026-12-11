@@ -93,7 +93,7 @@ function install(doc){
    const response=await root.fetch('/api/live-activity'+modeQuery,{cache:'no-store'});
    status=response.ok?await response.json():null;
   }catch(_){status=null;}
-  finally{busy=false;paint();}
+  finally{busy=false;paint();doc.dispatchEvent(new root.CustomEvent('workbench-live-activity',{detail:status}));}
  }
  void refresh();
  root.setInterval(refresh,2500);root.setInterval(paintClock,1000);doc.addEventListener('visibilitychange',refresh);

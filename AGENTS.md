@@ -78,3 +78,5 @@ reports in private Team usage. The user accepts personally. Older anonymous
 receipts or download signups cannot authorize that link. Existing named receipts
 remain valid. During an outage, the sender keeps the latest unsent snapshot for
 each week and retries previously attempted payloads unchanged.
+
+For an authorized manager daily review, follow docs/LEADERSHIP-PILOT.md for exact next-day 1:1s, direct-report evidence and team milestones. Use the signed-in manager’s scope and local continuity packet. A directory-based preview does not grant access to private coaching.

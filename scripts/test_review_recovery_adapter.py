@@ -33,6 +33,19 @@ def repair(number=1, outcomes=None, **updates):
 
 
 class SavedReviewAdapterTests(unittest.TestCase):
+    def test_malformed_or_active_saved_repair_is_diagnostic_not_a_new_attempt(self):
+        for malformed in ([repair(state='active'), repair(state={'invalid': True}), None],
+                          {'unexpected': 'container'}):
+            with self.subTest(malformed=malformed), tempfile.TemporaryDirectory() as folder:
+                review = origin(repair_attempts=malformed)
+                before = deepcopy(review)
+                status = adapter.sync_saved_review(folder, review, run(), '0.9.0')
+                self.assertEqual(status['recorded_stage_attempts'], 1)  # Actual origin only.
+                self.assertGreater(sum(status['ignored_receipts'].values()), 0)
+                self.assertEqual(review, before)
+                again = adapter.sync_saved_review(folder, review, run(), '0.9.0')
+                self.assertEqual(again['recorded_stage_attempts'], 0)
+
     def test_only_actual_terminal_stalled_stage_is_execution_failure(self):
         with tempfile.TemporaryDirectory() as folder:
             review=origin({'slack':{'state':'stalled'}});marker=run(status='stalled')

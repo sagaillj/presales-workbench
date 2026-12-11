@@ -48,6 +48,42 @@ class AdoptionTests(unittest.TestCase):
   self.accept();r=self.preview()
   for change in [{'transcript':'secret'},{'work_email':'bad'},{'last_daily_run_at':(ops.now()+timedelta(days=1)).isoformat()},{'runs':{**r['runs'],'failed':True}},{'errors':[{'workflow':'slack_review','phase':'read','state':'failed','count':1,'raw_error':'secret'}]}]:
    with self.assertRaises((ValueError,TypeError)):adoption.validate(self.sign({**r,**change}))
+ def test_detail_requires_its_own_acceptance_and_existing_queue_still_retries(self):
+  self.accept()
+  body={'action':'accept_details','revision':1,'accepted':True,'work_email':'person@example.test',
+        'disclosure':adoption.DETAIL_DISCLOSURE}
+  with self.assertRaises(ValueError):adoption.accept(self.folder,body,CONFIG)
+  with patch.object(adoption,'capability',return_value={'detail_terms_version':adoption.DETAIL_TERMS_VERSION}):
+   self.assertEqual(self.preview()['schema_version'],1)
+   at=(ops.now()+timedelta(days=1)).replace(hour=13)
+   with patch.object(ops,'now',return_value=at):
+    self.assertTrue(adoption.accept(self.folder,body,CONFIG)['details_accepted'])
+   later=at+timedelta(minutes=4);before=at-timedelta(minutes=1);start=at+timedelta(minutes=1)
+   with codex_usage._db(self.folder) as db:
+    for key,when in [('old',before),('new',start)]:
+     db.execute('INSERT INTO daily_runs VALUES (?,?,?,?,?,?,?)',
+      (key,'private-thread',when.isoformat(),when.isoformat(),later.isoformat(),later.isoformat(),'partial'))
+   with patch.object(ops,'now',return_value=later):
+    ops.record_many(self.folder,[ops.event('private-thread','old','slack_review','read','partial',before.isoformat()),
+     ops.event('private-thread','new','slack_review','final_delta','blocked',later.isoformat(),gates={'final_delta':False,'source_coverage':None})])
+    payloads=[]
+    def failed(_,envelope):payloads.append(deepcopy(envelope));raise TimeoutError()
+    self.assertEqual(adoption.dispatch(self.folder,CONFIG,{},'0.12.3',post=failed,observed=later)['state'],'pending_retry')
+   report=payloads[0]['report'];self.assertEqual(report['schema_version'],2)
+   self.assertEqual(report['runs']['partial'],2)
+   self.assertEqual(report['detail']['runs'],[{'start_at':start.isoformat(),'finished_at':later.isoformat(),'state':'partial'}])
+   self.assertEqual(report['detail']['issues'][0]['gates'],{'final_delta':False})
+   self.assertEqual(len(report['detail']['issues']),1)
+   self.assertNotIn('private-thread',json.dumps(report))
+   with self.assertRaises(ValueError):
+    tampered=deepcopy(report);tampered['detail']['issues'][0]['raw_error']='private error';adoption.validate(self.sign(tampered))
+   def recovered(_,envelope):
+    payloads.append(deepcopy(envelope))
+    return {'schema_version':1,'report_id':report['report_id'],'accepted':True,'duplicate':False}
+   retry=later+timedelta(minutes=16)
+   with patch.object(ops,'now',return_value=retry):
+    self.assertTrue(adoption.dispatch(self.folder,CONFIG,{},'0.12.3',post=recovered,observed=retry)['sent'])
+   self.assertEqual(payloads[0],payloads[1])
  def test_pending_retry_reuses_exact_payload_then_waits_for_next_run(self):
   self.accept();payloads=[]
   def fail(url,body):payloads.append(deepcopy(body));raise TimeoutError('must not be retained')

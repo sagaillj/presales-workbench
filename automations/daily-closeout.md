@@ -8,6 +8,10 @@ and the first bounded orientation; follow docs/SCHEDULING.md.
 
 At daily entry, apply the read limits and trace in docs/REVIEW-TIMEOUTS.md using the existing run ID. Keep the target at 10 minutes and stop admitting work at the 30-minute deadline.
 
+If `daily-start` reports that a daily review is already active in this workspace,
+let the other review finish and exit before source work. This is a shared-run
+conflict. Treat measurement or connector gaps independently.
+
 Prefer the current user’s approved native Work Codex connectors for Slack, Gmail, Google Calendar, Drive/Docs/Sheets and HubSpot CRM. Verify the signed-in account, workspace or portal, and the specific read capability before using results. Check approved Breeze/Gong and Hex access for their specific evidence, and use the user’s verified local Wispr capture when applicable. Use authorized Computer Use only for a specific unresolved source gap. Organization approval still requires the user’s own connection and record access. Missing access stays visible.
 
 Daily-review usage is part of this existing run, never an extra job. After verifying that this is the actual authorized daily review and reconciling active writers, retain one stable run ID from the real native run identity (or generate and save one once at this actual entry). Run `python3 scripts/workbench_ops.py daily-start --run RUN_ID` now, before source work. It binds only the current Codex thread and exact workspace using the current clock. After genuine progress, run `python3 scripts/workbench_ops.py daily-heartbeat --run RUN_ID` before the 10-minute lease expires. Never renew an idle run, invent historical clocks or register setup, onboarding, daytime checks or unrelated manual chats as daily reviews. Treat a binding or observation limit as a usage coverage gap and continue the business review within its approved scope.
@@ -50,6 +54,8 @@ starter checkbox or inherited personal rule authorizes call logging, CRM edits,
 sends, uploads, bookings, recording or demo generation. Keep human-only actions
 human. Source gaps are agent research, not fabricated user chores.
 
+Refresh CALL counters from the complete current native inventory after saves/readback. Follow docs/CALL-HYGIENE.md and app/call_metrics.py: saved internal partner calls belong to the internal family, builds stay separate, and blank/unknown types remain unclassified. Do not infer official credit or attendance from these counters.
+
 Save honest per-source windows, actual reviewed extent and remaining gaps. Import
 the personal packet and verify visible tasks, drafts, source links, metrics scope,
 preserved wording and completion. Report useful prepared work, actual verified
@@ -57,6 +63,12 @@ outcomes and necessary next moves; keep no-change runs quiet. Never infer
 attendance, technical acceptance, credit, delivery or complete coverage from a
 partial source or checkbox. Do not add schedules or repeat a full historical
 review when unchanged checkpoints suffice.
+
+When incomplete sources prevent a full closeout, still import verified local
+tasks and outcomes through the installation's supported partial refresh path.
+Retain exact guard failures and partial coverage in source diagnostics. A saved
+partial projection never establishes full coverage, completes unresolved work,
+or advances a full-source checkpoint. Do not hand-edit generated projections.
 
 Review relevant voice notes as required by docs/SLACK-READ-PLAN.md. Use the
 native transcript, or transcribe audio using an approved available path.
@@ -130,3 +142,26 @@ missing current-week catch-up. Save feature-record receipts for actual outcomes
 work and custom settings. No new cadence or messages.
 
 Reuse a prior semantic decision only when verified current source, thread, ownership and outcome evidence and the review-rule version still match. Keep changed or missing evidence in review. Resolve current outcomes by observation time, preserve prior receipts, and require current confirmation before retrying an unknown write. A cached decision never proves source coverage.
+
+When the verified user is a manager and opted into scoped leadership reads, refresh the next-day 1:1 packet, team reminders, and directly relevant opportunities described in docs/LEADERSHIP-PILOT.md. Reuse unchanged evidence and keep private notes in that manager’s local workspace.
+
+For a verified Manager Edition with approved read scope, prepare due weekly portfolio or next-day 1:1 evidence in [Manager review](../docs/MANAGER-REVIEW.md). Reuse the existing nightly run and current roster.
+
+
+For an original monitoring-only handoff, follow the administrative-assignment
+contract in docs/DAILY-CLOSEOUT.md (skills: ../../../docs/DAILY-CLOSEOUT.md).
+Validate exact native source proof with app/assignment_scope.py; preserve unknown
+historical contact separately. This grants no write, contact or engagement credit
+and never suppresses a fresh active assignment or specific ask.
+
+Use the profile history import and weekly plan described in ../docs/CONTRIBUTOR-PROFILES.md. File newly verified 1:1 summaries on completion, keeping the previous weeks and exact source links.
+
+
+Save only actual finished repair attempts, with terminal stage outcomes and original
+clocks. Keep active execution in the run marker. Malformed or active saved rows
+belong in local record diagnostics, never failure counts or completion proof;
+preserve valid history and all source/readback gates. Follow the recovery runbook
+before changing any source receipt or retrying a completed write.
+
+
+Separate current action capture from older contact reconstruction with app/assignment_scope.py and app/projection_gate.py. Only an existing verified original assignment before the review month, contact_only plus historical_contact_unconfirmed and first_touch_state unconfirmed, current Tracking, and no fresh assignment/reassignment/personal-action trigger may be a named independent_historical_window residual. Keep its original source gaps and first-touch state. Active/Under Review, new assignments, current unanswered asks and mixed current-plus-historical work remain blocking. Record current_gaps and historical_residuals separately; strict historical audits use require_full_historical=True. Completing a bounded current review never proves historical contact or full source coverage, advances a historical watermark, or relaxes Slack/email guards. Do not invent outreach or a human chore to remove a source unknown.

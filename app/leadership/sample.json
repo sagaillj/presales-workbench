@@ -1,0 +1,268 @@
+{
+  "team": "Mid-Market PreSales",
+  "period": "2026-11",
+  "observed_at": "2026-12-01",
+  "members": [
+    {
+      "id": "alex",
+      "name": "Alex Rivera",
+      "role": "Senior Solutions Engineer"
+    },
+    {
+      "id": "morgan",
+      "name": "Morgan Chen",
+      "role": "Solutions Engineer"
+    },
+    {
+      "id": "avery",
+      "name": "Avery Patel",
+      "role": "Solutions Engineer"
+    }
+  ],
+  "actions": [
+    {
+      "id": "a1",
+      "member": "alex",
+      "title": "Confirm SE coverage for Northwind",
+      "context": "The customer requested a service migration walkthrough. Alex has a conflicting customer demo.",
+      "next": "Agree a backup owner before the rep confirms the slot.",
+      "priority": "Today",
+      "deal": "northwind",
+      "source": "Example coverage request"
+    },
+    {
+      "id": "a2",
+      "member": "morgan",
+      "title": "Review Cascade’s technical exit criteria",
+      "context": "The pilot scope is agreed. The team still needs the customer’s acceptance criteria for historical records.",
+      "next": "Confirm who owns the final validation with Morgan and the rep.",
+      "priority": "This week",
+      "deal": "cascade",
+      "source": "Example pilot handoff"
+    },
+    {
+      "id": "a3",
+      "member": "avery",
+      "title": "Decide who owns the workshop handoff",
+      "context": "The customer team asked for a short solution walkthrough after discovery.",
+      "next": "Confirm whether PreSales or Services will own the next session.",
+      "priority": "This week",
+      "source": "Example team update"
+    }
+  ],
+  "deals": [
+    {
+      "id": "northwind",
+      "member": "alex",
+      "name": "Northwind Supply",
+      "stage": "Solution evaluation",
+      "risk": "Coverage",
+      "detail": "Migration walkthrough needs confirmed SE coverage.",
+      "next": "Name a backup before confirming the customer slot.",
+      "source": "Example CRM record"
+    },
+    {
+      "id": "cascade",
+      "member": "morgan",
+      "name": "Cascade Systems",
+      "stage": "Technical validation",
+      "risk": "Validation",
+      "detail": "Historical record acceptance criteria are still open.",
+      "next": "Record a named owner and customer acceptance criteria.",
+      "source": "Example CRM record"
+    },
+    {
+      "id": "stonebridge",
+      "member": "avery",
+      "name": "Stonebridge Labs",
+      "stage": "Discovery",
+      "risk": "Healthy",
+      "detail": "Discovery is complete and the next customer meeting is confirmed.",
+      "next": "Review the rep’s agenda before the next call.",
+      "source": "Example CRM record"
+    }
+  ],
+  "coaching": {
+    "alex": [
+      {
+        "title": "Delegate coverage earlier",
+        "note": "Quarter priority: anticipate deal coverage gaps. At Northwind, the rep had a proposed walkthrough before backup coverage was confirmed.",
+        "follow_up": "Bring a proposed coverage handoff to the next one-on-one."
+      }
+    ],
+    "morgan": [
+      {
+        "title": "Make technical exits explicit",
+        "note": "Quarter priority: carry customer success criteria from discovery through validation. Cascade agreed on migration scope but has yet to confirm what counts as acceptance.",
+        "follow_up": "Bring one clear success criterion to the next deal review."
+      }
+    ],
+    "avery": [
+      {
+        "title": "Close discovery with a clear handoff",
+        "note": "Quarter priority: end discovery with a customer outcome and a clear next step. Stonebridge left discovery with priorities and a confirmed next meeting.",
+        "follow_up": "Name the next owner and timeline before ending the next discovery."
+      }
+    ],
+    "self": [
+      {
+        "title": "Make capacity trade-offs explicit",
+        "note": "Review how you allocated backup support across two overlapping demos.",
+        "follow_up": "Bring one criterion you would change to your next manager 1:1."
+      }
+    ],
+    "all": [
+      {
+        "title": "Make technical validation more consistent",
+        "note": "Bring one discovery or pilot example from each team member.",
+        "follow_up": "Agree a shared way to record the buyer’s acceptance criteria."
+      }
+    ]
+  },
+  "metrics": [
+    {
+      "member": "alex",
+      "led": 5,
+      "assisted": 4,
+      "supported": 2,
+      "prior": {
+        "led": 4,
+        "assisted": 4,
+        "supported": 3
+      }
+    },
+    {
+      "member": "morgan",
+      "led": 2,
+      "assisted": 6,
+      "supported": 4,
+      "prior": {
+        "led": 2,
+        "assisted": 5,
+        "supported": 3
+      }
+    },
+    {
+      "member": "avery",
+      "led": 3,
+      "assisted": 3,
+      "supported": 5,
+      "prior": {
+        "led": 2,
+        "assisted": 4,
+        "supported": 4
+      }
+    }
+  ],
+  "header": {
+    "team_imrr": 68250,
+    "currency": "USD",
+    "team_attainment_pct": 104.5,
+    "led_assisted_wins": 23,
+    "team_capacity_pct": 90.0
+  },
+  "internal_actions": [
+    {
+      "id": "internal-1on1",
+      "title": "Prepare for your 1:1 with Alex Rivera",
+      "context": "Review the last coverage discussion, Alex’s QCI goal, and whether the Northwind backup plan held.",
+      "next": "Open Alex’s 1:1 prep in Coaching and choose the follow-up to raise.",
+      "priority": "Upcoming 1:1",
+      "coaching_member": "alex"
+    },
+    {
+      "id": "internal-1",
+      "title": "Prepare for the monthly PreSales operating review",
+      "context": "The leadership team asked for one decision on January coverage and one cross-team blocker.",
+      "next": "Bring the coverage change you recommend for the next two weeks.",
+      "priority": "This week"
+    },
+    {
+      "id": "internal-2",
+      "title": "Review the technical validation enablement pilot",
+      "context": "The first draft is ready for the managers’ feedback.",
+      "next": "Agree what reps should bring to the first pilot session.",
+      "priority": "This week"
+    }
+  ],
+  "one_on_ones": {
+    "alex": {
+      "last_discussion": [
+        {
+          "text": "Alex raised a conflict between two customer demos and asked for help finding backup coverage."
+        }
+      ],
+      "qci_goals": [
+        {
+          "text": "Flag coverage conflicts before the rep commits to a customer slot."
+        }
+      ],
+      "follow_ups": [
+        {
+          "text": "Check whether the backup plan held for the Northwind walkthrough and agree one change for next time."
+        }
+      ],
+      "shared_signals": [
+        {
+          "text": "The Northwind handoff calls for a named backup before the next customer meeting."
+        }
+      ]
+    },
+    "morgan": {
+      "last_discussion": [
+        {
+          "text": "Morgan had agreed the Cascade pilot scope and was waiting for the buyer to confirm the migration acceptance criteria."
+        }
+      ],
+      "qci_goals": [
+        {
+          "text": "Carry the buyer’s success criteria from discovery into technical validation."
+        }
+      ],
+      "follow_ups": [
+        {
+          "text": "Review the next evidence Morgan plans to collect for Cascade."
+        }
+      ]
+    },
+    "avery": {
+      "last_discussion": [
+        {
+          "text": "Avery left Stonebridge discovery with a clear list of customer priorities and a confirmed next meeting."
+        }
+      ],
+      "qci_goals": [
+        {
+          "text": "End discovery with one owner and a date for each agreed action."
+        }
+      ],
+      "follow_ups": [
+        {
+          "text": "Compare the written handoff with the commitments the customer agreed to."
+        }
+      ]
+    }
+  },
+  "daily_recap": {
+    "sample": true,
+    "date": "2026-12-09",
+    "partial": false,
+    "cards": [
+      {
+        "kind": "prep",
+        "title": "Prepared 2 one-on-ones",
+        "detail": "Pulled the last discussion, one QCI goal, and open follow-ups for Alex and Morgan."
+      },
+      {
+        "kind": "deal",
+        "title": "Surfaced a customer coverage conflict",
+        "detail": "Flagged Northwind’s overlapping demo so you can decide who covers the walkthrough."
+      },
+      {
+        "kind": "metrics",
+        "title": "Refreshed team scorecards",
+        "detail": "Updated the month-to-date attainment and capacity available in Metrics."
+      }
+    ]
+  }
+}

@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import re
+import sqlite3
 import sys
 import tempfile
 import threading
@@ -20,7 +21,7 @@ import zipfile
 ROOT=Path(__file__).resolve().parent
 sys.path.insert(0,str(ROOT/'app'))
 import local_changes, call_capture, automation_preferences, feature_execution
-import live_activity, outreach_groups, slack_draft, task_freshness, task_references
+import live_activity, manual_review, outreach_groups, slack_draft, task_freshness, task_references
 import delegation_queue, delegation_slack, delegation_inputs, workbench_intros
 from delegation_dispatch import Dispatcher
 from dfy_runner import Runner, verified_settings
@@ -28,6 +29,8 @@ import weekly_recap
 import daily_recap
 import onboarding
 import orientation
+import workbench_edition
+import ooo, ooo_holidays, ooo_portable
 from compensation import catalog_payload, preset_from_verified_profile
 import product_feedback
 import workbench_updates
@@ -108,6 +111,7 @@ class Store:
         self.mode=mode or (self.profile.get('mode','personal') if self.profile_path.exists() else 'personal')
         if self.mode not in ['demo','personal']:raise ValueError('Mode must be demo or personal')
         self.folder=self.root/'workspace'/self.mode
+        self.out_of_office=None
         identity=self.profile.get('identity',{})
         email=identity.get('email') if identity.get('verified') is True else None
         runner=(Runner(self.root,self.folder,delegation_queue,email,'scripts/do_for_me.py','automations/do-for-me.md')
@@ -129,6 +133,26 @@ class Store:
         if self.mode=='personal':
             state=read_json(self.state_path);with_guides=orientation.ensure_orientation_tasks(deepcopy(state))
             if with_guides!=state:atomic_json(self.state_path,validate_state(with_guides))
+    def manual_daily_review(self):
+        profile=read_json(self.profile_path,self.profile)
+        identity=profile.get('identity',{})
+        email=identity.get('email') if identity.get('verified') is True else None
+        disabled=profile.get('preferences',{}).get('modules',{}).get('daily_closeout') is False
+        return manual_review.ManualReview(self.root,self.folder,email,'scripts/workbench_ops.py',
+            'automations/daily-closeout.md',manual_review.daily_job_ids(profile),
+            disabled_reason='Daily closeout is turned off in your Workbench preferences.' if disabled else '')
+
+    def out_of_office_planner(self):
+        if self.mode!='personal':return None
+        settings=ooo_portable.settings(read_json(self.profile_path,self.profile),self.folder)
+        if not settings:return None
+        with self.lock:
+            if self.out_of_office is None:
+                self.out_of_office=ooo_portable.Planner(self.root,self.folder,settings)
+            if self.out_of_office.settings!=settings:
+                raise ValueError('Out-of-office connections changed. Restart Workbench to use the verified account settings.')
+            return self.out_of_office
+
     def state(self):
         with self.lock:
             state=read_json(self.state_path);state['progress']=read_json(self.progress_path)
@@ -282,6 +306,20 @@ class Store:
             summary=onboarding.handoff(profile)
             (self.root/'workspace/SETUP-HANDOFF.txt').write_text(summary+'\n')
             return {'saved':True,'profile':profile,'handoff':summary,'orientation_status':orientation.orientation_status(profile),'schedule_status':orientation.schedule_status(profile)}
+    def import_one_on_one_actions(self,packet):
+        if self.mode!='personal':
+            raise ValueError('Use the verified assignee’s personal workspace.')
+        from one_on_one_actions import import_rows
+        with self.lock:
+            profile=read_json(self.profile_path,self.profile)
+            local=read_json(self.state_path)
+            tasks=import_rows(packet,profile.get('identity',{}),catalog(local))
+            if not tasks:return {'imported':True,'added':0,'progress_preserved':True}
+            lanes={'priorities':[],'internal':[]}
+            for task in tasks:
+                lanes['priorities' if task['work_scope']=='customer' else 'internal'].append(task)
+            return {**self.import_packet({'tasks':tasks,'morning_plan':lanes}), 'added':len(tasks)}
+
     @operations.instrument('onboarding', 'orientation')
     def record_orientation(self,receipt):
         if self.mode!='personal':raise ValueError('Record first-run work only in the personal workspace')
@@ -390,7 +428,8 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
     def log_message(self,*args):pass
     def send(self,status,value,mime='application/json; charset=utf-8'):
         body=value if isinstance(value,bytes) else json.dumps(value).encode()
-        self.send_response(status);self.send_header('Content-Type',mime);self.send_header('Content-Length',str(len(body)));self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'");self.end_headers();self.wfile.write(body)
+        img_sources = "; img-src 'self' https://ca.slack-edge.com https://avatars.slack-edge.com" if urlsplit(self.path).path=='/manager' else ''
+        self.send_response(status);self.send_header('Content-Type',mime);self.send_header('Content-Length',str(len(body)));self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'" + img_sources);self.end_headers();self.wfile.write(body)
     def selected_store(self):
         mode=parse_qs(urlsplit(self.path).query).get('mode',[self.server.store.mode])[0]
         if mode not in ['demo','personal']:raise ValueError('Invalid workspace mode')
@@ -430,8 +469,76 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
                                        'revision':body['named_revision'],'disclosure':named['disclosure']},config)
         return self.pilot_reporting(store,config)
 
+    def edition(self):
+        store=self.server.store
+        profile=read_json(store.profile_path,store.profile)
+        identity=profile.get('identity',{})
+        return workbench_edition.public(profile.get('edition'),identity.get('email'))
+
+    def redirect(self, target):
+        self.send_response(302)
+        self.send_header('Location',target)
+        self.send_header('Content-Length','0')
+        self.send_header('Cache-Control','no-store')
+        self.end_headers()
+
     def do_GET(self):
-        route=urlsplit(self.path).path
+        request=urlsplit(self.path)
+        route=request.path
+        query=parse_qs(request.query)
+        port=self.server.server_address[1]
+        if route in {'/api/out-of-office','/api/out-of-office/holidays'}:
+            if self.headers.get('Host') not in {f'127.0.0.1:{port}',f'localhost:{port}'}:
+                return self.send(403,{'error':'Local host required'})
+            try:
+                planner=self.selected_store().out_of_office_planner()
+                if not planner:return self.send(403,{'error':'Finish verifying your personal Workbench account to use out of office.'})
+                if route.endswith('/holidays'):
+                    return self.send(200,ooo_holidays.snapshot(planner.settings,planner.connection,query.get('month',[''])[0]))
+                return self.send(200,planner.state())
+            except ValueError as error:return self.send(400,{'error':str(error)})
+            except OSError:return self.send(503,{'error':'Out-of-office settings are unavailable.'})
+        if (route in {'/manager','/api/edition'} or route.startswith('/api/leadership')) and self.headers.get('Host') not in {f'127.0.0.1:{port}',f'localhost:{port}'}:
+            return self.send(403,{'error':'Local host required'})
+        if route=='/api/edition':
+            return self.send(200,self.edition() if self.selected_store().mode=='personal' else
+                             workbench_edition.public({}))
+        if route=='/' and query.get('view')!=['ic'] and self.selected_store().mode=='personal' and self.edition()['edition']=='manager':
+            return self.redirect('/manager?mode=personal')
+        if route=='/manager' or route.startswith('/api/leadership') or route.startswith('/leadership'):
+            if self.selected_store().mode!='personal' or self.edition()['edition']!='manager':
+                return self.send(404,{'error':'Verified Manager Edition required'})
+            from leadership_pilot import Leadership, LEADERSHIP_ASSETS, leadership_asset
+            root=self.server.store.root
+            pilot=Leadership(root,allow_sample=False)
+            if route in {'/manager',*LEADERSHIP_ASSETS}:
+                back=b'<a class="manager-mode-link" data-ooo-anchor href="/?mode=personal&amp;view=ic" aria-label="Open personal Workbench" title="Open personal Workbench">Personal</a>'
+                body,kind=leadership_asset(route,workbench=root/'app',controls=back)
+                if route=='/manager':body=body.replace(b'</head>',b'<link rel="stylesheet" href="/ooo.css"><script defer src="/ooo.js"></script></head>',1)
+                return self.send(200,body,kind)
+            if route=='/api/leadership':
+                state=pilot.state()
+                state['team_calendar_enabled']=state['mode']=='verified'
+                state['commitment_actions_enabled']=state['mode']=='verified'
+                return self.send(200,state)
+            if route=='/api/leadership/prep':return self.send(200,pilot.continuity())
+            if route=='/api/leadership/review':return self.send(200,pilot.review())
+            if route=='/api/leadership/contributor':
+                selected=query.get('person',[])
+                profile=pilot.contributor(selected[0]) if len(selected)==1 else None
+                return self.send(200,profile) if profile else self.send(404,{'error':'Direct report unavailable'})
+            if route=='/api/leadership/daily-recap':return self.send(200,pilot.recap())
+            if route=='/api/leadership/coaching':
+                selected=query.get('person',[])
+                notes=pilot.coaching(selected[0]) if len(selected)==1 else None
+                if notes is not None:return self.send(200,{'notes':notes,'one_on_one':pilot.one_on_one(selected[0])})
+                return self.send(404,{'error':'Person unavailable'})
+            if route=='/api/leadership/team-calendar':
+                selected=query.get('week',[None])
+                try:week=pilot.team_calendar(selected[0]) if len(selected)==1 else None
+                except (ValueError,KeyError):week=None
+                return self.send(200,week) if week else self.send(404,{'error':'Team calendar unavailable'})
+            return self.send(404,{'error':'Not found'})
         if route in ['/setup','/setup/']:
             # Older bookmarks still enter the app. Setup is handled by the assistant.
             try:mode=self.selected_store().mode
@@ -470,7 +577,19 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             asset=weekly_recap.image_asset(self.selected_store().folder,route.removeprefix('/workbench-recap/'))
             if asset:return self.send(200,asset.read_bytes(),'image/webp' if asset.suffix=='.webp' else 'image/png')
             return self.send(404,{'error':'Recap image unavailable'})
-        if route=='/api/live-activity':return self.send(200,live_activity.status(self.selected_store().folder))
+        if route in {'/api/live-activity','/api/manual-review'}:
+            store=self.selected_store()
+            port=self.server.server_address[1]
+            if self.headers.get('Host') not in {f'127.0.0.1:{port}',f'localhost:{port}'}:
+                return self.send(403,{'error':'Local host required'})
+            if route=='/api/manual-review' and store.mode!='personal':
+                return self.send(404,{'error':'Personal Workbench required'})
+            activity=live_activity.status(store.folder) if route=='/api/live-activity' else None
+            if store.mode!='personal':return self.send(200,activity)
+            try:status=store.manual_daily_review().status()
+            except (OSError,ValueError,TypeError,sqlite3.Error):
+                status={'state':'unavailable','available':False,'active':False,'message':'Could not check daily review status.'}
+            return self.send(200,status if activity is None else manual_review.live_status(activity,status))
         if route=='/api/codex-usage':return self.send(200,codex_usage.summary(self.selected_store().folder,week=parse_qs(urlsplit(self.path).query).get('week',[None])[0],zone=read_json(self.server.store.profile_path,self.server.store.profile).get('organization',{}).get('timezone') or 'UTC'))
         if route=='/api/demo-preparation':
             try:
@@ -515,9 +634,9 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             catalog=catalog_payload(self.server.store.root/'workspace/compensation-role-catalog.json')
             derived=preset_from_verified_profile(profile,catalog)
             if derived:profile=deepcopy(profile);profile['compensation']=derived
-            return self.send(200,{'profile':profile,'compensation_catalog':catalog,'handoff':onboarding.handoff(profile),'orientation_status':orientation.orientation_status(profile),'schedule_status':orientation.schedule_status(profile)})
+            return self.send(200,{'profile':profile,'compensation_catalog':catalog,'handoff':onboarding.handoff(profile),'orientation_status':orientation.orientation_status(profile),'schedule_status':orientation.schedule_status(profile),'edition':self.edition()})
         files={'/cadence-settings.js':('app/cadence-settings.js','text/javascript'),'/cadence-settings.css':('app/cadence-settings.css','text/css'),'/demo-prep-settings.js':('app/demo-prep-settings.js','text/javascript'),'/demo-prep-settings.css':('app/demo-prep-settings.css','text/css'),'/reply-links.js':('app/reply-links.js','text/javascript'),'/reply-cards.css':('app/reply-cards.css','text/css'),'/branding/slack-icon.svg':('app/branding/slack-icon.svg','image/svg+xml'),'/branding/gmail-icon.svg':('app/branding/gmail-icon.svg','image/svg+xml'),'/card-order.js':('app/card-order.js','text/javascript'),'/':('app/index.html','text/html; charset=utf-8'),'/completion.js':('app/completion.js','text/javascript'),'/favicon.svg':('app/favicon.svg','image/svg+xml'),'/favicon.ico':('app/favicon.svg','image/svg+xml'),'/branding/hubspot-sprocket.svg':('app/branding/hubspot-sprocket.svg','image/svg+xml'),'/branding/workbench-hammock.png':('app/branding/workbench-hammock.png','image/png')}
-        for asset in ['sprocket-spin.js','task-card-actions.js','task-card-actions.css','intro-cards.js','intro-cards.css','weekly-recap.js','weekly-recap.css','daily-recap.js','daily-recap.css','delegation.js','delegation.css','compact-work.css','compact-work.js','live-activity.js','live-activity.css','adoption-reporting.js','demo-preparation.js','demo-preparation.css','task-archive.js','task-archive.css','metrics-focus.js','metrics-focus.css','coaching-focus.js','coaching-focus.css','header-details.js','workbench-updates.js','insight-views.js','insight-views.css','header-variants.css','appearance.js','product-feedback.js','product-feedback.css','presentation.js','automation-settings.js','automation-settings.css','local-changes.js','review-recovery.js','review-recovery.css','operations.js','operations.css','usage-reporting.js','career-opportunities.js','workbench-navigation.js','workbench-navigation.css','header-month.js','header-month.css','codex-usage.js']:
+        for asset in ['ooo.css','ooo.js','workbench-edition.css','workbench-edition.js','manual-review.js','manual-review.css','sprocket-spin.js','task-card-actions.js','task-card-actions.css','intro-cards.js','intro-cards.css','weekly-recap.js','weekly-recap.css','daily-recap.js','daily-recap.css','delegation.js','delegation.css','compact-work.css','compact-work.js','live-activity.js','live-activity.css','adoption-reporting.js','demo-preparation.js','demo-preparation.css','task-archive.js','task-archive.css','metrics-focus.js','metrics-focus.css','coaching-focus.js','coaching-focus.css','header-details.js','workbench-updates.js','insight-views.js','insight-views.css','header-variants.css','appearance.js','product-feedback.js','product-feedback.css','presentation.js','automation-settings.js','automation-settings.css','local-changes.js','review-recovery.js','review-recovery.css','operations.js','operations.css','usage-reporting.js','career-opportunities.js','workbench-navigation.js','workbench-navigation.css','header-month.js','header-month.css','codex-usage.js']:
             files['/'+asset]=('app/'+asset,'text/javascript; charset=utf-8' if asset.endswith('.js') else 'text/css; charset=utf-8')
         files['/branding/openai-blossom-white.svg']=('app/branding/openai-blossom-white.svg','image/svg+xml')
         files['/branding/gong-icon.png']=('app/branding/gong-icon.png','image/png')
@@ -537,6 +656,23 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             store=self.selected_store();usage_config=read_json(store.root/'app/usage-collector.json',{})
             if store.mode=='personal' and usage_reporting.configured(usage_config) and route not in {'/api/adoption-reporting','/api/usage-reporting','/api/local-changes'}:
                 usage_reporting.require_acceptance(store.folder,usage_config,named=True)
+            if route=='/api/out-of-office':
+                origin=self.headers.get('Origin')
+                if origin not in allowed or self.headers.get('Host')!=origin.removeprefix('http://'):
+                    return self.send(403,{'error':'Local Workbench origin required'})
+                planner=store.out_of_office_planner()
+                if not planner:return self.send(403,{'error':'Verified personal Workbench account required'})
+                try:return self.send(200,planner.update(body))
+                except ooo.ProviderBlocked as error:return self.send(409,{'error':str(error)})
+                except OSError:return self.send(503,{'error':'Out-of-office settings are unavailable.'})
+            if route=='/api/manual-review':
+                origin=self.headers.get('Origin')
+                if store.mode!='personal' or origin not in allowed or self.headers.get('Host')!=origin.removeprefix('http://'):
+                    return self.send(403,{'error':'Personal Workbench origin required'})
+                if body!={'action':'run_now'}:raise ValueError('Unknown daily review action')
+                try:result=store.manual_daily_review().request()
+                except (OSError,sqlite3.Error):return self.send(503,{'error':'Daily review could not start.'})
+                return self.send(202 if result['state']=='starting' else 200,result)
             if route=='/api/do-for-me':
                 if store.mode!='personal' or self.headers.get('Origin') not in allowed or self.headers.get('Host') != self.headers['Origin'].removeprefix('http://'):
                     return self.send(403,{'error':'Personal Workbench origin required'})
@@ -583,6 +719,18 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
                 if not isinstance(ui,dict) or set(ui)-{'workbench-appearance','workbench-month-trail'} or any(not isinstance(v,str) or len(v)>16000 for v in ui.values()):raise ValueError('Invalid appearance preferences')
                 with store.lock:
                     atomic_json(store.root/'workspace/ui-preferences.json',ui);result=local_changes.capture_status(store.root,True)
+            elif route in {'/api/leadership/review','/api/leadership/links'}:
+                origin=self.headers.get('Origin')
+                if origin not in allowed or self.headers.get('Host')!=origin.removeprefix('http://') or store.mode!='personal' or self.edition()['edition']!='manager':
+                    return self.send(403,{'error':'Verified local Manager Edition required'})
+                from leadership_pilot import Leadership
+                pilot=Leadership(store.root,allow_sample=False)
+                if route=='/api/leadership/review':
+                    result=pilot.review_intervention(body)
+                else:
+                    from manager_continuity import save_links
+                    if not pilot.scope():return self.send(404,{'error':'Verified direct reports required'})
+                    result={'links':save_links(pilot.folder/'manager-links.json',pilot.scope(),body)}
             elif route=='/api/onboarding':result=self.server.store.setup(body)
             elif route in ['/api/archive','/api/task-archive']:result=self.selected_store().archive(body)
             elif route=='/api/card-order':result=self.selected_store().order(body)
@@ -617,6 +765,15 @@ def main():
         leadership.add_argument('--sample-only',action='store_true')
     commands.add_parser('doctor')
     commands.add_parser('setup-status')
+    commands.add_parser('manager-review-window',help='Print the current and next coaching windows')
+    plan_manager=commands.add_parser('manager-profile-plan',help='Plan weekly direct-report checks')
+    plan_manager.add_argument('meetings',help='Local JSON receipt with verified upcoming Calendar occurrences')
+    intake_actions=commands.add_parser('one-on-one-task-import',help='Create ordinary tasks from verified commitments for this owner')
+    intake_actions.add_argument('packet',help='Verified 1:1 commitment packet for the assignee')
+    import_manager=commands.add_parser('manager-profile-import',help='Merge verified receipts into local contributor history')
+    import_manager.add_argument('packet',help='Verified private contributor packet')
+    detect=commands.add_parser('detect-edition',help='Read your own Slack profile during approved setup')
+    detect.add_argument('--approved-slack-read',action='store_true')
     commands.add_parser('discover-capture')
     commands.add_parser('capture-changes')
     imp=commands.add_parser('import');imp.add_argument('packet');imp.add_argument('--mode',choices=['personal'],default='personal')
@@ -633,6 +790,80 @@ def main():
     if args.command=='export':print(export_bundle(ROOT,args.destination));return
     if args.command=='discover-capture':print(json.dumps(call_capture.discover(),indent=2));return
     if args.command=='capture-changes':print(json.dumps(local_changes.capture(ROOT),indent=2));return
+    if args.command=='detect-edition':
+        if not args.approved_slack_read:
+            raise SystemExit('Confirm the existing bounded Slack read permission first.')
+        from manager_sources import signed_in, native
+        from time import monotonic
+        location=ROOT/'workspace/profile.json'
+        profile=read_json(location,read_json(ROOT/'profile.example.json'))
+        try:
+            with signed_in(ROOT) as (client,thread):
+                profile_data=native(client,thread,'slack.slack_read_user_profile',
+                                    {'response_format':'detailed'},monotonic()+10)
+            evidence=workbench_edition.receipt(profile,profile_data)
+        except (ValueError,RuntimeError,OSError,TimeoutError) as error:
+            raise SystemExit('Workbench edition is pending. '+str(error)) from error
+        from usage_reporting import edit_lock
+        with edit_lock(location.parent,'.profile-edition.lock',wait=True):
+            saved=read_json(location,profile)
+            if str(saved.get('identity',{}).get('email','')).casefold()!=evidence['email']:
+                raise SystemExit('The Workbench email changed during verification.')
+            saved['edition']=evidence
+            atomic_json(location,saved)
+        print(json.dumps(workbench_edition.public(evidence,evidence['email'])))
+        return
+    if args.command=='one-on-one-task-import':
+        payload=read_json(Path(args.packet),{})
+        print(json.dumps(Store(ROOT,'personal').import_one_on_one_actions(payload)))
+        return
+    if args.command in {'manager-profile-plan','manager-profile-import'}:
+        from leadership_pilot import Leadership
+        from contributor_profile import PACKET_LIMIT,merge_packet,plan
+        from manager_continuity import read as bounded_read
+        pilot=Leadership(ROOT,allow_sample=False)
+        scope=pilot.scope()
+        if not scope:
+            raise SystemExit('Verify this manager’s direct-report roster first.')
+        if args.command=='manager-profile-import':
+            packet=bounded_read(Path(args.packet),max_size=PACKET_LIMIT)
+            data=merge_packet(pilot.profile_path(),scope,packet)
+            from one_on_one_actions import accepted, rows
+            actions=[]
+            for person in packet['people'].values():
+                for meeting in rows(person.get('meetings')):
+                    summary=meeting.get('summary') or {}
+                    if not isinstance(summary,dict) or summary.get('verified') is not True:
+                        continue
+                    for action in rows(summary.get('actions')):
+                        ready=accepted(action,datetime.now(timezone.utc))
+                        if ready and ready['assignee_email']==scope['email'] and not (isinstance(action.get('completion'),dict) and action['completion'].get('verified') is True):
+                            actions.append(action)
+            imported=(Store(ROOT,'personal').import_one_on_one_actions(
+                {'owner_email':scope['email'],'verified':True,'commitments':actions}) if actions else {'added':0})
+            print(json.dumps({'recorded':True,'updated_people':len(packet['people']),
+                              'observed_at':data['observed_at'],'local_tasks_added':imported['added']}))
+            return
+        profile=read_json(ROOT/'workspace/profile.json',{})
+        zone=profile.get('leadership',{}).get('timezone') or profile.get('organization',{}).get('timezone') or 'America/New_York'
+        payload=bounded_read(Path(args.meetings))
+        if payload.get('owner_email')!=scope['email'] or payload.get('verified') is not True:
+            raise SystemExit('Use verified Calendar occurrences for this manager.')
+        current=bounded_read(pilot.profile_path(),max_size=PACKET_LIMIT)
+        print(json.dumps({'checks':plan(scope,current,payload.get('meetings'),zone=zone)}))
+        return
+    if args.command=='manager-review-window':
+        from manager_review import window
+        from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+        profile=read_json(ROOT/'workspace/profile.json',read_json(ROOT/'profile.example.json'))
+        zone=profile.get('leadership',{}).get('timezone') or profile.get('organization',{}).get('timezone') or 'America/New_York'
+        try:local=ZoneInfo(zone)
+        except (ValueError,ZoneInfoNotFoundError):raise SystemExit('Verify the manager’s work time zone.')
+        now=datetime.now(timezone.utc)
+        tomorrow=now.astimezone(local).date()+timedelta(days=1)
+        print(json.dumps({'zone':zone,'current':window(now,zone),
+                          'next_evening_candidate':window(datetime.combine(tomorrow,datetime.min.time(),local),zone)}))
+        return
     if args.command=='setup-status':
         profile=read_json(ROOT/'workspace/profile.json',read_json(ROOT/'profile.example.json'))
         print(json.dumps(orientation.setup_status(profile),indent=2));return
@@ -655,7 +886,10 @@ def main():
     url=f'http://127.0.0.1:{server.server_address[1]}' ;print('Workbench '+url,flush=True)
     if getattr(args,'open',False):webbrowser.open(url+'/?mode='+store.mode)
     try:
-        with runtime_lock.exclusive(ROOT/'workspace/.app-runtime.lock'):server.serve_forever()
+        with runtime_lock.exclusive(ROOT/'workspace/.app-runtime.lock'):
+            if store.mode=='personal' and (store.folder/'out-of-office-accounts').is_dir():
+                store.out_of_office_planner()
+            server.serve_forever()
     except KeyboardInterrupt:pass
     finally:
         store.dfy.stop()

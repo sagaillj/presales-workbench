@@ -1,0 +1,93 @@
+# Manager review
+
+Use the current verified manager's Workbench and current direct-report roster.
+Reuse the existing evening review, connector approvals, budgets and unread
+preservation. Read only authorized HubSpot, Slack and recording sources.
+Compare actual decisions and commitments across sources. Capture only the
+few changes that need the manager. Keep this evidence in the manager's local
+workspace. It does not submit CRM changes, send messages, or grant access.
+
+## Deal interventions
+
+During the scheduled weekly contributor review or on the evening before a verified 1:1, pull the latest changed open deals assigned
+to the verified direct reports. Join exact HubSpot IDs and SE owner identities
+with authorized related threads and requests addressed to this manager. Use
+incremental checkpoints with the existing final delta. Verify newest exact
+responses, alternate owners, handoffs, customer decisions and current stages.
+A stale deal, a manager mention, a routine next step, or a proposed draft alone
+does not qualify.
+
+Capture a pending intervention only when the named manager owns an actionable
+decision, coverage change, escalation, alignment, resource ask or approval,
+the exact request reached them, and the latest sources verify it is still open.
+State what changed and what the SE needs in plain language. Link the specific
+request, change, and current deal. Use the manager's exact known review time
+when available. Fresh observation of unchanged evidence keeps the ask current
+without claiming a new change. Keep terminal receipts for resolved, withdrawn,
+reassigned, superseded or closed cases so an earlier result cannot revive them.
+
+Save the scoped manager packet as `workspace/leadership/manager-review.json`
+with `owner_email`, `verified: true`, and aware `observed_at`. Preserve unrelated
+sections and write atomically. Use:
+- `interventions.checked_at` and `interventions.coverage` of `verified`,
+  `partial` or `unavailable`. Missing thread or deal coverage means partial.
+- `interventions.items` rows with string `portal_id`, `deal_id`, `deal_name`,
+  `deal_url`, roster `member`, exact `target_email`, `action_kind` from
+  `coverage`, `escalation`, `approval`, `alignment`, or `resources`,
+  `action`, `change`, `checked_at`, `request_at`, `changed_at`, `request_url`,
+  `change_url`, and `status`. A pending row includes `verified: true`,
+  `deal_open: true`, `request_delivered: true`, and `current_owner_verified: true`.
+  Set `action_expired: true` if a missed time makes it unactionable. Optional
+  fields are `manager_last_review_at` and `due_at`. All clocks use aware ISO
+  timestamps. New terminal rows retain the original identity, target and
+  request fields and latest confirmed readback timestamp.
+- The manager's local **Mark reviewed** action saves the exact decision and
+  change version separately. It never approves or resolves the deal. A manager
+  can only record review in their own local verified workspace.
+
+## Coaching call highlights
+
+Use the currently authorized evening review. On the day before each verified
+1:1, review the prior seven days of calls for that report. A Monday portfolio
+review provides the weekly pipeline check for reports without a next-day
+1:1. A completed weekly pipeline check can be reused at 1:1 prep. It does not
+substitute for the call evidence lane. Use
+`python3 workbench.py manager-profile-plan CALENDAR_RECEIPT.json` to get
+the due checks. Save completed lanes in the contributor profile receipts.
+No additional schedule is required. Treat older fourteen-day batches as
+historical records with their original source and dates.
+
+For each direct report, identify the complete source-bounded inventory of
+customer-facing calls in the prior 14 days. Verify actual SE participation.
+Reconcile CRM CALLs and available Gong, Zoom, approved Wispr or other recording
+sources. Use linked transcript excerpts and actual timestamps. Where there is
+no recording or transcript, retain the call in the inventory with that gap.
+Avoid rescanning unchanged, already-verified transcripts. Record a disposition
+for every discovered call. Review a tight excerpt where the speaker and action
+are clear and validate the surrounding context. Tie examples to a known coaching
+goal where available. Save up to three sourced moments per person across the strongest calls.
+Consider strong examples, attributable customer praise, and growth opportunities when the evidence supports them. Leave the slot empty if the evidence
+is thin. Mark an exact timestamp in each example and link the matching
+recording location or the verified transcript passage. Do not rank people
+or infer performance from missing recordings.
+
+Add `coaching_reviews` to the same packet. Preserve other packet sections.
+Each batch includes `start`, exclusive `end`, and `published_from` (the scheduled 1:1 local date, equal to
+`end`), aware `checked_at`, `coverage`, and `people` keyed by roster ID.
+Each person includes `inventory_complete`, `expected_count` from the source
+inventory and `calls`. Each call has `call_id`, `member`, `occurred_at`,
+`call_url`, `customer_call: true`, optional `duration_seconds`, and one
+`disposition` of `reviewed`, `no_highlight`, `missing_recording`,
+`blocked`, or `pending`. Save a matching `highlights` row with `call_id`,
+`kind: "strong_example"` or `"growth_opportunity"`, `title`, `point`, optional
+`goal`, `verified: true` and `moments`. Each moment uses the same `call_id`,
+`offset_seconds`, a native `source_url`, concise `summary` and
+`speaker_verified: true`. A generated time guess does not qualify.
+
+Private manager notes and call evidence remain in the manager's workspace.
+A delegated preview requires explicit `visibility: "shared"` on each
+intervention or on the coaching batch, person, call, highlight and moment.
+The UI reports incomplete access separately from a verified empty result.
+
+For the running record, weekly work ownership, and source packet, see
+[Contributor profiles](CONTRIBUTOR-PROFILES.md).

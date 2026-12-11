@@ -60,6 +60,15 @@ keep quiet passes quiet and report material gaps honestly. The local folder,
 runtime and tools must be available when the job runs. Do not promise execution
 from a sleeping/unavailable computer.
 
+For a newly authorized Workbench review, set the newest visible stable GPT Sol
+model that supports High reasoning. Use `python3 scripts/workbench-frontier.py`
+to read the signed-in catalog with GPT-6.2 Sol High as the current fallback.
+When the user has authorized future model upgrades, an already scheduled review
+can reconcile only its own saved model for the next run after a newer model is
+verified by the catalog. Preserve High reasoning, the exact prompt, schedule,
+scope and status. Continue the review if the catalog or native update tool is
+unavailable.
+
 When creating or refreshing the agreed main daily job, include the entire Daily-review usage entry/heartbeat/terminal contract from automations/daily-closeout.md in its actual native prompt, including failure and cancellation exits. A link to an omitted prompt or profile flag is not verified wiring. Read back the actual saved prompt as well as its existing time zone, recurrence and context. Do not insert this daily-run contract into daytime checks or initial onboarding, add a separate telemetry job, or change unrelated model/permission settings.
 
 ## Do for me batch

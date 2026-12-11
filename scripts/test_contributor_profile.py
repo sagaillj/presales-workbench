@@ -1,0 +1,101 @@
+from datetime import datetime,timedelta
+from pathlib import Path
+import tempfile
+import unittest
+import sys
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'app'))
+import contributor_profile as profile
+import manager_review as review
+
+NOW=datetime.fromisoformat('2026-12-10T18:00:00-05:00')
+CALENDAR='https://calendar.google.com/calendar/event?eid=verified'
+DEAL='https://app.hubspot.com/contacts/53/record/0-3/1'
+GONG='https://app.gong.io/call?id=123'
+MANAGER='lead@example.test'
+SCOPE={'email':MANAGER,'name':'Test Lead','members':[{'id':'casey','name':'Casey'}]}
+
+
+def packet(people, at=NOW):
+    return {'verified':True,'owner_email':MANAGER,'observed_at':at.isoformat(),'people':people}
+
+
+def date_offset(days):
+    return (NOW+timedelta(days=days)).isoformat()
+
+
+def receipt(at, status, close):
+    return {'checked_at':date_offset(at),'verified':True,'visibility':'shared',
+            'expected_count':1,'inventory_complete':True,'deals':[
+                {'open':True,'owner_verified':True,'portal_id':'53','deal_id':'1',
+                 'name':'Example','status':status,'close_date':close,'deal_url':DEAL}]}
+
+
+class ContributorTests(unittest.TestCase):
+    def test_first_snapshot_and_material_pipeline_delta(self):
+        first=receipt(-7,'Tracking','2026-12-19')
+        next_=receipt(-1,'Active','2026-12-22')
+        self.assertEqual(profile.pipeline([first],NOW,True)['deals'][0]['delta'],[])
+        row=profile.pipeline([next_,first],NOW,True)['deals'][0]
+        self.assertEqual(row['delta'],['Tracking → Active','Expected close moved to 2026-12-22'])
+        self.assertEqual(profile.pipeline([next_,first],NOW,True)['baseline_at'],date_offset(-7))
+        self.assertEqual(profile.pipeline([first],NOW+timedelta(days=3),True)['state'],'stale')
+
+    def test_separate_lanes_for_weekly_portfolio_and_verified_next_day_one_on_one(self):
+        meeting={'id':'occurrence','member':'casey','starts_at':date_offset(1),
+                 'verified':True,'status':'confirmed','source_url':CALENDAR}
+        due=profile.plan(SCOPE,packet({}),[meeting],NOW)
+        self.assertEqual((due[0]['start'],due[0]['end']),('2026-12-04','2026-12-11'))
+        existing=packet({'casey':{'weeks':{'2026-12-07':{'pipeline':'verified'}}}})
+        checks=profile.plan(SCOPE,existing,[meeting],NOW)
+        self.assertFalse(checks[0]['pipeline'])
+        self.assertTrue(checks[0]['calls'])
+        self.assertEqual(profile.plan(SCOPE,existing,[],NOW),[])
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/'profiles.json'
+            profile.merge_packet(path,SCOPE,packet({'casey':{'weeks':{'2026-12-07':{'pipeline':'partial'}}}}),at=NOW)
+            after=profile.read(path)
+            self.assertNotIn('calls',after['people']['casey']['weeks']['2026-12-07'])
+            self.assertTrue(profile.plan(SCOPE,after,[meeting],NOW)[0]['calls'])
+
+    def test_history_merges_same_occurrence_without_losing_late_summary_or_leaking_private_note(self):
+        event={'id':'meeting-1','starts_at':date_offset(-4),
+               'ends_at':(NOW-timedelta(days=4)+timedelta(minutes=30)).isoformat(),
+               'status':'confirmed','observed_at':date_offset(-1),'verified':True,
+               'visibility':'shared','source_url':CALENDAR}
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/'profiles.json'
+            profile.merge_packet(path,SCOPE,packet({'casey':{'meetings':[event]}}),at=NOW)
+            enriched={**event,'observed_at':date_offset(-2),
+                      'summary':{'verified':True,'text':'Agree on a weekly next step.',
+                                 'source_url':GONG,'visibility':'private'}}
+            data=profile.merge_packet(path,SCOPE,packet({'casey':{'meetings':[enriched]}}),at=NOW)
+            saved=data['people']['casey']['meetings']
+            self.assertEqual(len(saved),1)
+            self.assertEqual(profile.meetings(saved,NOW,False)[0]['summary'],'Agree on a weekly next step.')
+            self.assertEqual(profile.meetings(saved,NOW,True)[0]['summary'],'')
+        empty={'queue':{'cards':[],'state':'unavailable'},'coaching':{'people':{}}}
+        self.assertIsNone(profile.snapshot(SCOPE,'other',packet({}),{},None,empty,at=NOW))
+
+    def test_latest_weekly_call_highlights_have_three_total_moments(self):
+        calls=[]; highlights=[]
+        for i in range(4):
+            ident=str(i)
+            calls.append({'call_id':ident,'member':'casey','occurred_at':date_offset(-3),
+                          'customer_call':True,'call_url':GONG,'disposition':'reviewed'})
+            highlights.append({'call_id':ident,'kind':'growth_opportunity' if i else 'strong_example',
+                'verified':True,'title':'Example','point':'A useful moment',
+                'moments':[{'call_id':ident,'offset_seconds':j*15,'source_url':GONG,
+                            'summary':'A useful moment','speaker_verified':True} for j in range(1,4)]})
+        batch={'start':'2026-12-03','end':'2026-12-10','published_from':'2026-12-10',
+               'checked_at':NOW.isoformat(),'coverage':'verified','people':{'casey':{
+                     'calls':calls,'highlights':highlights,'inventory_complete':True,'expected_count':4}}}
+        data={**packet({}),'coaching_reviews':[batch]}
+        cards=review.coaching(SCOPE,data,at=NOW)['people']['casey']['highlights']
+        self.assertEqual(len(cards),3)
+        self.assertEqual(sum(len(row['moments']) for row in cards),3)
+        self.assertFalse(review.coaching(SCOPE,data,at=NOW-timedelta(days=1))['people'])
+
+
+if __name__=='__main__':
+    unittest.main()

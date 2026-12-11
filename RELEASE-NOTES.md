@@ -1,5 +1,6 @@
-# Workbench v0.15.3
+# Workbench v0.16.0
 
-- Count verified daily-review receipts even when Codex usage capture could not bind to the owning chat. A review recorded by both paths counts once. Daytime checks and polls stay out of daily totals.
-- Keep tokens and provider cost tied to measured daily-review windows. Missing measurements remain unavailable.
-- Record local diagnostic categories when the daily runner context or Codex binding is unavailable, so setup issues can be traced without collecting source content.
+- Both editions have a Going out of office planner with a date picker, per-destination status, and read-only import of existing Calendar holds. One row combines verified matching holds. Calendar, Slack, and Gmail changes use the signed-in work account and show any steps that still need attention.
+- Manager Edition adds a read-only team view, individual profiles, a team calendar, and preparation for one-on-ones from available evidence. Coaching and weekly call moments stay scoped to verified sources.
+- Deal intervention cards show what changed and the decision the SE needs. Verified meeting commitments can follow through into the owner's work list.
+- The shared daily review and Done For You workflows keep their existing shortcuts, approved connector routing, and fallback checks.

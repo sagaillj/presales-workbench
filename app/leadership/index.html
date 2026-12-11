@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workbench · Manager mode</title>
+<link rel="stylesheet" href="/leadership-shell.css">
+<link rel="stylesheet" href="/leadership-header.css">
+<link rel="stylesheet" href="/leadership-month.css">
+<link rel="stylesheet" href="/leadership.css">
+<link rel="stylesheet" href="/daily-recap.css">
+<script src="/leadership-month.js" defer></script>
+<script src="/daily-recap.js" defer></script>
+<script src="/leadership.js" defer></script>
+</head>
+<body class="manager">
+<main class="shell">
+  <header class="compact-header">
+    <div class="header-main">
+      <div class="header-brand"><div class="brand wordmark" aria-label="Workbench"><!-- WORKBENCH_WORDMARK --></div></div>
+      <div class="metrics-dock"><div id="manager-metrics" class="metrics" aria-label="Hex team scorecard"></div></div>
+    </div>
+    <div class="work-navigation">
+      <div class="tabs" aria-label="Work category" role="tablist">
+        <button id="team-tab" role="tab" aria-selected="true" aria-controls="view" data-view="team">Teamwork</button>
+        <button id="internal-tab" role="tab" aria-selected="false" aria-controls="view" tabindex="-1" data-view="internal">Internal work</button>
+        <button id="coaching-tab" role="tab" aria-selected="false" aria-controls="view" tabindex="-1" data-view="coaching">Coaching</button>
+        <button id="metrics-tab" role="tab" aria-selected="false" aria-controls="view" tabindex="-1" data-view="metrics">Metrics</button>
+      </div>
+    </div>
+  </header>
+  <div class="screen-utility manager-controls" aria-label="Workbench controls"><!-- MANAGER_SWITCH --></div>
+  <section id="view" role="tabpanel" aria-labelledby="team-tab" tabindex="0" aria-busy="true"></section>
+  <footer class="manager-scope muted"><span id="team"></span><span id="mode"></span></footer>
+</main>
+</body>
+</html>

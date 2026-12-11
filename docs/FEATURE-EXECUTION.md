@@ -41,6 +41,13 @@ confirmation rules still apply; report a blocked write instead of pretending it 
    channels, exact authorized internal membership and the user's scope. Create only
    if missing and permitted, read back membership, leave the introduction unsent.
    Reuse uncertain submissions; never duplicate a channel while its result is unknown.
+   When this user's authority covers the action, exclude the connected caller from
+   native invitation batches: creation already adds the caller. For authorized
+   public-channel reuse, Join as the caller before inviting other required people.
+   After a partial creation/invitation error, reread the channel and membership,
+   add only missing authorized members, and preserve everyone already present.
+   Never recreate a successfully created or uncertain channel. This adds no
+   channel-creation, joining, membership or message authority.
 5. For each tracked feature, save the actual outcome with `feature-record`. Preserve
    original run clocks and finished attempts. A no-matches result means a genuinely
    reviewed inventory; a source gap is source_blocked, never no_matches. Not due

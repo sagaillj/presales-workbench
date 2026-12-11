@@ -75,23 +75,47 @@ def receipt(folder, action, run, *, lane=None, route=None, kind=None, ticket=Non
                            state=CASE WHEN deadline<=? THEN 'timed_out' ELSE 'partial' END
                        WHERE run=? AND finished IS NULL""", (at, at, run))
             db.execute('UPDATE runs SET state=?, finished=? WHERE id=?', (state, at, run))
-        return trace(db, run, at)
+        return trace(db, run, at, folder=folder)
 
 
-def trace(db, run, at):
+def expired_usage_at(folder, run, started, observed):
+    path = (Path(folder) / 'codex-usage.sqlite3').resolve()
+    if not path.is_file():
+        return None
+    try:
+        with closing(sqlite3.connect(path.as_uri()+'?mode=ro', uri=True, timeout=.5)) as db:
+            row = db.execute("SELECT finished_at FROM daily_runs WHERE run_id=? AND state='expired'", (run,)).fetchone()
+        if row and row[0]:
+            stamp = datetime.fromisoformat(row[0])
+            if stamp.tzinfo and started <= stamp.timestamp() <= observed:
+                return stamp.timestamp()
+    except (sqlite3.Error, ValueError, TypeError):
+        pass  # Unavailable telemetry is not evidence that this trace stopped.
+    return None
+
+
+def trace(db, run, at, *, folder=None):
     saved = dict(db.execute('SELECT * FROM runs WHERE id=?', (run,)).fetchone())
     rows = [dict(row) for row in db.execute('SELECT * FROM reads WHERE run=? ORDER BY id', (run,))]
-    end = at if saved['finished'] is None else saved['finished']
+    expiry = expired_usage_at(folder,run,saved['started'],at) if folder and saved['state']=='running' else None
+    end = (expiry if expiry is not None else at) if saved['finished'] is None else saved['finished']
     elapsed = max(0, int(end - saved['started']))
     last = saved['started']
     longest_gap = 0
     for row in rows:
-        row['elapsed_seconds'] = max(0, round((at if row['finished'] is None else row['finished']) - row['started'], 2))
-        if row['finished'] is None and at >= row['deadline']:
-            row['state'] = 'timed_out'
-        longest_gap = max(longest_gap, row['started']-last)
-        last = max(last, min(end, row['finished'] if row['finished'] is not None else row['deadline']))
+        observed_end = (end if expiry is not None else at) if row['finished'] is None else row['finished']
+        row['elapsed_seconds'] = max(0, round(observed_end - row['started'], 2))
+        if row['finished'] is None:
+            if observed_end >= row['deadline']:
+                row['state'] = 'timed_out'
+            elif expiry is not None:
+                row['state'] = 'interrupted'
+        if row['started'] <= end:
+            longest_gap = max(longest_gap, row['started']-last)
+            last = max(last, min(end, row['finished'] if row['finished'] is not None else row['deadline']))
     state = 'deadline_expired' if saved['state'] == 'running' and elapsed >= RUN_LIMIT else saved['state']
+    if expiry is not None:
+        state = 'usage_lease_expired'
     return {'run': run, 'state': state, 'started_at': datetime.fromtimestamp(saved['started'], timezone.utc).isoformat(),
             'elapsed_seconds': elapsed, 'target_seconds': TARGET, 'deadline_epoch': saved['started'] + RUN_LIMIT,
             'longest_gap_seconds': max(0, int(max(longest_gap, end-last))), 'reads': rows}
@@ -104,7 +128,7 @@ def latest(folder, now=None):
     with closing(sqlite3.connect(path.as_uri() + '?mode=ro', uri=True, timeout=.5)) as db:
         db.row_factory = sqlite3.Row
         row = db.execute('SELECT id FROM runs ORDER BY started DESC LIMIT 1').fetchone()
-        return trace(db, row['id'], time.time() if now is None else now) if row else None
+        return trace(db, row['id'], time.time() if now is None else now, folder=path.parent) if row else None
 
 
 def main(folder):

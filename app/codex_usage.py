@@ -357,10 +357,10 @@ def daily_start(folder, run_id, workspace_root, *, codex_home=None, observed=Non
             if existing['thread_id'] != thread:
                 raise ValueError('Daily run identity is already bound')
             return dict(existing)
-        overlapping = db.execute("SELECT * FROM daily_runs WHERE thread_id=? AND state='active'", (thread,)).fetchall()
+        overlapping = db.execute("SELECT * FROM daily_runs WHERE state='active'").fetchall()
         for run in overlapping:
             if at <= _end(run):
-                raise ValueError('A daily review is already active on this thread')
+                raise ValueError('A daily review is already active in this workspace')
         expires = min(at + DAILY_TTL, at + DAILY_MAX_DURATION)
         db.execute('INSERT INTO daily_runs VALUES (?,?,?,?,?,NULL,?)',
                    (run_id, thread, at.isoformat(), at.isoformat(), expires.isoformat(), 'active'))

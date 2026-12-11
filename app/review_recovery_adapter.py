@@ -140,13 +140,16 @@ def _candidates(review, run, version, ignored):
     else:
         ignored['poll_or_nonterminal'] += 1
     repairs = review.get('repair_attempts', [])
+    if not isinstance(repairs, list):
+        ignored['missing_structured_terminal_outcomes'] += 1
     if isinstance(repairs, list):
         for repair in repairs:
             if not isinstance(repair, dict):
                 ignored['missing_structured_terminal_outcomes'] += 1
                 continue
             repair_state = _state(repair)
-            if repair_state is not None and repair_state not in TERMINAL or _is_poll(repair):
+            if ((repair.get('state', repair.get('status')) is not None
+                    and repair_state not in TERMINAL) or _is_poll(repair)):
                 ignored['poll_or_nonterminal'] += 1
                 continue
             owning = repair.get('owning_run_id', owner)

@@ -151,3 +151,16 @@ For optional automatic diagnostics to the fixed Workbench maintainer, follow TEC
 
 
 At each actual terminal review/repair import, include the `review_execution` metadata envelope from docs/DATA-CONTRACT.md with the real owning run ID, version, aware start/end clocks and structured stage outcomes. The importer automatically ingests these receipts and returns `review_recovery`; inspect and act on that result before ending this existing run. Execute the supported diagnostic/fix/test/affected-phase rerun under existing authority, then save/import the actual repair receipt and verified proof. An imported suggestion is not execution, and no terminal receipt may be inferred from a status poll, elapsed clock or an active run. State/Settings polls only drain saved pending receipts and never send or execute repairs.
+
+
+## Reading unfinished or malformed saved attempts
+
+Keep active execution in its run marker. Add a repair attempt only after the actual
+terminal outcome, with its stable identity, original clocks and stage evidence.
+An active row, status poll or malformed receipt is not a failed check or proof of
+completion. Readers isolate those rows as local saved-record diagnostics and keep
+valid finished history available. Do not rewrite an invalid or unfinished row as
+completed merely to clear a warning. Quarantine preserves the original record;
+source coverage, pending windows, task progress and write/readback gates remain
+independent. In Workbench, inspect these warnings in the existing Records & sources
+disclosure rather than treating them as a second failure banner.

@@ -2,9 +2,9 @@
 
 ## Before the first long setup
 
-For the first long setup, select GPT-6.2 Sol in Codex's model picker and set reasoning to High (model ID: gpt-6.2-sol).
+For the first long setup, select the newest available GPT Sol model in Codex's model picker and set reasoning to High (currently GPT-6.2 Sol, model ID: gpt-6.2-sol).
 
-Before the long setup, verify the active model and reasoning from trusted runtime metadata when available. If the model or reasoning differs, or cannot be verified, ask me once to select or confirm GPT-6.2 Sol with High reasoning. You may combine that confirmation with the initial bounded-source consent, and reuse a confirmation already given in this chat. This prompt cannot change the active model. Do not edit global Codex model settings or change existing daily-job models, cadence, consent or source permissions.
+Before the long setup, verify the active model and reasoning from trusted runtime metadata when available. If the model or reasoning differs, or cannot be verified, ask me once to select or confirm the newest available GPT Sol with High reasoning. You may combine that confirmation with the initial bounded-source consent, and reuse a confirmation already given in this chat. This prompt cannot change the active model. Do not edit global Codex model settings or change existing daily-job models, cadence, consent or source permissions.
 
 This is a first-setup recommendation. Read-only `setup-status` reports the same guidance with verification marked not checked; it does not inspect or change the model. The assistant verifies trusted current runtime metadata when available and otherwise bundles one confirmation with the first source-consent question. Preserve existing setup progress and do not repeat an already answered confirmation.
 
@@ -205,6 +205,17 @@ mapping and actual current own-deal/CALL population before using them. Read
 available linked source transcripts, not merely generated summaries; keep
 speakers, timestamps, links and unreviewed portions explicit. Follow
 DAILY-CLOSEOUT.md, CALL-HYGIENE.md and the packet DATA-CONTRACT.md as relevant.
+
+When Slack profile reads are approved, run
+`python3 workbench.py detect-edition --approved-slack-read` after recording the
+verified work email. The command matches the signed-in Slack profile to that
+email and keeps the edition receipt in this private install. A clear people-manager
+title selects Manager Edition. A verified IC title selects IC Edition. An
+ambiguous title leaves the edition pending. Verify the manager's actual current
+direct reports separately using the approved directory or org chart before using
+their data. Prepare the roster with [Leadership](LEADERSHIP-PILOT.md) and confirm
+the manager screen opens from the normal personal URL. The Personal view remains
+available for managers. Edition selection grants no additional source access.
 
 Across the approved windows, reconcile latest exact answers, sent replies,
 bookings and completed outcomes before creating tasks. Admit only explicit

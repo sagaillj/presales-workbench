@@ -13,6 +13,8 @@ Follow [CALL-NOTES.md](CALL-NOTES.md). Preserve the complete original summary/tr
 
 Use a customer-facing call type for customer discovery, technical calls or demos, and the proper internal prep/team-sync type for internal deal work. Resolve valid option values from the connected portal, not a guessed enumeration.
 
+For local counts, use `app/call_metrics.py` on actual saved native activity types: the `Internal - ` family includes partner calls, while `Internal - Custom Demo Build` remains a separate build. Keep completed customer-facing families separate, and retain blank/unknown types as unclassified. Count the complete paginated current-user, current-month inventory. These logged-record counts never establish attendance, customer acceptance or official scorecard credit.
+
 For HubSpot use the matched deal activity timeline: Activities → Calls → Log Call, or a native tool that can prove the equivalent saved CALL association. Do not use a standalone review index as evidence of saving to the deal. After a permitted save, read back the call ID, associated deal, owner, start time, type and body on that deal’s timeline. A draft or submit click is not completion. If the result is uncertain, inspect the existing timeline before retrying.
 
 An AE may bring the SE into a held customer call before a formal SE assignment.

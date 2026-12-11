@@ -1,5 +1,13 @@
 # Daily closeout
 
+The **Run daily review** button in the Workbench footer starts the current
+review on demand through the signed-in Codex runner, using the existing
+checkpoints and the user's selected sources and permissions. Run immediately
+with the normal daily receipt and closeout. If `daily-start` finds another
+review active, exit before source work and let that review finish. Browser-only
+and interactive approval gaps remain visible. Scheduled upkeep stays on its
+existing cadence.
+
 Use [Daily-review time limits and trace](REVIEW-TIMEOUTS.md) for the current daily run, including terminal partial closeout.
 
 Follow ONBOARDING.md for the first bounded orientation. Run this recurring workflow only after the current user explicitly approved its read-only scope and upkeep; a profile flag alone is not authorization. Reuse the light-check receipts and checkpoints instead of repeating unchanged source reads. Run only when the relevant workflow is enabled in workspace/profile.json and its required sources are approved. Report skipped or inaccessible sources without silently expanding scope.
@@ -145,3 +153,48 @@ Preparation creates a local card only. A booking needs the user's selection,
 the installed runner and its approved sources.
 
 Reuse a prior semantic decision only when verified current source, thread, ownership and outcome evidence and the review-rule version still match. Keep changed or missing evidence in review. Resolve current outcomes by observation time, preserve prior receipts, and require current confirmation before retrying an unknown write. A cached decision never proves source coverage.
+
+For a verified manager who authorized the leadership source reads, refresh the
+locally scoped next-day 1:1 and team continuity evidence under
+[Leadership](LEADERSHIP-PILOT.md#prepare-for-a-11). Reuse previously verified
+notes and decisions when their sources have not changed.
+
+Verified local progress must remain reviewable when sources are partial. Use the supported partial import/refresh, retain exact coverage and guard failures, and preserve full-closeout/checkpoint requirements. Never hand-edit generated projections or label a partial import complete.
+
+For a verified Manager Edition with approved read scope, prepare due weekly portfolio or next-day 1:1 evidence in [Manager review](MANAGER-REVIEW.md). Reuse the existing nightly run and current roster.
+
+
+## Original administrative handoffs
+
+A source-backed original assignment can require monitoring only. Keep that scope
+separate from historical contact: do not invent a sent introduction, conversation,
+engagement credit or a completed task to reconcile it. Preserve the unknown contact
+record and original clocks, record the monitoring owner and a concrete reactivation
+trigger, and capture any later specific ask as its own duty. Silence, stale notes,
+a missing CALL or a boolean preference cannot establish this exception.
+
+For an existing historical contact-only row that remains Tracking, the coordinator
+may verify `assignment_scope_verification` as `administrative_monitoring_only`
+from the original native NOTE handoff. Use the installation's `assignment_scope.py`
+validator before treating that assignment obligation as handled. Require the exact
+matched-deal association, complete native NOTE receipt, record ID, owner, original
+clock, exact quote and URL, local source path and SHA256, coordinator review time,
+`source_kind: original_assignment_handoff`, `applies_to_historical_assignment_only: true`
+and the reactivation trigger. The receipt contains `query` (native objectType and
+association filters) and `response` (complete results and total). Keep the raw native
+read linked privately. The validator fails closed on missing, edited, unscoped or
+mismatched proof. It never establishes contact or relaxes communication/source
+coverage gates, permits a CRM write, or handles a new/Active/Under Review assignment.
+Do not add this scope to positive-contact or engagement states.
+
+See [Contributor profiles](CONTRIBUTOR-PROFILES.md) for the runnable plan and import, history merge, and weekly coverage.
+
+For a contributor’s own verified deals, use the existing weekly or pre-1:1
+review to capture only a specific manager action that could remove a blocker.
+Keep a source-backed draft in their own Workbench until they choose to raise
+it. Reuse the existing task identity and suppress settled or duplicate asks.
+The manager’s independent check still follows the same evidence and scope
+rules. See [Contributor and manager evidence](CONTRIBUTOR-PROFILES.md#manager-and-contributor-evidence).
+
+
+Separate current action capture from older contact reconstruction with app/assignment_scope.py and app/projection_gate.py. Only an existing verified original assignment before the review month, contact_only plus historical_contact_unconfirmed and first_touch_state unconfirmed, current Tracking, and no fresh assignment/reassignment/personal-action trigger may be a named independent_historical_window residual. Keep its original source gaps and first-touch state. Active/Under Review, new assignments, current unanswered asks and mixed current-plus-historical work remain blocking. Record current_gaps and historical_residuals separately; strict historical audits use require_full_historical=True. Completing a bounded current review never proves historical contact or full source coverage, advances a historical watermark, or relaxes Slack/email guards. Do not invent outreach or a human chore to remove a source unknown.

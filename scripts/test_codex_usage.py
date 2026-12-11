@@ -48,6 +48,12 @@ class DailyUsageTests(unittest.TestCase):
         return usage.daily_heartbeat(self.folder,run,self.workspace,codex_home=self.home,observed=at)
     def summary(self,at=AT+timedelta(minutes=8),**kw):return usage.summary(self.folder,observed=at,**kw)
 
+    def test_daily_window_is_exclusive_across_threads_in_this_workspace(self):
+        self.start('scheduled')
+        with patch.dict(os.environ,{'CODEX_THREAD_ID':TWO}):
+            with self.assertRaisesRegex(ValueError,'already active in this workspace'):
+                self.start('manual',AT+timedelta(seconds=10))
+
     def test_no_daily_window_means_unknown_and_no_source_or_native_reads(self):
         usage.register_thread(self.folder,ONE,observed=AT)
         self.write((AT,counts()),(AT+timedelta(minutes=1),counts(200,40,80,10)))
