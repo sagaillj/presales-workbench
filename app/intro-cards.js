@@ -2,6 +2,7 @@
 globalThis.WorkbenchIntroCards=(()=>{
  const esc=text=>String(text??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const choices=new Map();
+ const mounted=new WeakMap();
  let dialog;
 
  function calendarDialog(){
@@ -48,12 +49,13 @@ globalThis.WorkbenchIntroCards=(()=>{
    delivery:{verified:true,recipient_name:schema.attendee,slack_team_id:profile.team_id,slack_user_id:profile.member_id}}):null;
   return `<section class="intro-message reply-carousel reply-box reply-minimal" aria-label="Slack draft for ${esc(schema.attendee)}"><div role="tabpanel"><textarea id="${esc(id)}-slack" class="reply-editor" aria-label="Edit Slack draft" name="slack" data-slack-link-editor aria-keyshortcuts="Meta+K Control+K" data-reply-editor="${esc(scope)}" data-reply-initial="${esc(initial)}" maxlength="${esc(field.max_length)}" rows="3" required>${esc(WorkbenchReplies.draftText(scope,initial))}</textarea></div><div class="reply-footer"><button type="button" class="quiet-button reply-copy-icon" data-reply-copy title="Copy message" aria-label="Copy message">${WorkbenchReplies.copyIcon}<span class="reply-copy-label">Copy</span></button><button type="button" class="quiet-button reply-slack" data-reply-slack="${esc(href||'')}" ${href?'':'disabled'} title="${href?'Open Slack with this draft for review':'Slack destination needs verification'}"><img src="/branding/slack-icon.svg" width="15" height="15" alt="">Send via Slack</button></div></section>`;
  }
- function mount({data,load,api}){
+ function mount({data,load,api},target){
   const tasks=new Map(data.morning_plan.internal.filter(row=>row.delegation_form?.action==='calendar_invite').map(row=>[row.task_id||row.id,row]));
-  for(const card of document.querySelectorAll('#internal-work [data-task-card]')){
+  for(const card of target?[target]:document.querySelectorAll('#internal-work [data-task-card]')){
    const task=tasks.get(card.dataset.taskCard),brief=card.querySelector('.intro-brief');
    if(!task||!brief||brief.childElementCount)continue;
    const schema=task.delegation_form,id=task.task_id||task.id;
+   mounted.set(card,{data,load,api,task});
    const form=document.createElement('form');
    form.className='intro-picker';form.id='intro-form-'+id;
    const source=document.createElement('details');
@@ -64,8 +66,12 @@ globalThis.WorkbenchIntroCards=(()=>{
    if(task.delegation_issue?.reason){
     const notice=document.createElement('p');notice.className='delegation-return';notice.textContent='Back on your list · '+task.delegation_issue.reason;form.before(notice);
    }
-   if(schema.blocker){form.textContent=schema.blocker;continue;}
    const slack=schema.fields.find(field=>field.key==='slack');
+   if(schema.blocker){
+    if(slack)form.insertAdjacentHTML('beforeend',draftBox(schema,slack,id));
+    const blocker=document.createElement('p');blocker.textContent=schema.blocker;form.append(blocker);
+    continue;
+   }
    const slots=schema.fields.find(field=>field.key==='slot');
    form.innerHTML=`${slack?draftBox(schema,slack,id):''}<fieldset><legend>Choose a time you’re both available · ${esc(schema.timezone.replaceAll('_',' '))}</legend></fieldset><label class="intro-extra" hidden>Extra context<textarea name="context" rows="3" maxlength="1600"></textarea></label><p class="intro-error" role="alert" hidden></p>`;
    const scope=id+':'+schema.revision;
@@ -113,5 +119,35 @@ globalThis.WorkbenchIntroCards=(()=>{
    });
   }
  }
+ document.addEventListener('workbench-introduction-refreshed',event=>{
+  const card=event.target,context=mounted.get(card);
+  if(!context)return;
+  const task=context.task,old=task.delegation_form,next=JSON.parse(event.detail);
+  const id=task.task_id||task.id,form=card.querySelector('.intro-picker');
+  if(!form)return;
+  const sourceId='intro-source-'+id;
+  const existingSource=card.querySelector('#'+CSS.escape(sourceId));
+  const sourceOutsideForm=existingSource&&!form.parentElement.contains(existingSource);
+  const current=new FormData(form),selected=current.get('slot');
+  choices.delete(id+':'+old.revision);
+  if(selected&&next.fields.find(field=>field.key==='slot')?.options.some(option=>option.value===selected))choices.set(id+':'+next.revision,selected);
+  const drafts=[...form.querySelectorAll('textarea')].filter(field=>field.value!==field.defaultValue);
+  const contextOpen=!!form.querySelector('.intro-extra:not([hidden])');
+  task.delegation_form=next;
+  card.querySelector('.intro-delegate-controls')?.remove();
+  card.querySelector('.intro-brief').replaceChildren();
+  mount(context,card);
+  const newSource=card.querySelector('.intro-brief > details');
+  if(sourceOutsideForm)newSource?.remove();
+  else if(existingSource)newSource?.replaceWith(existingSource);
+  const updated=card.querySelector('.intro-picker');
+  for(const draft of drafts){
+   const field=updated?.elements.namedItem(draft.name);if(field)field.value=draft.value;
+  }
+  if(contextOpen&&updated?.querySelector('.intro-extra')){
+   updated.querySelector('.intro-extra').hidden=false;
+   card.querySelector('.intro-delegate-controls button[aria-expanded]')?.setAttribute('aria-expanded','true');
+  }
+ });
  return {mount};
 })();

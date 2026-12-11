@@ -3,8 +3,8 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const {createHash, randomUUID} = require('node:crypto');
-const {getDealEvidence, cardRefreshEvidence, assignSourceIds, promptFor, referencedSources} = require('./evidence.cjs');
-const {refreshSources} = require('./refresh.cjs');
+const {getDealEvidence, cardRefreshEvidence, workspaceEvidence, assignSourceIds, promptFor, referencedSources} = require('./evidence.cjs');
+const {refreshSources, refreshIntroduction} = require('./refresh.cjs');
 const {startCodex, instructions} = require('./codex.cjs');
 const {startClaude, verifyClaude} = require('./claude.cjs');
 
@@ -15,31 +15,68 @@ class DealChat {
   }
 
   async context(selection) {
-    const refresh=selection?.refresh===true;
-    const taskScope=refresh||selection?.scope==='task';
-    if (!selection || typeof selection.task !== 'string' || !selection.task || selection.task.length > 240 ||
-        (!taskScope&&(typeof selection.deal !== 'string' || !/^\d{1,22}$/.test(selection.deal)))) throw new Error('Select one Workbench card.');
-    const response = await fetch(this.stateURL, {signal: AbortSignal.timeout(8000), redirect: 'error'});
-    if (!response.ok) throw new Error('Workbench deal evidence is unavailable.');
-    const state = await response.json();
+    const workspace = selection?.scope === 'workspace';
+    const taskScope = selection?.scope === 'task';
+    if (!workspace && (typeof selection?.task !== 'string' || !selection.task || selection.task.length > 240 ||
+        (!taskScope && (typeof selection.deal !== 'string' || !/^\d{1,22}$/.test(selection.deal))))) {
+      throw new Error('Select one Workbench card.');
+    }
     const email = await this.identity();
     if (!email) throw new Error('Finish verifying your Workbench account before asking Codex.');
-    const evidence = taskScope?cardRefreshEvidence(state,selection.task):null;
-    const packet = evidence?evidence.context:getDealEvidence(state, selection.task, selection.deal);
-    const key = createHash('sha256').update(email + ':' + (taskScope?(refresh?'refresh:':'task:')+selection.task:selection.deal) +
+    let url = new URL(this.stateURL);
+    let kind = 'personal';
+    let scopeKey = workspace ? 'workspace' : taskScope ? 'task:' + selection.task : selection.deal;
+    if (workspace && selection.managerView) {
+      kind = selection.person ? 'contributor' : 'manager';
+      url = new URL(kind === 'contributor' ? '/api/leadership/contributor' : '/api/leadership', url);
+      if (selection.manager) url.searchParams.set('manager', selection.manager);
+      if (selection.person) url.searchParams.set('person', selection.person);
+      scopeKey = JSON.stringify([kind, selection.manager || 'default', selection.person]);
+    }
+    const response = await fetch(url, {signal: AbortSignal.timeout(8000), redirect: 'error'});
+    if (!response.ok) throw new Error('Workbench evidence is unavailable for this view.');
+    const state = await response.json();
+    const packet = workspace ? workspaceEvidence(state, kind) :
+      taskScope ? cardRefreshEvidence(state, selection.task).context : getDealEvidence(state, selection.task, selection.deal);
+    const key = createHash('sha256').update(email + ':' + scopeKey +
       (selection.provider === 'claude' ? ':claude' : '')).digest('hex');
     const file = path.join(this.directory, key + '.json');
     const saved = await fs.readFile(file, 'utf8').then(JSON.parse).catch(error => {
       if (error.code !== 'ENOENT') throw new Error('The local chat could not be read.');
       return {thread: null, messages: []};
     });
-    return {packet, card:refresh?evidence:null, email, file, saved};
+    return {packet, email, file, saved};
   }
 
   async open(selection) {
     const {packet, saved, email} = await this.context(selection);
-    const {available, reason} = selection.refresh?{available:false,reason:'Context refresh uses Codex'}:await verifyClaude(email);
+    const {available, reason} = await verifyClaude(email);
     return {deal: packet.deal, title: packet.title, messages: saved.messages, claude: {available, reason}};
+  }
+
+  async refreshCard(task) {
+    if (typeof task !== 'string' || !task || task.length > 240) throw new Error('Select one Workbench card.');
+    const email = await this.identity();
+    if (!email) throw new Error('Verify your Workbench account to refresh linked sources.');
+    const url = new URL(this.stateURL);
+    const response = await fetch(url, {signal: AbortSignal.timeout(8000), redirect:'error'});
+    if (!response.ok) throw new Error('The saved card is unavailable.');
+    const card = cardRefreshEvidence(await response.json(), task);
+    if (!card.introductionRevision) {
+      const result = await refreshSources(card, email, this.directory);
+      return {message:result.coverage.join(' · '), sources:result.sources.filter(source => source.label?.startsWith('Live '))};
+    }
+    const availability = await refreshIntroduction(card, email, this.directory);
+    const writeURL = new URL('/api/intro-refresh', url);
+    writeURL.search = url.search;
+    const updated = await fetch(writeURL, {
+      method:'POST', redirect:'error', signal:AbortSignal.timeout(8000),
+      headers:{'Content-Type':'application/json', Origin:url.origin},
+      body:JSON.stringify({task_id:task, revision:card.introductionRevision, availability})
+    });
+    const result = await updated.json();
+    if (!updated.ok) throw new Error(result.error || 'Calendar options could not be saved.');
+    return {form:result.form, message:result.form.blocker || 'Both calendars checked. Meeting times are up to date.'};
   }
 
   async save(file, saved) {
@@ -67,14 +104,10 @@ class DealChat {
     let finalText = '';
     let phase = 'Connecting to Codex…';
     try {
-      let {packet, card, email, file, saved} = await this.context(selection);
-      if(card){
-        this.emit({deal:null,type:'status',text:'Checking only this card’s linked sources…'});
-        packet=await refreshSources(card,email,this.directory);
-      }
+      const {packet, email, file, saved} = await this.context(selection);
       if (work.stopped) throw new Error('Question stopped.');
       assignSourceIds(packet, saved);
-      if (!card && selection.provider === 'claude') {
+      if (selection.provider === 'claude') {
         const auth = await verifyClaude(email);
         if (!auth.available) throw new Error(auth.reason);
         if (work.stopped) throw new Error('Question stopped.');
@@ -120,9 +153,9 @@ class DealChat {
       if (work.stopped) throw new Error('Question stopped.');
       saved.thread = work.thread;
       await this.save(file, saved);
-      phase = card?'Codex is reviewing this card’s evidence…':'Codex is reading the saved deal evidence…';
+      phase = 'Codex is reading the saved Workbench evidence…';
       this.emit({deal: packet.deal, type: 'status', text: phase});
-      const started = work.client.call('turn/start', {threadId: work.thread, effort: card?'low':'high',
+      const started = work.client.call('turn/start', {threadId: work.thread, effort:'high',
         input: [{type: 'text', text: promptFor(question, packet), text_elements: []}]});
       work.turn = (await started).turn.id;
       timer = setTimeout(() => rejectTurn(new Error('Codex took too long. Try a narrower question.')), 120000);

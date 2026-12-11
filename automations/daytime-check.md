@@ -43,6 +43,8 @@ certify conversational fit. Save exact source-backed Slack workspace/conversatio
 bindings for direct desktop shortcuts, retaining the original browser fallback.
 No automatic sends or reopened completed work follow from this drafting check.
 
+When a changed thread contains several customer requirements or product questions from a verified rep, record the scoped thread and existing artifact, if any, for docs/CUSTOMER-REQUIREMENTS.md in the daily review.
+
 Read relevant voice-note transcripts or use an approved available transcription
 path per docs/SLACK-READ-PLAN.md. Keep blocked audio as a coverage gap.
 

@@ -31,3 +31,62 @@
 @media(max-width:650px){.metrics-secondary{gap:6px}.metrics-secondary button{font-size:11px;padding:8px}.career-suggestion{padding:14px}.career-easter-eggs>header{align-items:center}}
 
 .codex-provider-details>summary{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline}.codex-provider-details>summary span{font-size:12px;color:var(--muted)}.codex-provider-details .ops-grid{margin-top:18px}.codex-provider-details p{font-size:12px;line-height:1.6}
+.manager-preview-switch a[aria-current=page]{outline:2px solid var(--teal);outline-offset:2px}
+.manager-preview-switch a[aria-current=page]::after{content:"";position:absolute;right:3px;bottom:3px;width:7px;height:7px;background:var(--teal);border:1px solid var(--surface);border-radius:50%}
+
+/* Keep the trays independent of the page grid and refresh their layout with the page. */
+body.wb-desktop-dock{
+  --wb-ask-width:clamp(260px,32vw,430px);--wb-toolbar-height:50px;--wb-utility-rail:54px;
+  padding:0
+}
+body.wb-desktop-dock:is([data-workbench-ask-open],:has(.workspace[data-sidebar=open])){padding:0}
+.wb-desktop-dock .shell{padding-top:0}
+.wb-desktop-dock .screen-utility{flex-direction:row;align-items:center;gap:6px}
+.wb-desktop-dock .wb-desktop-utility{position:fixed;top:var(--wb-toolbar-height);right:12px;flex-direction:column}
+.wb-desktop-dock .wb-desktop-utility .ooo-utility-stack{display:flex;flex-direction:column;align-items:center;gap:inherit}
+.wb-desktop-dock nav.wb-sidebar-controls{position:fixed;top:8px;left:12px;right:auto;z-index:92}
+.wb-desktop-dock nav.wb-sidebar-controls-right{left:auto;right:12px}
+.wb-sidebar-controls:not(.wb-sidebar-controls-right) .sidebar-toggle svg{transform:scaleX(-1)}
+:is(.wb-desktop-dock,.manager) .screen-utility
+:is(#settings-toggle,.sidebar-toggle,.manual-review-run,.ooo-toggle,.manager-mode-link){
+  box-sizing:border-box;display:grid;place-items:center;flex:none;width:36px;height:36px;min-width:0;min-height:0;
+  margin:0;padding:0;border:1px solid var(--line);border-radius:10px;background:var(--surface)
+}
+:is(.wb-desktop-dock,.manager) .screen-utility
+:is(#settings-toggle,.sidebar-toggle,.manual-review-run,.ooo-toggle,.manager-mode-link) svg{display:block;width:18px;height:18px}
+:is(.wb-desktop-dock,.manager) .screen-utility
+:is(#settings-toggle,.sidebar-toggle,.manual-review-run,.ooo-toggle,.manager-mode-link):is(:hover,:focus-visible){color:var(--teal);border-color:var(--teal)}
+.wb-desktop-dock nav.wb-sidebar-controls .sidebar-toggle[aria-expanded=true]{color:var(--teal);border-color:var(--teal)}
+.wb-desktop-dock .workspace[data-sidebar=open]{grid-template-columns:minmax(0,1fr)}
+.wb-desktop-dock .workspace>#day-sidebar,
+.wb-desktop-dock dialog.manager-schedule,
+.wb-desktop-dock dialog.wb-ask-sheet{
+  position:fixed;inset:var(--wb-toolbar-height) var(--wb-utility-rail) 0 auto;
+  width:var(--wb-ask-width);height:calc(100dvh - var(--wb-toolbar-height));max-height:none;
+  box-sizing:border-box;margin:0;border:0;border-left:1px solid var(--line);
+  background:var(--surface);box-shadow:0 8px 28px #0003
+}
+.wb-desktop-dock :is(.workspace>#day-sidebar,dialog.manager-schedule){z-index:89;overflow:auto;padding:16px 16px 22px}
+.wb-desktop-dock dialog.manager-schedule{max-width:calc(100vw - var(--wb-utility-rail) - 12px)}
+.wb-desktop-dock dialog.wb-ask-sheet{inset:var(--wb-toolbar-height) auto 0 0;border-left:0;border-right:1px solid var(--line)}
+.wb-desktop-dock dialog.wb-ask-sheet{
+  left:var(--wb-ask-inset,0px);
+  width:clamp(260px,calc(var(--wb-workbench-left,32vw) - var(--wb-ask-inset,0px)),430px);
+  max-width:calc(100vw - var(--wb-ask-inset,0px) - 12px)
+}
+@media(max-width:1270px){
+  .wb-desktop-dock .shell{padding-inline-end:var(--wb-utility-rail)}
+  .wb-desktop-dock .header-brand{margin-inline-start:18px}
+}
+
+.manager .shell{padding-top:0}
+.manager .screen-utility{right:12px;top:8px;flex-direction:column;gap:6px}
+.manager[data-manager-preview] .manager-preview-switch{top:8px;left:12px;flex-direction:column;gap:6px}
+.manager.wb-desktop-dock[data-manager-preview]{--wb-ask-inset:54px}
+.manager.wb-desktop-dock[data-manager-preview] .manager-preview-switch{top:var(--wb-toolbar-height);z-index:92}
+.manager.wb-desktop-dock .wb-desktop-utility{top:var(--wb-toolbar-height)}
+.manager.wb-desktop-dock nav.wb-sidebar-controls{flex-direction:row}
+@media(max-width:1270px){
+  .manager .shell{padding-inline-end:54px}
+  .manager[data-manager-preview] .shell{padding-inline-start:54px}
+}

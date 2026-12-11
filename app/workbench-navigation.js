@@ -1,6 +1,7 @@
 (function(root){
 'use strict';
 const primaryLanes=['external','internal','coaching'];
+const contributorTabs={metrics:'Metrics',pipeline:'Pipeline',highlights:'Highlights',meetings:'1:1'};
 const resolve=value=>value==='career'?'internal':value==='operations'?'insights':value;
 function install({document:doc,select}){
  const byId=id=>doc.getElementById(id),primary=doc.querySelector('.work-navigation .tabs');
@@ -11,27 +12,34 @@ function install({document:doc,select}){
  const profileTab=byId('tab-coaching');
  const metricsTab=byId('tab-insights');
  while(profile.firstChild)coaching.append(profile.firstChild);
+ const banner=make('div',{class:'workspace-profile-banner'});
  const profileHeader=make('header',{id:'workspace-profile-header',class:'workspace-profile-header'});
  profileHeader.append(make('h2',{},'My profile'));
  const secondary=make('nav',{'class':'metrics-secondary workspace-profile-nav','aria-label':'Profile views'});
- const coachButton=make('button',{id:'profile-coaching-tab',type:'button','aria-controls':coaching.id},'Coaching');
+ const sections=Object.entries(contributorTabs).filter(([key])=>key!=='metrics').map(([key,label])=>
+  make('button',{id:'profile-'+key+'-tab',type:'button',
+                'aria-controls':coaching.id,'data-contributor-section':key},label));
+ let section='meetings';
  profileTab.textContent='My profile';
  metricsTab.textContent='Metrics';
  metricsTab.setAttribute('role','button');metricsTab.removeAttribute('aria-selected');
- secondary.append(coachButton,metricsTab);
+ secondary.append(metricsTab,...sections);
  while(metrics.firstChild)overview.append(metrics.firstChild);
  for(const name of ['teamusage']){
   const button=byId('tab-'+name),panel=byId(name+'-panel');
   if(!button||!panel)continue;
   button.setAttribute('role','button');button.removeAttribute('aria-selected');button.tabIndex=0;
-  button.classList.add('quiet-button');panel.setAttribute('role','region');secondary.append(button);metrics.append(panel);
+  button.classList.add('quiet-button','profile-usage-link');panel.setAttribute('role','region');metrics.prepend(button);metrics.append(panel);
  }
  const usageControls=byId('teamusage-panel')?make('div',{id:'workbench-usage-controls',hidden:''}):null;
- if(usageControls)secondary.append(usageControls);
  metrics.prepend(overview);
  metrics.setAttribute('role','region');metrics.setAttribute('aria-labelledby','tab-insights');
- profile.append(profileHeader,secondary,coaching,metrics);
- coachButton.addEventListener('click',()=>select('coaching'));
+ banner.append(profileHeader,secondary);
+ profile.append(banner);
+ if(usageControls)profile.append(usageControls);
+ profile.append(coaching,metrics);
+ profileTab.addEventListener('click',event=>{event.stopImmediatePropagation();select('insights');},true);
+ for(const button of sections)button.addEventListener('click',()=>{section=button.dataset.contributorSection;select('coaching');});
  const archive=byId('archive-panel'),archiveTab=byId('tab-archive'),toolbar=make('div',{'class':'archive-navigation'});
  const back=make('button',{type:'button','class':'quiet-button','data-archive-back':''},'Back to work');
  toolbar.append(back);
@@ -51,7 +59,7 @@ function install({document:doc,select}){
   for(const name of primaryLanes){const button=byId('tab-'+name);button.setAttribute('aria-selected',String(name===active));button.tabIndex=name===active?0:-1;}
   profile.hidden=active!=='coaching';coaching.hidden=value!=='coaching';
   metrics.hidden=!inMetrics;overview.hidden=value!=='insights';
-  coachButton.setAttribute('aria-pressed',String(value==='coaching'));
+  for(const button of sections)button.setAttribute('aria-pressed',String(value==='coaching'&&button.dataset.contributorSection===section));
   metricsTab.removeAttribute('aria-selected');metricsTab.setAttribute('aria-pressed',String(value==='insights'));metricsTab.tabIndex=0;
   if(usageControls)usageControls.hidden=value!=='teamusage';
   for(const name of ['teamusage']){const button=byId('tab-'+name);button?.removeAttribute('aria-selected');button?.setAttribute('aria-pressed',String(value===name));if(button)button.tabIndex=0;}
@@ -60,7 +68,7 @@ function install({document:doc,select}){
   if(archiveTab){archiveTab.hidden=false;archiveTab.removeAttribute('aria-selected');archiveTab.tabIndex=0;}
   if(['external','internal'].includes(value))previousLane=value;
   back.textContent='Back to '+(previousLane==='external'?'Customer work':'Internal work');
-  if(root.CustomEvent&&doc.dispatchEvent)doc.dispatchEvent(new root.CustomEvent('workbench-view-change',{detail:{lane:value}}));
+  if(root.CustomEvent&&doc.dispatchEvent)doc.dispatchEvent(new root.CustomEvent('workbench-view-change',{detail:{lane:value,section}}));
  }
  function updateArchive({items=0,deleted=0}){
   for(const button of doc.querySelectorAll('[data-open-archive]')){
@@ -83,9 +91,10 @@ function install({document:doc,select}){
   const current=event.target.closest?.('[role="tab"]');if(!current)return;
   event.preventDefault();event.stopImmediatePropagation();
   const i=primaryLanes.indexOf(current.dataset.lane),next=event.key==='Home'?0:event.key==='End'?primaryLanes.length-1:(i+(event.key==='ArrowRight'?1:primaryLanes.length-1))%primaryLanes.length;
-  select(primaryLanes[next]);byId('tab-'+primaryLanes[next]).focus();
+  const target=primaryLanes[next];
+  select(target==='coaching'?'insights':target);byId('tab-'+target).focus();
  },true);
  const api={resolve,sync,primaryLanes,updateArchive};root.WorkbenchNavigation.current=api;return api;
 }
-root.WorkbenchNavigation={install,resolve,primaryLanes};if(typeof module!=='undefined')module.exports=root.WorkbenchNavigation;
+root.WorkbenchNavigation={install,resolve,primaryLanes,contributorTabs};if(typeof module!=='undefined')module.exports=root.WorkbenchNavigation;
 })(typeof globalThis!=='undefined'?globalThis:this);

@@ -33,6 +33,27 @@ def receipt(at, status, close):
 
 
 class ContributorTests(unittest.TestCase):
+    def test_first_review_covers_all_reports_and_preserves_a_verified_lane(self):
+        scope={**SCOPE,'members':[{'id':f'report-{i}'} for i in range(8)]}
+        planned=profile.initial_checks(scope,{},at=NOW)
+        self.assertEqual(len(planned),8)
+        self.assertTrue(all(row['lanes']==list(profile.INITIAL_LANES) for row in planned))
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/'profiles.json'
+            baseline={
+                'pipeline':{'state':'verified','checked_at':NOW.isoformat(),'source_url':DEAL},
+                'one_on_ones':{'state':'unavailable','checked_at':NOW.isoformat(),'reason':'Calendar scope is disabled.'},
+                'goals':{'state':'partial','checked_at':NOW.isoformat(),'reason':'One source remains unchecked.'},
+                'hex_scorecard':{'state':'verified','checked_at':NOW.isoformat()},
+            }
+            saved=profile.merge_packet(path,scope,packet({'report-0':{'initial_review':baseline}}),at=NOW)
+            pending=profile.initial_checks(scope,saved,at=NOW)
+            self.assertEqual(pending[0]['lanes'],['hex_scorecard','hex_capacity','call_highlights','goals'])
+            self.assertEqual(pending[1:],planned[1:])
+            stale={**baseline['pipeline'],'state':'partial','reason':'Older source','checked_at':date_offset(-1)}
+            saved=profile.merge_packet(path,scope,packet({'report-0':{'initial_review':{'pipeline':stale}}}),at=NOW)
+            self.assertEqual(saved['people']['report-0']['initial_review']['pipeline']['state'],'verified')
+
     def test_shared_profile_matches_own_identity_and_filters_private_evidence(self):
         event={'id':'meeting-1','starts_at':date_offset(-4),'ends_at':date_offset(-3),
                'status':'confirmed','observed_at':date_offset(-2),'verified':True,

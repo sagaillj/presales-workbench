@@ -14,6 +14,7 @@ PHASES = {'Weekly portfolio', '1:1 prep'}
 STATUSES = {'Active', 'Tracking'}
 PACKET_LIMIT = 8_000_000
 EVIDENCE_GROUPS = {'goals','priorities','watchpoints','feedback'}
+INITIAL_LANES = ('hex_scorecard', 'hex_capacity', 'one_on_ones', 'pipeline', 'call_highlights', 'goals')
 
 
 def now_at(at=None):
@@ -26,6 +27,20 @@ def local_day(value, zone):
 
 def week_of(day):
     return day-timedelta(days=day.weekday())
+
+
+def initial_checks(scope, packet, at=None):
+    """Plan the missing baseline lanes for every current direct report."""
+    now=now_at(at)
+    people=obj(packet.get('people')) if safe_packet(packet,scope,now) else {}
+    checks=[]
+    for member in scope['members']:
+        baseline=obj(obj(people.get(member['id'])).get('initial_review'))
+        pending=[lane for lane in INITIAL_LANES
+                 if obj(baseline.get(lane)).get('state') not in ('verified','unavailable')]
+        if pending:
+            checks.append({'member':member['id'],'lanes':pending})
+    return checks
 
 
 def plan(scope, packet, forthcoming, at=None, zone='America/New_York'):
@@ -173,6 +188,24 @@ def own_shared_profile(folder, identity, *, at=None):
            'members':[{'id':member,'name':name or clip(packet.get('contributor_name'),120)}]}
     profile=shared_profile(scope,member,packet,packet,at=at)
     return {**header,**profile,'manager':profile.get('manager') or header.get('manager')}
+
+
+def own_profile_metrics(snapshot, capacity=None):
+    """Project the individual's own saved Hex evidence into the shared profile format."""
+    history=obj(obj(snapshot.get('scorecard_history')).get('months'))
+    current=obj(obj(snapshot.get('metrics')).get('revenue'))
+    if current.get('month'):
+        history={**history,current['month']:current}
+    scores=[]
+    for period, row in sorted(history.items(),reverse=True):
+        if not isinstance(row,dict) or not re.fullmatch(r'\d{4}-\d{2}',period):
+            continue
+        link=source(row.get('source'),('hex.tech','hex.site'))
+        if link:
+            scores.append({'period':period,'source_url':link,'mrr_actual':row.get('actual_display') or row.get('actual'),
+                           'currency':row.get('currency'),'led':row.get('led_wins'),'assisted':row.get('assisted_wins')})
+    cap=obj(capacity)
+    return {'scorecards':scores,'capacity':cap or None,'capacity_history':[]}
 
 
 def pipeline(values, now, preview):
@@ -325,6 +358,24 @@ def merge_packet(path, scope, incoming, *, at=None):
                 if states:
                     saved_weeks[week]=states
             prior['weeks']=dict(sorted(saved_weeks.items(),reverse=True)[:16])
+            baseline=obj(prior.get('initial_review'))
+            for lane, row in obj(update.get('initial_review')).items():
+                if lane not in INITIAL_LANES or not isinstance(row,dict):
+                    continue
+                checked=moment(row.get('checked_at'))
+                state=row.get('state')
+                link=source(row.get('source_url'),('hex.tech','hex.site','hubspot.com','google.com','slack.com',
+                                                  'gong.io','zoom.us','wisprflow.ai'))
+                reason=clip(row.get('reason'),350)
+                if (not checked or checked>now or state not in ('verified','partial','unavailable')
+                        or state=='verified' and not link or state!='verified' and not reason):
+                    continue
+                previous=moment(obj(baseline.get(lane)).get('checked_at'))
+                if not previous or checked>previous:
+                    baseline[lane]={'state':state,'checked_at':checked.isoformat(),
+                                    **({'source_url':link} if link else {}),**({'reason':reason} if reason else {})}
+            if baseline:
+                prior['initial_review']=baseline
             people[ident]=prior
         result={'owner_email':scope['email'],'verified':True,'observed_at':now.isoformat(),'people':people}
         path.parent.mkdir(parents=True,exist_ok=True)

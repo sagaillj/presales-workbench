@@ -21,7 +21,8 @@ AUTHOR = re.compile(r'^From: ([^\n]+?)\s*\(ID: ([UW][A-Z0-9]+)\)\s*$', re.M)
 STAMP = re.compile(r'^Message_ts: ([0-9]{10}\.[0-9]{6})\s*$', re.M)
 LINK = re.compile(r'^Permalink: \[link\]\((https://[^\s)]+)\)\s*$', re.M)
 CURSOR = re.compile(r'cursor `([A-Za-z0-9+/=_-]+)`')
-REQUEST = re.compile(r'(?i)^(?:(?:hi|hey)\b[^.!?\n]{0,35}[,:]\s*)?(?:please\s+|(?:can|could|would) you\s+)(?:check|confirm|review|verify|share|send|look|help|update|prepare|schedule|book|investigate|find|follow up)\b')
+REQUEST = re.compile(r'(?i)^(?:(?:hi|hey)\b[^.!?\n]{0,35}[,:]\s*)?(?:please\s+|(?:can|could|would) you\s+)(?:check|confirm|review|verify|validate|share|send|look|help|update|prepare|schedule|book|investigate|find|follow up)\b')
+VALIDATION_HELP = re.compile(r'(?i)^(?:we|i) (?:(?:may|might) )?need (?:your )?help (?:reviewing|checking|validating|verifying)\b')
 MODEL_OPTIONS = ('--disable', 'shell_tool', '--disable', 'computer_use', '--disable', 'plugins',
                  '--disable', 'remote_plugin', '-c', 'web_search="disabled"', '-c',
                  'agents.enabled=false', '-c', 'mcp_servers.codex_apps={command="/usr/bin/false",enabled=false}',
@@ -71,7 +72,8 @@ def parse_results(content, start, end):
         direct = channel[1].startswith('D') or bool(re.search(r'^Channel:\s*(?:Direct Message|DM with)\b', fields, re.M | re.I))
         rows[ident] = {'key': ident, 'channel': channel[1], 'author_id': author[2],
                        'at': when.isoformat(), 'source_url': link[1], 'text': excerpt[:650],
-                       'direct': direct, 'clipped': len(excerpt) > 650 or excerpt.endswith(('…', '...')),
+                       'direct': direct, 'group_dm': bool(re.search(r'^Channel:\s*Group DM\b', fields, re.M | re.I)),
+                       'clipped': len(excerpt) > 650 or excerpt.endswith(('…', '...')),
                        'version': version}
     empty = '\nNo results found.\n' in content
     return rows, (empty or bool(headings) and parsed == len(headings))
@@ -117,8 +119,14 @@ def discover(client, thread, owner, start, end, *, deal_channels=(), pages=1):
 
 
 def eligible_preview(row, route, owner):
-    return (route == 'candidate' and row['direct'] and not row['clipped']
-            and row['author_id'] != owner and bool(REQUEST.match(row['text'])))
+    if row['clipped'] or row['author_id'] == owner:
+        return False
+    if row['direct']:
+        return route == 'candidate' and bool(REQUEST.match(row['text']))
+    if not row.get('group_dm') or route not in {'review', 'candidate'}:
+        return False
+    addressed = re.match(rf'^<@{re.escape(owner)}(?:\|[^>\n]+)?>[,:]?\s+(.+)', row['text'], re.S)
+    return bool(addressed and (REQUEST.match(addressed[1]) or VALIDATION_HELP.match(addressed[1])))
 
 
 def mapped_channels(folder, path=None):

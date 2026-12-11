@@ -6,6 +6,8 @@ and the first bounded orientation; follow docs/SCHEDULING.md.
 
 ## Prompt
 
+When a sales rep hands off several distinct customer requirements or product questions for a scoped deal, follow docs/CUSTOMER-REQUIREMENTS.md. Reuse the current thread and artifact, verify any authorized Sheets save and leave a single Customer Work review card and unsent reply.
+
 At daily entry, apply the read limits and trace in docs/REVIEW-TIMEOUTS.md using the existing run ID. Keep the target at 10 minutes and stop admitting work at the 30-minute deadline.
 
 If `daily-start` reports that a daily review is already active in this workspace,
@@ -73,6 +75,11 @@ or advances a full-source checkpoint. Do not hand-edit generated projections.
 Review relevant voice notes as required by docs/SLACK-READ-PLAN.md. Use the
 native transcript, or transcribe audio using an approved available path.
 Capture concrete user commitments with exact evidence; preserve unread state.
+
+Only create or carry an SE deal or quote approval task when the exact deal's
+current CRM Solutions Engineer owner is the Workbench user. Keep unverified and
+other-owned approvals in source history, including addressed bot notices and
+shared approval queues.
 
 Demo prep: follow docs/DEMO-PREP.md and docs/DEMO-BUILD.md. Recheck the
 current rep, role, meeting and latest answers. An upcoming customer invite
@@ -146,6 +153,8 @@ Reuse a prior semantic decision only when verified current source, thread, owner
 When the verified user is a manager and opted into scoped leadership reads, refresh the next-day 1:1 packet, team reminders, and directly relevant opportunities described in docs/LEADERSHIP-PILOT.md. Reuse unchanged evidence and keep private notes in that manager’s local workspace.
 
 For a verified Manager Edition with approved read scope, prepare due weekly portfolio or next-day 1:1 evidence in [Manager review](../docs/MANAGER-REVIEW.md). Reuse the existing nightly run and current roster.
+
+For a verified manager, run `python3 workbench.py manager-profile-plan` at entry. On the first approved review, process the baseline lanes in `initial_checks` across every current direct report, including reports without an upcoming 1:1. Follow the first-review contract in [Contributor profiles](../docs/CONTRIBUTOR-PROFILES.md). Save exact outcomes, carry partial work forward, and preserve the usual weekly and next-day cadence afterward.
 
 
 For an original monitoring-only handoff, follow the administrative-assignment

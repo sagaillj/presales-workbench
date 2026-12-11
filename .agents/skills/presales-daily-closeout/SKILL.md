@@ -11,6 +11,8 @@ Check workspace/profile.json preferences.modules before running this workflow. R
 
 After native CALL saves and exact readback, refresh counters from the complete current-user/month inventory using ../../../app/call_metrics.py and CALL-HYGIENE.md. Include valid native internal partner types in the internal family, keep builds separate and blank/unknown types unclassified. Counts never imply attendance or scorecard credit.
 
+For a scoped handoff of several customer requirements or product questions from the sales rep, follow ../../../docs/CUSTOMER-REQUIREMENTS.md for the verified artifact and the unsent review card.
+
 When presenting an action, follow ../../../docs/ACTION-CARDS.md: question/request first, short recommended answer, optional context and unsent replies. Preserve settled decisions and user progress.
 
 Daily local software updates: follow docs/UPGRADING.md (skills: ../../../docs/UPGRADING.md). Accepted Workbench terms authorize automatic updates during this existing daily review, without normal per-version approval. Run scripts/check_updates.py during the existing daily review and complete its verified download, stop-only-this-app, install-staged, restart and readback workflow in the same run. Preserve disabled checks, local changes and all private workspace data. Keep genuine conflicts, unmanaged installs and actual preview-review holds in Settings diagnostics; continue the business review. This local software-update preference grants no source access, sends or CRM/calendar actions and creates no new schedule.

@@ -255,6 +255,30 @@ def meeting_task(record, now, crops=None):
     }
 
 
+def refresh_availability(folder, ident, revision, availability, profile):
+    now = datetime.now(timezone.utc)
+    organizer = organizer_email(profile)
+    with edit_lock(folder, '.internal-introductions.lock'):
+        path = Path(folder) / FILE
+        ledger = read(path, {'items': {}})
+        item = ledger['items'].get(ident)
+        if not item or item.get('status') != 'open' or item.get('organizer') != organizer:
+            raise ValueError('This introduction is no longer open.')
+        current = meeting_task(item, now)['delegation_form']
+        if current['revision'] != revision:
+            raise ValueError('This card changed while checking. Refresh it again.')
+        verified = normalized_availability(availability, item.get('email'), organizer)
+        previous = item.get('availability') or {}
+        if previous and timestamp(previous['checked_at']) > timestamp(verified['checked_at']):
+            raise ValueError('A newer calendar check is already saved.')
+        item['availability'] = verified
+        item['availability_blocker'] = None
+        crops = read(Path(folder) / 'intro-calendar-crops/index.json', {})
+        form = meeting_task(item, now, crops)['delegation_form']
+        save(path, ledger)
+        return form
+
+
 def valid_crop_name(name):
     return isinstance(name, str) and re.fullmatch(r'[a-z0-9-]{6,60}\.jpg', name)
 

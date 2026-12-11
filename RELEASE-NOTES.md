@@ -1,6 +1,6 @@
-# Workbench v0.17.0
+# Workbench v0.17.1
 
-- Run the daily review from the icon above Settings. My profile brings Coaching, Metrics, and Workbench Usage together. Manager Edition shows direct reports and combines team iMRR and goal attainment in the header.
-- Your day shows the date and opens linked Zoom meetings, deal records, and shared 1:1 notes when verified.
-- Edit email drafts and open them in Gmail. Electron docks Codex beside the work and can refresh a single card from supported linked sources.
-- Do this for me starts immediately when the verified runner is available. Activity shows pending, running, and verified completion. A task returns to the work list when execution stops with a known blocker.
+- Contributor profiles open on Metrics, with Pipeline, Highlights and 1:1 beside it. Personal profiles show supplemental metrics when the main header already covers the selected month. Managers see the direct report’s full scorecard with unavailable source values identified.
+- My Profile now holds Settings, Out of Office and two arrows to cycle the banner. The manager roster combines the scorecard and capacity in one table, and direct-report cards offer verified Slack DM shortcuts.
+- Electron keeps the Codex and schedule trays at the edges in both editions. Refreshing an introduction checks the two calendars inline and keeps unsent edits.
+- The daily review can consolidate qualifying sales handoffs into a requirements worksheet and a Customer Work review card when the user has authorized the document write.

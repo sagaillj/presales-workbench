@@ -521,7 +521,7 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
         if (route in {'/manager','/api/edition','/api/my-profile'} or route.startswith('/api/leadership')) and self.headers.get('Host') not in {f'127.0.0.1:{port}',f'localhost:{port}'}:
             return self.send(403,{'error':'Local host required'})
         if route=='/api/my-profile':
-            from contributor_profile import own_shared_profile
+            from contributor_profile import own_profile_metrics, own_shared_profile
             store=self.selected_store()
             if store.mode!='personal':
                 return self.send(200,None)
@@ -529,6 +529,9 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             result=own_shared_profile(store.folder,profile.get('identity') or {})
             if result and not result.get('manager'):
                 result['manager']=(profile.get('organization',{}).get('manager') or {}).get('name')
+            if result:
+                snapshot=read_json(store.state_path,{}).get('snapshot') or {}
+                result['metrics']=own_profile_metrics(snapshot)
             return self.send(200,result)
         if route=='/api/edition':
             return self.send(200,self.edition() if self.selected_store().mode=='personal' else
@@ -708,6 +711,9 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
         files['/branding/openai-blossom-white.svg']=('app/branding/openai-blossom-white.svg','image/svg+xml')
         files['/branding/gong-icon.png']=('app/branding/gong-icon.png','image/png')
         files['/branding/lexend-deca.ttf']=('app/branding/lexend-deca.ttf','font/ttf')
+        for scene in ('shore','forest','lake'):
+            asset=f'/branding/workbench-profile-{scene}.jpg'
+            files[asset]=('app'+asset,'image/jpeg')
         if route in files:
             file,mime=files[route]
             body=(self.server.store.root/file).read_bytes()
@@ -730,6 +736,15 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             store=self.selected_store();usage_config=read_json(store.root/'app/usage-collector.json',{})
             if store.mode=='personal' and usage_reporting.configured(usage_config) and route not in {'/api/adoption-reporting','/api/usage-reporting','/api/local-changes'}:
                 usage_reporting.require_acceptance(store.folder,usage_config,named=True)
+            if route=='/api/intro-refresh':
+                origin=self.headers.get('Origin')
+                if store.mode!='personal' or origin not in allowed or self.headers.get('Host')!=origin.removeprefix('http://'):
+                    return self.send(403,{'error':'Personal Workbench origin required'})
+                if set(body)!={'task_id','revision','availability'} or not all(isinstance(body[k],str) for k in ('task_id','revision')) or not isinstance(body['availability'],dict):
+                    raise ValueError('Use the card’s current calendar request.')
+                profile=read_json(store.profile_path,store.profile)
+                form=workbench_intros.refresh_availability(store.folder,body['task_id'],body['revision'],body['availability'],profile)
+                return self.send(200,{'form':form})
             if route=='/api/out-of-office':
                 origin=self.headers.get('Origin')
                 if origin not in allowed or self.headers.get('Host')!=origin.removeprefix('http://'):
@@ -841,8 +856,8 @@ def main():
     commands.add_parser('doctor')
     commands.add_parser('setup-status')
     commands.add_parser('manager-review-window',help='Print the current and next coaching windows')
-    plan_manager=commands.add_parser('manager-profile-plan',help='Plan weekly direct-report checks')
-    plan_manager.add_argument('meetings',help='Local JSON receipt with verified upcoming Calendar occurrences')
+    plan_manager=commands.add_parser('manager-profile-plan',help='Plan initial and weekly direct-report checks')
+    plan_manager.add_argument('meetings',nargs='?',help='Verified upcoming Calendar occurrences for weekly and 1:1 checks')
     intake_actions=commands.add_parser('one-on-one-task-import',help='Create ordinary tasks from verified commitments for this owner')
     intake_actions.add_argument('packet',help='Verified 1:1 commitment packet for the assignee')
     import_manager=commands.add_parser('manager-profile-import',help='Merge verified receipts into local contributor history')
@@ -894,7 +909,7 @@ def main():
         return
     if args.command in {'manager-profile-plan','manager-profile-import'}:
         from leadership_pilot import Leadership
-        from contributor_profile import PACKET_LIMIT,merge_packet,plan
+        from contributor_profile import PACKET_LIMIT,initial_checks,merge_packet,plan
         from manager_continuity import read as bounded_read
         pilot=Leadership(ROOT,allow_sample=False)
         scope=pilot.scope()
@@ -921,11 +936,14 @@ def main():
             return
         profile=read_json(ROOT/'workspace/profile.json',{})
         zone=profile.get('leadership',{}).get('timezone') or profile.get('organization',{}).get('timezone') or 'America/New_York'
-        payload=bounded_read(Path(args.meetings))
-        if payload.get('owner_email')!=scope['email'] or payload.get('verified') is not True:
-            raise SystemExit('Use verified Calendar occurrences for this manager.')
         current=bounded_read(pilot.profile_path(),max_size=PACKET_LIMIT)
-        print(json.dumps({'checks':plan(scope,current,payload.get('meetings'),zone=zone)}))
+        weekly=[]
+        if args.meetings:
+            payload=bounded_read(Path(args.meetings))
+            if payload.get('owner_email')!=scope['email'] or payload.get('verified') is not True:
+                raise SystemExit('Use verified Calendar occurrences for this manager.')
+            weekly=plan(scope,current,payload.get('meetings'),zone=zone)
+        print(json.dumps({'initial_checks':initial_checks(scope,current),'checks':weekly}))
         return
     if args.command=='manager-review-window':
         from manager_review import window

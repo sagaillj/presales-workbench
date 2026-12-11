@@ -3,10 +3,17 @@
 const {ipcRenderer} = require('electron');
 const DEAL = /^https:\/\/app\.hubspot\.com\/contacts\/53\/record\/0-3\/(\d{1,22})\/?$/;
 let current;
+let dockToggle;
 let view;
 const drafts = new Map();
-const draftKey = selection => selection ? (selection.refresh?'refresh:'+selection.task:selection.deal||selection.task) + ':' + (selection.provider || 'codex') : '';
+const currentWorkspace = () => ({
+  scope:'workspace',
+  route:location.pathname === '/manager' ? location.pathname + location.search : '/'
+});
+const draftKey = selection => selection ? (selection.route||selection.deal||selection.task) + ':' + (selection.provider || 'codex') : '';
 const codexGlyph='<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path fill="#6e63ee" d="M12 2.5c3.2 0 5.5 1.7 6.4 4.1 2.1.6 3.6 2.5 3.6 4.8 0 2.2-1.2 4-3.2 4.8-.6 2.9-3.1 5.2-6.7 5.2-3.4 0-5.9-1.8-6.8-4.5A5.4 5.4 0 0 1 2 12c0-2.5 1.4-4.6 3.8-5.3 1-2.6 3.1-4.2 6.2-4.2Z"/><path d="m7.2 9.8 2.8 2.5-2.8 2.5m5.3 0h3.9" fill="none" stroke="#fff" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const trayGlyph = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="3" width="16" height="14" rx="2"/><path d="M12 3v14M14 7h2M14 10h2"/></svg>';
+let dismissNarrowDay;
 const refreshGlyph='<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.5 6.4a6.3 6.3 0 1 0 .6 6m.2-9v4.3h-4.3"/></svg>';
 const starterQuestions = [
   ['What’s next?', 'What’s the next action on this deal, who owns it, and what saved evidence supports it?'],
@@ -80,6 +87,7 @@ function renderHistory(messages) {
 }
 function mountDialog() {
   const sheet = element('dialog', null, 'wb-ask-sheet');
+  sheet.id = 'workbench-ask-sidebar';
   sheet.setAttribute('aria-labelledby', 'wb-ask-title');
   const title = element('h2', 'Ask Codex');
   title.id = 'wb-ask-title';
@@ -144,10 +152,12 @@ function mountDialog() {
   });
   sheet.append(header, history, composer);
   sheet.addEventListener('close', () => {
+    if (sheet.open) return;
     // Workbench pauses refreshes for edited textareas in its document.
     // The chat already retains its own draft, so leave no hidden edit behind.
     input.value = '';
     delete document.body.dataset.workbenchAskOpen;
+    syncDockToggle();
   });
   sheet.addEventListener('keydown',event=>{if(event.key==='Escape'){event.stopPropagation();sheet.close();}});
   document.body.append(sheet);
@@ -164,8 +174,71 @@ function working(busy) {
   updateSuggestions();
 }
 function showPanel(){
+  dismissNarrowDay?.();
   if(!view.sheet.open)view.sheet.show();
   document.body.dataset.workbenchAskOpen='true';
+  syncDockToggle();
+}
+function syncDockToggle() {
+  const open = view?.sheet.open === true;
+  dockToggle?.setAttribute('aria-expanded', String(open));
+  dockToggle?.setAttribute('aria-label', (open ? 'Close' : 'Open') + ' Codex sidebar');
+}
+function mountSidebarControls() {
+  const workspace = document.querySelector('.workspace');
+  const managerSchedule = document.getElementById('manager-schedule');
+  const header = document.querySelector('.compact-header');
+  const dayToggle = document.getElementById('sidebar-toggle');
+  const utility = dayToggle?.closest('.screen-utility');
+  if (!header || !dayToggle || !utility) return;
+  document.body.classList.add('wb-desktop-dock');
+  utility.classList.add('wb-desktop-utility');
+  const left = element('nav', null, 'screen-utility wb-sidebar-controls');
+  left.setAttribute('aria-label', 'Left tray');
+  const right = element('nav', null, 'screen-utility wb-sidebar-controls wb-sidebar-controls-right');
+  right.setAttribute('aria-label', 'Right tray');
+  dayToggle.innerHTML = trayGlyph;
+  dockToggle = button('', 'sidebar-toggle');
+  dockToggle.innerHTML = trayGlyph;
+  dockToggle.title = 'Codex sidebar';
+  dockToggle.setAttribute('aria-controls', 'workbench-ask-sidebar');
+  view ||= mountDialog();
+  working(true);
+  view.stop.hidden = true;
+  syncDockToggle();
+  dockToggle.addEventListener('click', () => {
+    if (view.sheet.open) {
+      view.sheet.close();
+      return;
+    }
+    const workspace = currentWorkspace();
+    if (!current || (current.scope === 'workspace' && workspace.route !== current.route)) {
+      void open(workspace);
+      return;
+    }
+    view.input.value = drafts.get(draftKey(current)) || '';
+    updateSuggestions();
+    showPanel();
+  });
+  left.append(dockToggle);
+  right.append(dayToggle);
+  document.body.append(left, right);
+  const fitLeft = () => document.body.style.setProperty('--wb-workbench-left', header.getBoundingClientRect().left + 'px');
+  fitLeft();
+  new ResizeObserver(fitLeft).observe(header);
+  window.addEventListener('resize', fitLeft);
+  const narrow = matchMedia('(max-width:600px)');
+  dismissNarrowDay = () => {
+    if (narrow.matches && workspace?.dataset.sidebar === 'open') dayToggle.click();
+    if (narrow.matches && managerSchedule?.open) managerSchedule.close();
+  };
+  narrow.addEventListener('change', () => { if (view.sheet.open) dismissNarrowDay(); });
+  if (workspace) new MutationObserver(() => {
+    if (narrow.matches && workspace.dataset.sidebar === 'open' && view.sheet.open) view.sheet.close();
+  }).observe(workspace, {attributes:true, attributeFilter:['data-sidebar']});
+  if (managerSchedule) new MutationObserver(() => {
+    if (narrow.matches && managerSchedule.open && view.sheet.open) view.sheet.close();
+  }).observe(managerSchedule,{attributes:true,attributeFilter:['open']});
 }
 async function open(selection) {
   view ||= mountDialog();
@@ -176,10 +249,12 @@ async function open(selection) {
   current = selection;
   const label = selection.provider === 'claude' ? 'Claude' : 'Codex';
   view.provider.value = selection.provider === 'claude' ? 'claude' : 'codex';
-  view.title.textContent = selection.refresh?'Refresh card context':'Ask '+label;
+  view.title.textContent = 'Ask '+label;
   view.send.textContent='Ask '+label;
   view.input.setAttribute('aria-label', 'Question for ' + label);
-  view.deal.textContent = 'Saved deal evidence';
+  view.deal.textContent = 'Saved Workbench evidence';
+  view.input.placeholder = selection.scope === 'workspace' ? 'What needs my attention?' : 'What changed on this card?';
+  view.suggestions.toggleAttribute('data-workspace', selection.scope === 'workspace');
   view.status.textContent = 'Opening conversation…';
   view.input.value = drafts.get(draftKey(selection)) || '';
   view.history.replaceChildren();
@@ -198,7 +273,7 @@ async function open(selection) {
     view.claude.textContent = result.value.claude.available ? 'Claude Code' : 'Claude Code · Sign-in needed';
     view.provider.title = result.value.claude.reason || '';
     view.deal.textContent = result.value.title;
-    view.status.textContent = selection.refresh?'Checks linked sources for this card':'Uses saved Workbench evidence';
+    view.status.textContent = 'Uses saved Workbench evidence';
     working(false);
     if (view.sheet.open) view.input.focus();
     return true;
@@ -208,6 +283,10 @@ async function submit(event) {
   event.preventDefault();
   const prompt = view.input.value.trim();
   if (!prompt || view.send.disabled || !current) return;
+  if (current.scope === 'workspace' && currentWorkspace().route !== current.route) {
+    void open(currentWorkspace());
+    return;
+  }
   const label = current.provider === 'claude' ? 'Claude' : 'Codex';
   const selected = current;
   const userMessage = message('user', prompt).entry;
@@ -258,16 +337,48 @@ function addCardActions() {
     });
     const refresh=button('','quiet-button wb-refresh-card');
     refresh.innerHTML=refreshGlyph;refresh.title='Refresh this card';refresh.setAttribute('aria-label','Refresh this card');
-    refresh.addEventListener('click',async event=>{
-      if(!event.isTrusted)return;
-      if(await open({...selection(),deal:null,refresh:true})){
-        view.input.value='Refresh only this card. State what changed, what still needs my attention, and whether a saved meeting time is still free if you could verify it. Report any source you could not verify. Cite every verified change. Keep it brief.';
-        view.input.form.requestSubmit();
-      }
-    });
     const cluster=element('span',null,'wb-card-codex-tools');cluster.append(refresh,control);
     const context = footer.querySelector(':scope > .work-card-primary');
     footer.insertBefore(cluster, context || null);
+    const feedback = element('div',null,'wb-card-refresh-status');
+    feedback.setAttribute('role','status');
+    feedback.hidden = true;
+    footer.before(feedback);
+    refresh.addEventListener('click',async event=>{
+      if(!event.isTrusted || refresh.disabled)return;
+      refresh.disabled = true;
+      refresh.setAttribute('aria-label','Refreshing this card');
+      card.dataset.cardRefreshing = 'true';
+      feedback.hidden = false;
+      feedback.textContent = 'Checking this card…';
+      try {
+        const result = await invoke('refresh', card.dataset.taskCard);
+        if(result.error)throw new Error(result.error);
+        const {form,message,sources} = result.value;
+        if(form)card.dispatchEvent(new CustomEvent('workbench-introduction-refreshed',{
+          bubbles:true,detail:JSON.stringify(form)
+        }));
+        feedback.textContent = message;
+        if(sources?.length){
+          const details = element('details',null,'wb-card-refresh-sources');
+          details.append(element('summary','Checked sources'));
+          for(const source of sources){
+            const link = element('a',source.label);
+            link.href = source.url;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            details.append(link,element('p',source.excerpt));
+          }
+          feedback.append(details);
+        }
+      } catch(problem) {
+        feedback.textContent = problem.message || 'This card could not be refreshed.';
+      } finally {
+        delete card.dataset.cardRefreshing;
+        refresh.setAttribute('aria-label','Refresh this card');
+        refresh.disabled = false;
+      }
+    });
     if (deals.size===1&&process.argv.includes('--workbench-luther-preview')) {
       const luther = button('Luther', 'quiet-button wb-luther-card');
       luther.title = 'Open the Luther call window with this deal’s context';
@@ -278,12 +389,12 @@ function addCardActions() {
 }
 
 window.addEventListener('DOMContentLoaded', () => {
-  if (window !== window.top || location.pathname !== '/' ||
+  if (window !== window.top || !['/','/manager'].includes(location.pathname) ||
       !/^http:\/\/127\.0\.0\.1:(8771|8781)$/.test(location.origin)) return;
   const sections=['external-work','internal-work'].map(id=>document.getElementById(id)).filter(Boolean);
-  if (!sections.length) return;
+  mountSidebarControls();
   window.addEventListener('keydown', event => {
-    if (process.argv.includes('--workbench-luther-preview') && event.isTrusted &&
+    if (location.pathname === '/' && process.argv.includes('--workbench-luther-preview') && event.isTrusted &&
         !event.repeat && event.shiftKey && (event.metaKey || event.ctrlKey) && event.code === 'KeyL') {
       event.preventDefault();
       void showLuther(null);

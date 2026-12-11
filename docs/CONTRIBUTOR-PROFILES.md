@@ -16,6 +16,27 @@ with the contributor packet fields below, exact `contributor_email`,
 `coaching_reviews`. Keep only that person's shared evidence in this file.
 Workbench reads it locally and matches it to the verified workspace email.
 
+## First approved manager review
+
+Verify the manager's current direct-report roster and approved source scope, then
+run `python3 workbench.py manager-profile-plan`. Work through `initial_checks`
+for every listed report, even without a next-day 1:1. Batch the official Hex
+scorecard and capacity reads for the team. For each report, establish the current
+open-deal baseline, the last seven days of call evidence, the latest verified
+1:1 and outstanding commitments, and the latest authorized QCI or competency
+goals. Use the existing source packet formats and save them to the local manager
+workspace. Schedule records alone do not prove attendance.
+
+Record outcomes in each person's `initial_review` map with keys `hex_scorecard`,
+`hex_capacity`, `one_on_ones`, `pipeline`, `call_highlights`, and `goals`.
+Each row needs an aware `checked_at` and `state`. Use `verified` with an exact
+`source_url` after saving and checking the data. Use `unavailable` with a precise
+`reason` for a verified access or scope gap. Use `partial` with a `reason`
+when the review can still finish within the existing approved cadence.
+Reopen partial lanes during the existing review rather than rerunning the full
+baseline. Newly verified direct reports get their own baseline. Keep the packets
+private and retain existing history, source limits, and consent.
+
 ## Existing evening review
 
 1. Match exact participants and current, confirmed Calendar occurrences for

@@ -1,7 +1,7 @@
 'use strict';
 
 const CRM = 'https://app.hubspot.com/contacts/53/record/0-3/';
-const hosts = ['hubspot.com', 'slack.com', 'google.com', 'gong.io'];
+const hosts = ['hubspot.com', 'slack.com', 'google.com', 'gong.io', 'hex.tech', 'hex.site'];
 const clip = (value, length) => typeof value === 'string' ? value.trim().slice(0, length) : '';
 const rows = value => Array.isArray(value) ? value.filter(row => row && typeof row === 'object') : [];
 
@@ -72,7 +72,36 @@ function cardRefreshEvidence(state, taskId) {
   const context = {deal:null,title,sources,excerpt};
   return {context,deal,portal,urls,gmailThread:draft.latest_thread_id || draft.delivery?.gmail_thread_id,
     calendarOptions:rows(slots?.options || task.schedule_options || task.scheduling?.options || task.meeting_options),
-    calendarAttendee:form?.email || task.scheduling?.email || task.attendee_email};
+    calendarAttendee:form?.email || task.scheduling?.email || task.attendee_email,
+    introductionRevision: taskId.startsWith('intro:')?form?.revision:null};
+}
+
+function workspaceEvidence(state, kind) {
+  const sources=[];
+  const add=(url,label,text,asOf)=>{
+    const verified=sourceURL(url);
+    if(verified&&text&&!sources.some(row=>row.url===verified))sources.push({url:verified,label,excerpt:clip(text,900),asOf});
+  };
+  if(kind==='contributor'){
+    const name=clip(state.person?.name,120);
+    if(!name)throw Error('This contributor profile is unavailable.');
+    const score=state.metrics?.scorecards?.[0];
+    if(score)add(score.source_url,'Verified Hex scorecard',JSON.stringify({period:score.period,mrr:score.mrr_actual,led:score.led,assisted:score.assisted}),score.observed_at);
+    const capacity=state.metrics?.capacity;
+    if(capacity)add(capacity.source_url,'Verified Hex capacity',JSON.stringify({value:capacity.capacity_t30,worked:capacity.worked_t30,benchmark:capacity.benchmark}),capacity.observed_on);
+    for(const row of rows(state.pipeline?.deals).slice(0,5))add(row.url,'Saved pipeline',`${row.name} · ${row.status}`);
+    for(const row of rows(state.shared_profile?.history).slice(0,2))add(row.summary_url,'Shared one-on-one summary',row.summary,row.at);
+    return {title:name+' · Workbench',deal:null,sources,excerpt:clip(state.person.role,160)};
+  }
+  if(kind==='manager'){
+    if(!['verified','preview'].includes(state.mode))throw Error('Open a verified manager workspace to ask Codex.');
+    add(state.metrics?.source_url,'Verified team Hex scorecard',JSON.stringify(state.metrics?.header||{}),state.metrics?.observed_at);
+    for(const row of rows(state.deals).slice(0,6))add(row.source_url||row.deal_url,'Saved team work',[row.title||row.deal_name,row.action].filter(Boolean).join('\n'));
+    return {title:clip(state.profile?.name,120)||'Teamwork',deal:null,sources,excerpt:clip(state.team,220)};
+  }
+  const items=[...rows(state.morning_plan?.priorities),...rows(state.morning_plan?.internal)].slice(0,8);
+  for(const row of items)add(row.source_url||row.deal_url,'Saved work card',[row.title,row.short_action||row.action].filter(Boolean).join('\n'),row.source_at);
+  return {title:'My Workbench',deal:null,sources,excerpt:items.map(row=>clip(row.title,140)).filter(Boolean).join('\n')};
 }
 
 function promptFor(question, packet) {
@@ -100,4 +129,4 @@ function referencedSources(text, packet) {
     .map(({id, label, url, asOf}) => ({id, label, url, asOf}));
 }
 
-module.exports = {getDealEvidence, cardRefreshEvidence, assignSourceIds, promptFor, referencedSources, sourceURL};
+module.exports = {getDealEvidence, cardRefreshEvidence, workspaceEvidence, assignSourceIds, promptFor, referencedSources, sourceURL};

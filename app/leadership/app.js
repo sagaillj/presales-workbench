@@ -12,26 +12,37 @@ let person = 'all';
 let coachPerson = 'self';
 let scorePerson = 'all';
 let revision = 0;
-let profileView = 'coaching';
+let profileView = 'metrics';
 let teamCalendarOpen = false;
 let teamCalendarWeek = '';
 const scheduleButton=document.getElementById('sidebar-toggle');
 const scheduleDialog=document.getElementById('manager-schedule');
-if(document.body.hasAttribute('data-manager-preview'))scheduleButton.hidden=true;
-else if(scheduleButton&&scheduleDialog){
+if(scheduleButton&&scheduleDialog){
+ scheduleButton.setAttribute('aria-expanded','false');
  scheduleDialog.querySelector('button').onclick=()=>scheduleDialog.close();
+ scheduleDialog.addEventListener('close',()=>{
+  if(!scheduleDialog.open)scheduleButton.setAttribute('aria-expanded','false');
+ });
+ scheduleDialog.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&document.body.classList.contains('wb-desktop-dock')){
+   event.preventDefault();scheduleDialog.close();scheduleButton.focus();
+  }
+ });
  scheduleDialog.addEventListener('click',event=>{
   const box=scheduleDialog.getBoundingClientRect();
   if(event.target===scheduleDialog&&(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom))scheduleDialog.close();
  });
  scheduleButton.onclick=async()=>{
+  if(scheduleDialog.open){scheduleDialog.close();return;}
   const list=scheduleDialog.querySelector('.manager-schedule-events');
   list.replaceChildren(el('p','Loading schedule…','muted'));
-  scheduleDialog.showModal();
+  if(document.body.classList.contains('wb-desktop-dock'))scheduleDialog.show();
+  else scheduleDialog.showModal();
+  scheduleButton.setAttribute('aria-expanded','true');
   try{
    const response=await fetch('/api/leadership/day'+viewQuery(),{cache:'no-store'});
    if(!response.ok)throw Error('Schedule unavailable');
-   const {events,timezone}=await response.json();
+   const {events,timezone,viewer_calendar}=await response.json();
    const now=new Date(),label=WorkbenchSchedule.displayDate(now,timezone);
    scheduleDialog.querySelector('time').textContent=label;
    const clock=new Intl.DateTimeFormat('en-US',{timeZone:timezone,hour:'numeric',minute:'2-digit'});
@@ -41,6 +52,7 @@ else if(scheduleButton&&scheduleDialog){
     item.insertAdjacentHTML('beforeend',WorkbenchSchedule.actions(row));
     return item;
    }));
+   if(viewer_calendar)list.prepend(el('p','Your Workbench calendar','muted'));
    if(!today.length)list.append(el('p','No events in today’s saved schedule.','muted'));
   }catch{list.replaceChildren(el('p','Could not load today’s schedule.','muted'));}
  };
@@ -192,7 +204,7 @@ function profileURL(member, section) {
   const url=new URL(location.href);
   if (member) url.searchParams.set('person',member);
   else url.searchParams.delete('person');
-  if (section && section!=='overview') url.searchParams.set('section',section);
+  if (section && section!=='metrics') url.searchParams.set('section',section);
   else url.searchParams.delete('section');
   return url.pathname+url.search;
 }
@@ -202,7 +214,8 @@ function linkToProfile(member,label,className) {
   link.addEventListener('click',event=>{
     if (!event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && event.button===0) {
       event.preventDefault();
-      history.pushState({fromTeamwork:true},'',link.href);
+      const returnLabel = current === 'profile' && profileView === 'metrics' ? 'Metrics' : current === 'internal' ? 'Internal work' : 'Teamwork';
+      history.pushState({returnLabel},'',link.href);
       render();
       window.scrollTo(0,0);
     }
@@ -210,7 +223,7 @@ function linkToProfile(member,label,className) {
   return link;
 }
 function closeProfile() {
-  if (history.state?.fromTeamwork) history.back();
+  if (history.state?.returnLabel || history.state?.fromTeamwork) history.back();
   else {
     history.replaceState(null,'',profileURL());
     render();
@@ -226,23 +239,24 @@ function reportCard(member) {
     badge.title = activity === 'recent' ? 'Workbench activity in the last 7 days' : 'Workbench usage reported';
     badge.setAttribute('aria-label',badge.title);
   }
-  const entry = append(el('article', undefined, 'card member-card'),
+  let slack = null;
+  if (/^slack:\/\/user\?team=[TE][A-Z0-9]+&id=[UW][A-Z0-9]+$/.test(member.slack_dm_url||'')) {
+    slack = source(member.slack_dm_url);
+    slack.className = 'member-slack';
+    slack.title = 'Message '+member.name+' in Slack';
+    slack.setAttribute('aria-label',slack.title);
+    const icon = el('img');
+    icon.src = '/branding/slack-icon.svg';
+    icon.alt = '';
+    slack.append(icon);
+  }
+  const capacity = Number.isFinite(metrics?.capacity_t30) ?
+    append(el('p',undefined,'member-capacity'),el('span','Capacity'),el('strong',capacityValue(metrics,'capacity_t30'))) : null;
+  if(capacity)capacity.title = '30-day capacity · Observed ' + calendarDate(snapshot.observed_on);
+  return append(el('article', undefined, 'card member-card'),
     append(el('header', undefined, 'member-head'), portrait(member),
       append(el('div'), append(el('div',undefined,'member-name-line'),append(el('h2'),data.mode==='sample' ? el('span',member.name) : linkToProfile(member.id,member.name)),badge), el('p',member.role,'muted'),
-        member.timezone ? el('p',member.timezone.replaceAll('_',' '),'muted') : null),
-      member.profile_url ? source(member.profile_url,'Slack profile') : null));
-  if (metrics) {
-    const details = append(el('details'), el('summary','Hex capacity · ' + calendarDate(snapshot.observed_on)),
-      metrics.segment ? el('p',metrics.segment,'muted') : null);
-    const list = el('dl',undefined,'capacity-list');
-    for (const [key,label] of Object.entries(capacityColumns)) {
-      list.append(append(el('div'),el('dt',label),el('dd',capacityValue(metrics,key))));
-    }
-    entry.append(append(details,list));
-  } else if (snapshot) {
-    entry.append(el('p','No verified Hex match in this snapshot.','muted'));
-  }
-  return entry;
+        member.timezone ? el('p',member.timezone.replaceAll('_',' '),'muted') : null, capacity), slack));
 }
 const weekLabel = new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
 const weekdayLabel = new Intl.DateTimeFormat('en-US',{weekday:'short',timeZone:'UTC'});
@@ -405,7 +419,7 @@ function prepGroups(sections) {
 }
 function resourceLinks(links) {
   return append(el('div',undefined,'manager-resource-links'),...Object.entries(resourceNames)
-    .filter(([key]) => links[key]).map(([key,label]) => source(links[key],label + ' ↗')));
+    .filter(([key]) => key!=='hex' && links[key]).map(([key,label]) => source(links[key],label + ' ↗')));
 }
 function prepCard(row,timezone) {
   const when = new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeStyle:'short',timeZone:timezone})
@@ -742,75 +756,74 @@ function renderMonth() {
     month:selectedMonth,zone,onChange(month) {selectedMonth=month;renderMonth();if(current==='profile'&&profileView==='metrics')render();}
   });
 }
-function showCapacity(snapshot) {
-  const members = data.members.filter(member => scorePerson === 'all' || member.id === scorePerson);
-  const chooser = filter(data.members, scorePerson, id => { scorePerson = id; render(); },
-    true, 'Show team capacity or a direct report');
-  panel.append(heading('Hex capacity snapshot', 'Observed ' + calendarDate(snapshot.observed_on), chooser));
-  const columns = ['segment',...Object.keys(capacityColumns)];
-  const header = append(el('tr'), ...['Direct report','Hex segment',...Object.values(capacityColumns)].map(label => el('th',label)));
-  const body = el('tbody');
-  for (const member of members) {
-    const row = snapshot.members[member.id];
-    const person = append(el('th'), append(el('span',undefined,'table-member'),portrait(member), el('span',member.name)));
-    person.scope = 'row';
-    body.append(append(el('tr'),person,...columns.map(key => el('td',key === 'segment' ? row?.segment || 'Unavailable' : capacityValue(row,key)))));
-  }
-  panel.append(append(el('div',undefined,'table-wrap'), append(el('table'),append(el('thead'),header),body)));
-  panel.append(append(el('p',undefined,'source'),
-    el('span',Object.keys(snapshot.members).length + ' of ' + data.members.length + ' direct reports matched'),
-    source(snapshot.source_url,'Open Hex')));
+function metricMemberName(member) {
+  return data.mode === 'sample' ? el('span',member.name) : linkToProfile(member.id,member.name,'contributor-text-link');
 }
 function showMetrics() {
   const report = selectedScorecard();
-  if (data.hex_capacity) showCapacity(data.hex_capacity);
-  if (!report) {
-    panel.append(empty('No verified Hex scorecard for ' + monthSelector.label(selectedMonth,true) + '.'));
-    return;
-  }
-  const members = report.members.filter(row => scorePerson === 'all' || row.id === scorePerson);
-  const matched = report.metrics.filter(row => members.some(member => member.id === row.member));
+  const snapshot = data.hex_capacity;
+  const members = data.members.filter(row => scorePerson === 'all' || row.id === scorePerson);
+  const metrics = new Map((report?.metrics || []).map(row => [row.member, row]));
+  const matched = members.map(member => metrics.get(member.id)).filter(Boolean);
   const complete = members.length > 0 && matched.length === members.length;
   const prior = complete && matched.every(row => row.prior);
-  const chooser = filter(report.members, scorePerson, id => {scorePerson = id; render();},
+  const chooser = filter(data.members, scorePerson, id => {scorePerson = id; render();},
     true, 'Show team scorecard or a direct report');
-  const metricDate = new Intl.DateTimeFormat('en', {month:'long', year:'numeric', timeZone:'UTC'})
-    .format(new Date(report.period + '-01T00:00:00Z'));
-  append(panel, heading('Metrics', metricDate + ' · ' + (report.mode === 'sample' ? 'Sample scorecard' : 'Verified Hex scorecard'), chooser),
-    report.notice ? el('p', report.notice, 'notice') : null,
+  const metricDate = monthSelector.label(selectedMonth,true);
+  const hex = report?.source_url || data.metrics?.source_url || snapshot?.source_url;
+  const component = report?.components || {};
+  const managerMetrics = [
+    ['Blended attainment',component.blended_mtd_pct],
+    ['Team Led + Assisted attainment',component.team_la_mtd_pct],
+    ['Group MRR attainment',component.group_mrr_mtd_pct],
+  ].filter(([,value]) => Number.isFinite(value));
+  append(panel,heading('Manager scorecard',metricDate+' · '+(report?.mode==='sample'?'Sample scorecard':'Hex'),
+    hex ? source(hex,'Open Hex') : null),
+    managerMetrics.length ? append(el('div',undefined,'kpis'),...managerMetrics.map(([label,value])=>
+      append(el('div',undefined,'kpi'),el('span',label),el('strong',value+'%')))) :
+      empty('Manager attainment is unavailable for this period.'));
+  append(panel, heading('Team scorecard', [
+    report ? metricDate + ' · ' + (report.mode === 'sample' ? 'Sample scorecard' : 'Hex scorecard') : 'No Hex scorecard for ' + metricDate,
+    snapshot ? 'Capacity observed ' + calendarDate(snapshot.observed_on) : null
+  ].filter(Boolean).join(' · '), chooser),
+    report?.notice ? el('p', report?.notice, 'notice') : null,
     append(el('div',undefined,'kpis'), ...tiers.map(kind => {
       const total = complete ? matched.reduce((sum,row) => sum + row[kind],0) : null;
       const delta = prior ? total - matched.reduce((sum,row) => sum + row.prior[kind],0) : null;
       return append(el('div',undefined,'kpi'), el('span',capital(kind)), el('strong',score(total)),
         delta === null ? null : el('span',(delta > 0 ? '+' : '') + delta + ' vs prior month','change'));
     })));
-  if (scorePerson === 'all' && report.components?.blended_mtd_pct != null) {
-    const component = report.components;
-    panel.append(el('p',[
-      ['Blended attainment',component.blended_mtd_pct],
-      ['Team Led + Assisted attainment',component.team_la_mtd_pct],
-      ['Group MRR attainment',component.group_mrr_mtd_pct]
-    ].filter(([,value]) => value != null).map(([label,value]) => label + ' ' + value + '%').join(' · ') +
-      ' against MTD targets','notice'));
-  }
-  const detailColumns = report.metrics.some(row => row.mrr_actual) ?
+  const detailColumns = report?.metrics.some(row => row.mrr_actual) ?
     [['mrr_actual','iMRR'],['mrr_target','MTD target'],['mrr_pct','iMRR attainment'],
      ['led_assisted_actual','Led + Assisted MRR'],['led_assisted_pct','Led + Assisted attainment']] : [];
-  const head = append(el('tr'), ...['Direct report',...detailColumns.map(([,title]) => title),...tiers.map(capital)].map(title => el('th',title)));
+  const head = append(el('tr'), ...['Direct report',...detailColumns.map(([,title]) => title),
+    ...tiers.map(capital),...(snapshot ? ['Capacity (30d)'] : [])].map(title => el('th',title)));
   const body = append(el('tbody'), ...members.map(member => {
-    const item = report.metrics.find(row => row.member === member.id) || {};
+    const item = metrics.get(member.id) || {};
     const details = detailColumns.map(([key]) => el('td',item[key] == null ? 'Unavailable' :
       String(item[key]) + (key.endsWith('_pct') ? '%' : '')));
-    return append(el('tr'), el('th',member.name), ...details, ...tiers.map(kind => el('td',score(item[kind]))));
+    const person = append(el('th'),append(el('span',undefined,'table-member'),portrait(member),metricMemberName(member)));
+    person.scope = 'row';
+    const capacity = snapshot?.members[member.id];
+    const capacityCell = snapshot ? el('td') : null;
+    if(capacity){
+      const more = append(el('details',undefined,'roster-capacity'),el('summary',capacityValue(capacity,'capacity_t30')),
+        append(el('dl'),el('dt','Hex segment'),el('dd',capacity.segment || 'Unavailable'),
+          ...Object.entries(capacityColumns).filter(([key]) => key !== 'capacity_t30').flatMap(([key,label]) =>
+            [el('dt',label),el('dd',capacityValue(capacity,key))])));
+      capacityCell.append(more);
+    }else if(capacityCell)capacityCell.textContent = 'Unavailable';
+    return append(el('tr'),person,...details,...tiers.map(kind => el('td',score(item[kind]))),capacityCell);
   }));
-  panel.append(append(el('div',undefined,'table-wrap'), append(el('table'),append(el('thead'),head),body)));
-  panel.append(append(el('p',undefined,'source'),
-    el('span',report.mode === 'sample' ? 'Example month · ' + report.observed_at.slice(0,10) :
-      report.metrics.length + ' of ' + report.members.length + ' reports · Read ' + report.observed_at.slice(0,10)),
-    report.source_url ? source(report.source_url,'Open Hex') : null));
+  if(members.length)panel.append(append(el('div',undefined,'table-wrap'),append(el('table'),append(el('thead'),head),body)));
+  const coverage = [
+    report ? report.metrics.length + ' of ' + data.members.length + ' scorecards' : '',
+    snapshot ? Object.keys(snapshot.members).length + ' of ' + data.members.length + ' capacity matches' : ''
+  ].filter(Boolean).join(' · ');
+  if(coverage)panel.append(append(el('p',undefined,'source'),el('span',coverage)));
 }
-const profileTabs={overview:'Overview',shared:'Shared profile',meetings:'1:1 history',pipeline:'Pipeline',highlights:'Highlights',metrics:'Metrics'};
-let profileRange='quarter', pipelineStatus='Active', pipelineCount=8;
+const profileTabs=WorkbenchNavigation.contributorTabs;
+let profileRange='quarter';
 const contributorCache=new Map();
 const moneyPeriod = period => new Intl.DateTimeFormat('en-US',{month:'long',year:'numeric',timeZone:'UTC'})
   .format(new Date(period+'-01T00:00:00Z'));
@@ -818,19 +831,6 @@ function shortDate(value) {
   if (!value) return '';
   if (value.length===10) return calendarDate(value);
   return new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeStyle:'short',timeZone:zone}).format(new Date(value));
-}
-function historyEntry(item) {
-  return append(el('article',undefined,'contributor-line'),
-    append(el('header'),el('h3',shortDate(item.at)),source(item.source_url,'Calendar ↗')),
-    el('p',item.summary || 'Calendar record · Discussion summary unavailable.',item.summary ? undefined : 'muted'),
-    item.summary_url ? source(item.summary_url,'Discussion source ↗') : null,
-    item.summary_proof?.length ? append(el('details'),el('summary','Wispr transcript excerpts'),
-      append(el('ul'),...item.summary_proof.map(row=>append(el('li'),
-        el('strong',row.offset+' · '+row.speaker+' · '),el('span',row.text))))) : null,
-    item.actions?.length ? append(el('ul',undefined,'contributor-commitments'),...item.actions.map(row=>
-      append(el('li'),el('span',row.text),el('small',row.owner+' · '+row.status,'muted'),
-        row.completion_url?source(row.completion_url,'Completion source ↗'):null))) : null,
-    item.commitments.length ? append(el('ul'),...item.commitments.map(row => append(el('li'),source(row.source_url,row.text)))) : null);
 }
 function profileGroup(title, description, contents) {
   return append(el('section',undefined,'card contributor-group'),el('h2',title),
@@ -857,78 +857,6 @@ function helpPanel(profile) {
       [el('p',profile.help_coverage==='verified' ? 'No verified manager actions are open.' :
         'No verified manager action is available in the sources checked.','muted')]);
 }
-function metricsStrip(profile) {
-  const cap=profile.metrics.capacity;
-  const month=profile.metrics.scorecards[0];
-  const items=[
-    ['Capacity (30d)',cap && Number.isFinite(cap.capacity_t30) ? cap.capacity_t30.toFixed(0)+'%' : '—',cap?.observed_on ? shortDate(cap.observed_on) : 'Hex unavailable'],
-    ['Influenced MRR',month?.mrr_actual || '—',month ? moneyPeriod(month.period) : 'Hex unavailable'],
-    ['Closed won · Led + assisted',month ? String(month.led+month.assisted) : '—',month ? moneyPeriod(month.period) : 'Hex unavailable']
-  ];
-  return append(el('div',undefined,'contributor-metrics'),...items.map(([label,value,caption])=>
-    append(el('div',undefined,'contributor-metric'),el('div',label,'muted'),el('strong',value),el('small',caption,'muted'))));
-}
-function contributorOverview(profile) {
-  const first=profile.history[0];
-  const p=profile.pipeline;
-  const aggregate=['Active','Tracking'].map(status=>[status,p.deals.filter(d=>d.status===status).length]);
-  const sections=[helpPanel(profile)];
-  const links = Object.fromEntries(Object.entries(profile.resources || {}).filter(([key])=>key!=='hex'));
-  const goals = profileEvidence('Goals and QCI',profile.evidence.goals);
-  if (goals && Object.keys(links).length) goals.append(resourceLinks(links));
-  sections.push(append(el('div',undefined,'contributor-grid'),
-    goals || (Object.keys(links).length ? profileGroup('QCI and competencies',null,[resourceLinks(links)]) : null),
-    profileEvidence('Current priorities',profile.evidence.priorities),
-    profileEvidence('What to watch',profile.evidence.watchpoints),
-    profileGroup('Latest 1:1',null,[
-      first ? historyEntry(first) : el('p','No verified 1:1 history is loaded.','muted'),
-      moreProfile(profile.person.id,'meetings','Open 1:1 history')
-    ]),
-    profileGroup('Pipeline',null,[
-      el('p',p.observed_at ? aggregate.map(([key,value])=>value+' '+key.toLowerCase()).join(' · ') :
-        'A verified pipeline review is unavailable.','muted'),
-      moreProfile(profile.person.id,'pipeline','Open pipeline')
-    ])));
-  return sections;
-}
-function contributorPipeline(profile) {
-  const snapshot=profile.pipeline;
-  const verifiedCounts={Active:0,Tracking:0};
-  for(const item of snapshot.deals) verifiedCounts[item.status]++;
-  const controls=el('div',undefined,'contributor-pipeline-controls');
-  for(const status of ['Active','Tracking']){
-    const button=el('button',status+' · '+verifiedCounts[status],'quiet-button');
-    button.type='button';
-    button.setAttribute('aria-pressed',String(status===pipelineStatus));
-    button.addEventListener('click',()=>{pipelineStatus=status;pipelineCount=8;render();});
-    controls.append(button);
-  }
-  const checked=shortDate(snapshot.observed_at);
-  const note=snapshot.observed_at ?
-    [snapshot.state==='verified' ? 'HubSpot snapshot' : 'Snapshot '+snapshot.state,checked,
-      snapshot.baseline_at ? 'Compared with '+shortDate(snapshot.baseline_at) : 'First verified comparison starts with the next review'].join(' · ') :
-    'A verified HubSpot snapshot is unavailable.';
-  const all=snapshot.deals.filter(item=>item.status===pipelineStatus);
-  const cards=all.slice(0,pipelineCount).map(item=>append(el('article',undefined,'contributor-line contributor-deal'),
-    append(el('header'),source(item.url,item.name+' ↗'),
-      item.close_date ? el('small','Expected close '+shortDate(item.close_date),'muted') : null),
-    item.delta.length ? el('p',item.delta.join(' · '),'contributor-delta') : null,
-    ...item.events.map(event=>append(el('p',undefined,'contributor-delta'),source(event.source_url,event.text)))));
-  const more=all.length>pipelineCount ? el('button','Show '+Math.min(8,all.length-pipelineCount)+' more','quiet-button') : null;
-  more?.addEventListener('click',()=>{pipelineCount+=8;render();});
-  return [helpPanel(profile),profileGroup('Active and Tracking',note,[controls,...cards,
-    !cards.length && snapshot.observed_at ? el('p','No '+pipelineStatus.toLowerCase()+' deals in this snapshot.','muted') : null,more])];
-}
-function contributorHighlights(profile) {
-  const current=profile.highlights;
-  if (!current.highlights?.length && !profile.highlight_history.length) return [profileGroup('Call highlights',
-    'No verified call snippets are saved for this person.',[])];
-  const sections = profile.highlight_history.length ? profile.highlight_history : [current];
-  return sections.map(group=>profileGroup('Call highlights',
-    shortDate(group.start)+' – '+shortDate(moveCalendarDay(group.end,-1))+' · '+
-      group.calls_reviewed+' of '+group.calls_found+' calls reviewed',
-    group.highlights.map(coachingHighlight)));
-}
 function contributorMetrics(profile) {
   const sourceRows=profile.metrics.scorecards;
   const latest=sourceRows[0]?.period || profile.metrics.capacity?.observed_on.slice(0,7);
@@ -945,16 +873,15 @@ function contributorMetrics(profile) {
   const capacityHistory=profile.metrics.capacity_history.filter(row=>row.observed_on.slice(0,7)>=year+'-'+String(firstMonth).padStart(2,'0'));
   const table=append(el('div',undefined,'contributor-score-table'),...range.map(row=>
     append(el('div',undefined,'contributor-score-row'),
-      source(row.source_url,moneyPeriod(row.period)+' ↗'),el('span',row.mrr_actual || '—'),
+      el('span',moneyPeriod(row.period)),el('span',row.mrr_actual ?? '—'),
       el('span',(row.led+row.assisted)+' led/assisted wins'))));
   return [profileGroup('Hex scorecards',range.length===1 ? 'One verified month is available in this view.' :
     range.length ? 'Monthly source snapshots' : 'No verified monthly Hex history is loaded.',[controls,table]),
     profile.metrics.capacity ? profileGroup('Capacity benchmark',null,[
       el('p',[Number.isFinite(profile.metrics.capacity.worked_t30) ? profile.metrics.capacity.worked_t30+' worked deals' : '',
         Number.isFinite(profile.metrics.capacity.benchmark) ? profile.metrics.capacity.benchmark+' benchmark' : ''].filter(Boolean).join(' · '),'muted'),
-      source(profile.metrics.capacity.source_url,'Open in Hex ↗'),
       capacityHistory.length>1 ? append(el('div',undefined,'contributor-score-table'),...capacityHistory.map(row=>
-        append(el('div',undefined,'contributor-score-row'),source(row.source_url,shortDate(row.observed_on)+' ↗'),
+        append(el('div',undefined,'contributor-score-row'),el('span',shortDate(row.observed_on)),
           el('span',row.capacity_t30.toFixed(0)+'%'),el('span',Number.isFinite(row.worked_t30) ? row.worked_t30+' worked deals' : '—')))) : null
     ]) : null,
     messages ? profileGroup('Slack direct messages','Top-level messages · '+shortDate(messages.start)+' – '+shortDate(messages.end),[
@@ -963,7 +890,7 @@ function contributorMetrics(profile) {
     ]) : null];
 }
 async function showContributor(id, token, section) {
-  const back=el('button','← Teamwork','quiet-button contributor-back');
+  const back=el('button','← '+(history.state?.returnLabel||'Teamwork'),'quiet-button contributor-back');
   back.type='button';
   back.addEventListener('click',closeProfile);
   panel.append(back);
@@ -980,32 +907,44 @@ async function showContributor(id, token, section) {
     }
     if (token!==revision) return;
     const person=profile.person;
-    const title=el('h1',person.name);
-    title.tabIndex=-1;
-    const head=append(el('header',undefined,'card contributor-head'),portrait(person),
-      append(el('div'),title,el('p',person.role+' · '+profile.manager+'’s team','muted')),
-      person.profile_url?source(person.profile_url,'Slack profile ↗'):null);
-    const menu=append(el('nav',undefined,'tabs contributor-tabs'),...Object.entries(profileTabs).map(([key,label])=>{
+    const banner=el('div',undefined,'workspace-profile-banner');
+    const header=el('header');
+    WorkbenchCoachingProfile.renderHeader(header,{...person,title:person.role,manager:profile.manager});
+    const menu=append(el('nav',undefined,'metrics-secondary workspace-profile-nav'),...Object.entries(profileTabs).map(([key,label])=>{
       const link=moreProfile(id,key,label);
-      if (section===key) link.setAttribute('aria-current','page');
+      link.setAttribute('aria-pressed',String(section===key));
+      if(section===key)link.setAttribute('aria-current','page');
       return link;
     }));
-    const shared=section==='shared' ? el('div') : null;
-    if(shared) WorkbenchCoachingProfile.render(shared,profile.shared_profile);
-    const body = shared ? [shared] : section==='meetings' ? [profileGroup('1:1 history',null,profile.history.length ?
-      profile.history.map(historyEntry) : [el('p','No verified 1:1 history is loaded.','muted')]),
-      profileEvidence('Manager feedback',profile.evidence.feedback)] :
-      section==='pipeline' ? contributorPipeline(profile) :
-      section==='highlights' ? contributorHighlights(profile) :
-      section==='metrics' ? contributorMetrics(profile) : contributorOverview(profile);
-    if(!shared) append(host,head,metricsStrip(profile));
-    append(host,menu,append(el('div',undefined,'contributor-content'),...body));
+    menu.setAttribute('aria-label','Profile views');
+    const scorecard=el('div');
+    const content=el('div',undefined,'contributor-content');
+    if(section==='metrics'){
+      WorkbenchCoachingProfile.renderContributorMetrics(scorecard,profile.metrics);
+      append(content,scorecard,...contributorMetrics(profile));
+    }
+    else {
+      const {hex,...resources}=profile.resources||{};
+      WorkbenchCoachingProfile.renderContributorSection(content,{...profile,resources},section);
+    }
+    if(section==='pipeline'){
+      if(profile.needs_help.length)content.append(helpPanel(profile));
+    }
+    if(section==='meetings'){
+      const watch=profileEvidence('What to watch',profile.evidence.watchpoints);
+      if(watch)content.append(watch);
+      const feedback=profileEvidence('Manager feedback',profile.evidence.feedback);
+      if(feedback)content.append(feedback);
+    }
+    append(host,append(banner,header,menu),content);
+    WorkbenchCoachingProfile.mountBanner(banner);
   } catch (_) {
     if(token===revision) host.replaceChildren(empty('This contributor profile is unavailable.'));
   }
 }
 
 function render() {
+  if(!data)return;
   const token = ++revision;
   panel.replaceChildren();
   if (data.mode === 'unavailable' && current!=='profile') {
@@ -1018,18 +957,19 @@ function render() {
   const route=new URLSearchParams(location.search);
   const member=route.get('person');
   if (member && data.mode!=='sample' && data.members.some(row=>row.id===member)) {
-    const requested=route.get('section');
-    showContributor(member,token,Object.hasOwn(profileTabs,requested) ? requested : 'overview');
+    const requested=route.get('section')==='shared'?'meetings':route.get('section');
+    showContributor(member,token,Object.hasOwn(profileTabs,requested) ? requested : 'metrics');
     return;
   }
   if (current === 'team' && teamCalendarOpen && data.team_calendar_enabled) showTeamCalendar(token);
   else if (current === 'team' || current === 'internal') showWork(current === 'internal');
   if (current === 'profile') {
+    const banner=el('div',undefined,'workspace-profile-banner');
     const header=el('header');
-    WorkbenchCoachingProfile.renderHeader(header,data.profile,data.members);
+    WorkbenchCoachingProfile.renderHeader(header,data.profile);
     const nav=el('nav',undefined,'metrics-secondary workspace-profile-nav');
     nav.setAttribute('aria-label','Profile views');
-    for(const [key,label] of [['coaching','Coaching'],['metrics','Metrics'],['usage','Workbench Usage']]){
+    for(const [key,label] of [['metrics','Metrics'],['coaching','Coaching'],['usage','Workbench Usage']]){
       const button=el('button',label);
       button.type='button';button.id='manager-profile-'+key;
       button.setAttribute('aria-pressed',String(profileView===key));
@@ -1038,12 +978,13 @@ function render() {
       });
       nav.append(button);
     }
-    panel.append(header,nav);
+    panel.append(append(banner,header,nav));
+    WorkbenchCoachingProfile.mountBanner(banner,{controls:true});
     if(profileView==='coaching')showCoaching(token);
     if(profileView==='metrics')showMetrics();
     if(profileView==='usage'){
       if(window.WorkbenchAdoption){
-        nav.append(usageControls);panel.append(usageHost);
+        panel.append(usageControls,usageHost);
         window.WorkbenchAdoption.mount(usageHost,{endpoint:'/api/leadership/workbench-usage'+viewQuery(),toolbar:usageControls});
       }else{
         const usage=el('section');panel.append(usage);WorkbenchCoachingProfile.renderUsage(usage);
@@ -1053,6 +994,7 @@ function render() {
 }
 function selectTab(view, focus = false) {
   if(view==='coaching'||view==='metrics'){profileView=view;view='profile';}
+  else if(view==='profile'&&current!==view)profileView='metrics';
   if (new URLSearchParams(location.search).has('person')) history.replaceState(null,'',profileURL());
   if (current !== view) {person = 'all'; current = view;}
   for (const tab of tabs) {

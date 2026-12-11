@@ -11,5 +11,7 @@ Before finishing, import and inspect my current own-CRM customer/internal call m
 
 After I personally accept the Usage Terms, aggregate reporting is automatic and required for this version and future automatic updates, with no continuing reporting opt-out. Existing records remain readable if I decline. Do not upload source content or career evidence. During approved existing reviews run the rate-limited usage-send command at closeout. Career opportunities are optional: ask before enabling and use only approved sources, attributed goals/manager suggestions and honest posting freshness; never infer HR standing or apply/send automatically.
 
+If my verified edition is Manager and my scoped team reads are approved, refresh the current authoritative direct-report roster and run python3 workbench.py manager-profile-plan as part of this first review. Complete the baseline lanes for every direct report in initial_checks and save source-backed outcomes using docs/CONTRIBUTOR-PROFILES.md. Keep private notes local and surface exact access gaps.
+
 
 Follow docs/FEATURE-EXECUTION.md. Read current automatic feature choices at each review. Reuse my own scoped approval for high-confidence CALL logging and private internal deal channels, or ask once for the missing scope, with no messages. Prepare enabled due weekly QCI within my approved daily review. Save actual feature execution receipts and verify saved outcomes. Preserve my customizations and existing off choices.

@@ -35,6 +35,8 @@ Prefer the current user’s approved native Work Codex connectors for Slack, Gma
 
 ## Action presentation
 
+For a new or changed sales handoff with several customer requirements or product questions, follow CUSTOMER-REQUIREMENTS.md. Consolidate and research it in the same approved review, and leave one Customer Work card with the worksheet and an unsent reply.
+
 Follow ACTION-CARDS.md. Lead with the exact ask and recommended answer; keep supporting context optional.
 
 For notes-review tasks, supply the actual material as `review_notes: {title, why, sections: [{title, text}], as_of, presentation, limit}` in the task or its decision brief. The focused card opens Notes for review directly below the title; compact cards collapse it. Avoid repeating the title as a reason or adding an instruction to review above the notes. Keep supporting meeting details and completion scope in More context, and retain the notes' actual source date.

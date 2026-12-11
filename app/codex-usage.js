@@ -18,10 +18,13 @@ function render(s){
 }
 if(typeof module!=='undefined')module.exports={render,usd};
 if(!root.document)return;let state=null,loading=false,last=0,lastKey='';
-function mount(){const parent=root.document.getElementById('metrics-main-content'),anchor=root.document.getElementById('metrics-overview');if(parent&&anchor&&!root.document.getElementById('codex-local-overview')){const host=root.document.createElement('section');host.id='codex-local-overview';host.className='ops-callout codex-local-panel';parent.insertBefore(host,anchor);}for(const host of root.document.querySelectorAll('.codex-local-panel')){const markup=render(state);if(host.dataset.codexMarkup!==markup){const open=host.querySelector('details')?.open??host.dataset.codexOpen==='true';host.innerHTML=markup;if(open&&host.querySelector('details'))host.querySelector('details').open=true;host.dataset.codexMarkup=markup;}}}
+function mount(){for(const host of root.document.querySelectorAll('.codex-local-panel')){const markup=render(state);if(host.dataset.codexMarkup!==markup){const open=host.querySelector('details')?.open??host.dataset.codexOpen==='true';host.innerHTML=markup;if(open&&host.querySelector('details'))host.querySelector('details').open=true;host.dataset.codexMarkup=markup;}}}
 async function load(){const query=new URLSearchParams(root.location.search||''),week=root.document.getElementById('ops-week')?.value;if(week)query.set('week',week);const key=query.toString();if(loading||(key===lastKey&&Date.now()-last<60000))return;loading=true;try{const r=await root.fetch('/api/codex-usage'+(key?'?'+key:''));if(!r.ok)throw Error();state=await r.json();last=Date.now();lastKey=key;}catch(_){state=null;}finally{loading=false;mount();}}
-root.document.addEventListener('DOMContentLoaded',()=>{mount();load();new MutationObserver(mount).observe(root.document.body,{childList:true,subtree:true});});
-root.document.addEventListener('click',e=>{if(['tab-insights','tab-teamusage','ops-team-refresh','ops-refresh'].includes(e.target.closest('button')?.id))load();});
+root.document.addEventListener('DOMContentLoaded',()=>{mount();new MutationObserver(mount).observe(root.document.body,{childList:true,subtree:true});});
+function diagnosticsVisible(){
+ return root.document.getElementById('settings-dialog')?.open && !root.document.getElementById('settings-panel-diagnostics')?.hidden;
+}
+root.document.addEventListener('click',e=>{const id=e.target.closest('button')?.id;if(['settings-tab-diagnostics','ops-refresh'].includes(id)||id==='settings-toggle'&&diagnosticsVisible())load();});
 root.document.addEventListener('change',e=>{if(e.target.id==='ops-week')load();});
-root.setInterval(()=>{const panel=root.document.getElementById('insights-panel');if(panel&&!panel.hidden)load();},60000);
+root.setInterval(()=>{if(diagnosticsVisible())load();},60000);
 })(typeof globalThis!=='undefined'?globalThis:this);

@@ -43,6 +43,17 @@ class LeadershipTest(unittest.TestCase):
         self.assertTrue(self.pilot.coaching('alex'))
         self.assertIsNone(self.pilot.coaching('someone-else'))
 
+    def test_direct_message_uses_verified_roster_workspace_and_slack_member(self):
+        self.roster()
+        path = self.root/'workspace/leadership/roster.json'
+        roster = json.loads(path.read_text())
+        roster['slack_workspace_id'] = 'T012345678'
+        roster['members'][0]['slack_id'] = 'U012345678'
+        self.save('leadership/roster.json', roster)
+        first, second = self.pilot.scope()['members']
+        self.assertEqual(first['slack_dm_url'], 'slack://user?team=T012345678&id=U012345678')
+        self.assertNotIn('slack_dm_url', second)
+
     def test_reports_and_notes_require_matching_scope(self):
         self.roster()
         self.save('leadership/private-coaching.json',{'owner_email':self.manager,'notes':{

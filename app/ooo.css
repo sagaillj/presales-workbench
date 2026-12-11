@@ -3,7 +3,7 @@
 .screen-utility .ooo-toggle svg{width:17px;height:17px}
 .screen-utility .ooo-toggle:hover{color:var(--teal)}
 @media(max-width:1420px){
-  body:has(.ooo-toggle)>.shell{padding-top:82px}
+  body:not(.wb-desktop-dock,.manager):has(.screen-utility .ooo-toggle)>.shell{padding-top:82px}
   .ooo-utility-stack{gap:5px}
   .screen-utility .ooo-toggle{width:28px;height:25px;padding:3px}
   .screen-utility .ooo-toggle svg{width:16px;height:16px}

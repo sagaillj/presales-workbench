@@ -15,4 +15,4 @@
 .screen-utility .manual-review-message{position:absolute;z-index:7;top:0;right:calc(100% + 8px);width:max-content;max-width:min(32ch,68vw);padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--surface);font-size:11px;box-shadow:0 5px 14px #0002;pointer-events:none}
 .screen-utility .manual-review-message:is(:not([hidden])){display:none}
 .screen-utility .manual-review-controls:is(:hover,:focus-within) .manual-review-message:not([hidden]){display:block}
-@media(max-width:1420px){body:has(.ooo-utility-stack .manual-review-controls:not([hidden]))>.shell{padding-top:116px}}
+@media(max-width:1420px){body:not(.wb-desktop-dock,.manager):has(.ooo-utility-stack .manual-review-controls:not([hidden]))>.shell{padding-top:116px}}

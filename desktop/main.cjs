@@ -34,17 +34,36 @@ let reminderTimer;
 function localPage(url) {
   try { return new URL(url).origin === origin; } catch { return false; }
 }
-function verifySender(event) {
+function verifySender(event, managerAllowed) {
+  const address = event.senderFrame?.url;
   if (event.sender !== window?.webContents || event.senderFrame !== event.sender.mainFrame ||
-      !localPage(event.senderFrame.url) || new URL(event.senderFrame.url).pathname !== '/') {
-    throw new Error('Open a Workbench deal card to use Ask Codex.');
+      !localPage(address)) throw new Error('Open Workbench to use this action.');
+  const url = new URL(address);
+  if (url.pathname !== '/' && !(managerAllowed && url.pathname === '/manager')) {
+    throw new Error('This action is available from your personal Workbench.');
   }
+  return url;
 }
-function guarded(action) {
+function guarded(action, {manager = false} = {}) {
   return async (event, ...args) => {
-    try {verifySender(event);return {value: await action(...args)};}
+    try {return {value: await action(verifySender(event, manager), ...args)};}
     catch (error) {return {error: error instanceof Error ? error.message : 'Workbench chat is unavailable.'};}
   };
+}
+function chatSelection(url, selection) {
+  const provider = selection?.provider === 'claude' ? 'claude' : 'codex';
+  if (url.pathname === '/') {
+    const {task, deal, scope} = selection || {};
+    return {task, deal, scope, provider};
+  }
+  if (url.searchParams.has('sample')) throw new Error('Ask Codex is available for verified manager workspaces.');
+  const manager = url.searchParams.get('manager') || '';
+  const person = url.searchParams.get('person') || '';
+  if (url.searchParams.getAll('manager').length > 1 || url.searchParams.getAll('person').length > 1 ||
+      (manager && !/^[a-z0-9-]{1,60}$/.test(manager)) || (person && !/^[\w@.+-]{1,150}$/.test(person))) {
+    throw new Error('The selected manager workspace is unavailable.');
+  }
+  return {scope:'workspace', managerView:true, manager, person, provider};
 }
 function openLink(url) {
   try {
@@ -107,14 +126,16 @@ async function identity() {
   return account?.verified === true && typeof account.email === 'string' ? account.email.trim().toLowerCase() : null;
 }
 async function createWindow() {
-  const css = await fs.readFile(path.join(__dirname, 'ask.css'), 'utf8');
   window = new BrowserWindow({width: 1370, height: 950, minWidth: 390, minHeight: 480, show: false,
     webPreferences: {preload: path.join(__dirname, 'preload.cjs'), sandbox: true,
       contextIsolation: true, nodeIntegration: false, spellcheck: false,
       additionalArguments: preview ? ['--workbench-luther-preview'] : []}});
   const contents = window.webContents;
   configureContents(contents);
-  contents.on('dom-ready', () => {void contents.insertCSS(css).catch(() => {});});
+  contents.on('dom-ready', () => {
+    void fs.readFile(path.join(__dirname, 'ask.css'), 'utf8')
+      .then(css => contents.insertCSS(css)).catch(() => {});
+  });
   window.on('closed', () => {window = null;});
   await window.loadURL(homeURL);
   window.show();
@@ -189,10 +210,11 @@ else {
         console.warn('Local meeting reminder settings could not be loaded.');
       }
     }
-    ipcMain.handle('workbench:chat:open', guarded(selection => chat.open(selection)));
-    ipcMain.handle('workbench:chat:send', guarded((selection, input) => chat.send(selection, input)));
-    ipcMain.handle('workbench:chat:stop', guarded(() => chat.stop()));
-    if (luther) ipcMain.handle('workbench:luther:show', guarded(async (selection, theme) => {
+    ipcMain.handle('workbench:chat:open', guarded((url, selection) => chat.open(chatSelection(url, selection)), {manager:true}));
+    ipcMain.handle('workbench:chat:send', guarded((url, selection, input) => chat.send(chatSelection(url, selection), input), {manager:true}));
+    ipcMain.handle('workbench:chat:stop', guarded(() => chat.stop(), {manager:true}));
+    ipcMain.handle('workbench:chat:refresh', guarded((_url, task) => chat.refreshCard(task)));
+    if (luther) ipcMain.handle('workbench:luther:show', guarded(async (_url, selection, theme) => {
       if (!await identity()) throw new Error('Use Luther from your verified personal Workbench.');
       const context = selection ? (await chat.context(selection)).packet : null;
       await luther.show(context, theme === 'dark' ? 'dark' : 'light');

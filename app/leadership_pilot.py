@@ -20,6 +20,7 @@ PERIOD = re.compile(r'20[0-9]{2}-(0[1-9]|1[0-2])')
 WORK_ID = re.compile(r'[a-zA-Z0-9._+%-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}')
 RECORD_ID = re.compile(r'[a-zA-Z0-9_-]{1,120}')
 SLACK_ID = re.compile(r'[UW][A-Z0-9]{8,15}')
+SLACK_WORKSPACE = re.compile(r'[TE][A-Z0-9]{6,15}')
 CAPACITY_COUNTS = ('open_attached', 'worked_t30', 'attached_t30', 'benchmark')
 CAPACITY_RATES = ('work_rate_t30', 'attached_work_rate_t30', 'capacity_t30')
 COACHING_SCOPES = {'self', 'all'}
@@ -35,6 +36,8 @@ LEADERSHIP_ASSETS = {
     '/daily-recap.css': ('daily-recap.css', 'text/css'),
     '/coaching-profile.js': ('coaching-profile.js', 'text/javascript'),
     '/coaching-profile.css': ('coaching-profile.css', 'text/css'),
+    '/workbench-navigation.js': ('workbench-navigation.js', 'text/javascript'),
+    '/workbench-navigation.css': ('workbench-navigation.css', 'text/css'),
     '/manual-review.js': ('manual-review.js', 'text/javascript'),
     '/manual-review.css': ('manual-review.css', 'text/css'),
     '/live-activity.js': ('live-activity.js', 'text/javascript'),
@@ -51,7 +54,8 @@ def leadership_asset(path, *, workbench=ASSETS.parent, controls=b''):
     filename, kind = LEADERSHIP_ASSETS[path]
     if path in {'/leadership.css','/leadership.js'}:
         folder = ASSETS
-    elif path in {'/daily-recap.css','/daily-recap.js','/coaching-profile.css','/coaching-profile.js'}:
+    elif path in {'/daily-recap.css','/daily-recap.js','/coaching-profile.css','/coaching-profile.js',
+                  '/workbench-navigation.js','/workbench-navigation.css'}:
         folder = ASSETS.parent
     else:
         folder = Path(workbench)
@@ -156,6 +160,7 @@ class Leadership:
             return None
         members = []
         seen = set()
+        workspace = label(roster.get('slack_workspace_id'))
         for row in rows(roster.get('members')):
             member = row.get('id')
             if (not isinstance(member, str) or not RECORD_ID.fullmatch(member)
@@ -165,6 +170,9 @@ class Leadership:
             seen.add(member)
             profile = directory_profile(row)
             work_email = label(row.get('work_email')).casefold()
+            slack_id = label(row.get('slack_id'))
+            if SLACK_WORKSPACE.fullmatch(workspace) and SLACK_ID.fullmatch(slack_id):
+                profile['slack_dm_url'] = f'slack://user?team={workspace}&id={slack_id}'
             if not self.preview_roster and WORK_ID.fullmatch(work_email) and profile.get('profile_url'):
                 profile['work_email'] = work_email
             members.append({'id':member, 'name':label(row['name']), 'role':label(row.get('role')),**profile})
@@ -202,6 +210,10 @@ class Leadership:
                 for key in ('mrr_pct','led_assisted_pct'):
                     value = row.get(key)
                     if type(value) in (int,float) and 0 <= value <= 1_000_000:
+                        item[key] = value
+                for key in ('customer_calls','roadblocks'):
+                    value = row.get(key)
+                    if type(value) is int and value >= 0:
                         item[key] = value
                 metrics.append(item)
         unique = {x['member'] for x in metrics if sum(y['member'] == x['member'] for y in metrics) == 1}

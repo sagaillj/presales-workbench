@@ -4,6 +4,9 @@ const {startCodex}=require('./codex.cjs');
 const {sourceURL}=require('./evidence.cjs');
 const transient=(value,limit=3000)=>String(value??'').trim().slice(0,limit);
 const emailAddress=/^[^\s@,;]+@[^\s@,;]+\.[A-Za-z]{2,}$/;
+const callConnector=(client,threadId)=>async(tool,args)=>unpack(await client.call('mcpServer/tool/call',{
+ threadId,server:'codex_apps',tool,arguments:args
+}));
 
 function unpack(reply){
  if(reply?.isError)throw Error('Connector returned an error.');
@@ -89,7 +92,7 @@ async function refreshSources(card,email,cwd,{factory=startCodex}={}){
  const client=factory(cwd,()=>{},{connectorRead:true});
  try{
   const threadId=await client.prepareConnector(email);
-  const call=async (tool,args)=>unpack(await client.call('mcpServer/tool/call',{threadId,server:'codex_apps',tool,arguments:args}));
+  const call=callConnector(client,threadId);
   const coverage=[],current=[];
   const results=await Promise.allSettled(options.map(([,read])=>read(call)));
   const asOf=new Date().toISOString();
@@ -105,4 +108,27 @@ async function refreshSources(card,email,cwd,{factory=startCodex}={}){
  }finally{client.close();}
 }
 
-module.exports={refreshSources,linkedReads,exactAccount};
+async function refreshIntroduction(card,email,cwd,{factory=startCodex,now=Date.now}={}){
+ const attendee=card.calendarAttendee?.toLowerCase();
+ if(!attendee||!emailAddress.test(attendee)||attendee===email)throw Error('This card needs a verified attendee address.');
+ const client=factory(cwd,()=>{},{connectorRead:true});
+ try{
+  const call=callConnector(client,await client.prepareConnector(email));
+  if(!exactAccount(await call('google_calendar.get_profile',{}),email))throw Error('Calendar account does not match Workbench.');
+  const from=now(),start=new Date(from).toISOString(),end=new Date(from+10*864e5).toISOString();
+  const result=await call('google_calendar.get_availability',{
+   calendar_ids:['primary',attendee],time_min:start,time_max:end,response_timezone_str:'UTC'
+  });
+  const calendars=result.calendars;
+  const calendarId=row=>row?.calendar_id?.toLowerCase();
+  const organizer=calendars?.find(row=>['primary',email].includes(calendarId(row)));
+  const guest=calendars?.find(row=>calendarId(row)===attendee);
+  if(calendars?.length!==2||[organizer,guest].some(row=>!Array.isArray(row?.busy)||row.errors?.length)){
+   throw Error('Google Calendar did not return verified availability for both people. Existing times were kept.');
+  }
+  return {organizer:email,attendee,start,end,checked_at:new Date(now()).toISOString(),
+   organizer_busy:organizer.busy,attendee_busy:guest.busy};
+ }finally{client.close();}
+}
+
+module.exports={refreshSources,refreshIntroduction,linkedReads,exactAccount};

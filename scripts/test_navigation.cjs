@@ -40,7 +40,14 @@ test('My profile groups coaching, metrics and usage; Diagnostics lives under Set
  assert.match(html,/<dialog id="settings-dialog"[^]*?id="settings-panel-diagnostics"[^>]*><div id="operations-panel"><\/div>/);
  assert.doesNotMatch(html,/id="tab-operations"/);
  let prevented=false;primary.handlers.keydown({key:'ArrowRight',target:doc.getElementById('tab-internal'),preventDefault(){prevented=true;},stopImmediatePropagation(){}});
- assert.equal(selected,'coaching');assert.equal(doc.activeElement.id,'tab-coaching');assert.equal(prevented,true);
+ assert.equal(selected,'insights');assert.equal(doc.activeElement.id,'tab-coaching');assert.equal(prevented,true);
+ const banner=doc.getElementById('workspace-profile-header').parentElement;
+ assert.equal(doc.getElementById('tab-insights').parentElement.parentElement,banner);
+ doc.getElementById('profile-meetings-tab').handlers.click();
+ assert.equal(selected,'coaching');
+ doc.getElementById('tab-coaching').handlers.click({stopImmediatePropagation(){}});
+ assert.equal(selected,'insights');
+ assert.deepEqual([...Object.keys(nav.contributorTabs)],['metrics','pipeline','highlights','meetings']);
  assert.equal(installed.resolve('career'),'internal');installed.sync('internal');assert.equal(doc.getElementById('career-panel').parentElement.id,'internal-panel');assert.equal(doc.getElementById('tab-career').hidden,true);
 });
 test('Archive opens from either lane when populated and hides its footer link when empty',()=>{

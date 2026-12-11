@@ -51,3 +51,10 @@
 
 /* Fit the longest compact cross-year label before allowing a second line. */
 .metrics-focus .mf-period-label h2{font-size:clamp(19px,2.1vw,26px)}
+
+.mf-period-card .mf-stat-row:has(article:only-child){display:flex;justify-content:flex-end}
+.mf-period-card .mf-stat-row article:only-child{display:flex;align-items:center;gap:9px}
+.mf-period-card .mf-stat-row article:only-child span{margin:0}
+@media(max-width:650px){
+ .mf-period-card .mf-stat-row:has(article:only-child){justify-content:flex-start}
+}

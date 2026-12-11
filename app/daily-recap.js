@@ -16,8 +16,9 @@ window.WorkbenchDailyRecap = (() => {
   };
   const statusLabels={complete:'Run complete',partial:'Run partially complete',attention:'Run needs attention'};
   const seenKey='workbench-daily-recap-seen-v2';
+  const morningKey='workbench-daily-recap-morning';
   const seenNow=new Set();
-  let endpoint, history, trayToggle, tray, setTrayOpen, reportDialog, runs=[], busy=false, closing=false, wasActive=false, returnFocus;
+  let endpoint, history, trayToggle, tray, setTrayOpen, reportDialog, runs=[], busy=false, closing=false, wasActive=false, returnFocus, recapMorning;
 
   function element(tag,text,css){
     const node=document.createElement(tag);
@@ -281,6 +282,23 @@ window.WorkbenchDailyRecap = (() => {
     document.body.append(reportDialog);reportDialog.showModal();close.focus({preventScroll:true});remember(run.run_id);
     return true;
   }
+  function openMorningReport(){
+    const now=new Date();
+    if(document.hidden||now.getHours()>=12||document.activeElement?.matches('textarea,input,[contenteditable="true"]'))return;
+    const localDate=date=>[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
+    const morning=localDate(now);
+    let stored;
+    try{stored=localStorage.getItem(morningKey);}catch(_){}
+    if(recapMorning===morning||stored===morning)return;
+    now.setDate(now.getDate()-1);
+    const yesterday=localDate(now);
+    const latest=runs.find(run=>run.date===yesterday);
+    if(!latest||!(latest.cards.length||latest.tasks_added>0||latest.status!=='complete')||isSeen(latest.run_id))return;
+    if(openReport(latest)){
+      recapMorning=morning;
+      try{localStorage.setItem(morningKey,morning);}catch(_){}
+    }
+  }
   async function refresh(){
     if(!endpoint||busy||document.hidden)return;
     busy=true;
@@ -289,9 +307,8 @@ window.WorkbenchDailyRecap = (() => {
       if(!response.ok)return;
       const next=(await response.json()).runs||[];
       if(JSON.stringify(runs)!==JSON.stringify(next)){runs=next;renderHistory();}
-      const latest=runs[0];
-      if(latest&&(latest.cards.length||latest.status!=='complete')&&!isSeen(latest.run_id)&&
-         !document.activeElement?.matches('textarea,input,[contenteditable="true"]'))openReport(latest);
+      if(navigator.locks)await navigator.locks.request(morningKey,openMorningReport);
+      else openMorningReport();
     }catch(error){console.warn('Could not load the Workbench recap.',error);}
     finally{busy=false;}
   }
