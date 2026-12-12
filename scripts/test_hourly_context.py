@@ -79,6 +79,30 @@ class HourlyContext(unittest.TestCase):
         self.assertNotIn("slack.columns", render(packet))
 
 
+class ScreeningContext(unittest.TestCase):
+    def test_compact_screen_keeps_exact_values_and_requires_complete_routes(self):
+        import slack_fast
+        packet = fixture(12)['slack']
+        with tempfile.TemporaryDirectory() as temp:
+            factory = MagicMock()
+            server = factory.return_value.__enter__.return_value
+            server.call.return_value = {"thread": {"id": "test"}, "model": slack_fast.MODEL}
+            captured = []
+            def turn(thread, prompt, **kwargs):
+                captured.append(prompt)
+                kwargs['collect']({"type": "agentMessage", "text": json.dumps({"items": [
+                    {"id": row['key'], "route": "review"} for row in packet[:-1]]})})
+                return 'completed'
+            server.turn.side_effect = turn
+            routes, _, _ = slack_fast.screen(Path(temp), SLACK_ID, packet, client_class=factory)
+        self.assertEqual(routes, {})
+        payload = captured[0].split('\n', 1)[1]
+        fields = ('key', 'direct', 'author_id', 'text')
+        expected = [{key: row[key] for key in fields} for row in packet]
+        self.assertEqual(json.loads(payload), expected)
+        self.assertLess(len(payload), len(json.dumps(expected, ensure_ascii=False)))
+
+
 class HourlyProbe(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()

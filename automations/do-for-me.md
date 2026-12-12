@@ -1,78 +1,61 @@
 # Workbench Do for me check
 
-## Queue-driven launch
+## Execution
 
-New requests start immediately with a verified same-workspace runner. Existing
-unmarked queue entries retain the earlier 30-minute window. Run now starts all
-eligible pending work. Activity shows when a task is claimed, completed or
-returned to the work list with a blocker.
-Without a verified runner, Run now copies the scoped prompt for the signed-in Codex
-chat. It leaves the queue intact. Keep the existing authorized schedule
-until the replacement runner proves it can start with the same connectors,
-claim each exact task and record native outcomes. A CLI login alone is
-insufficient to establish that capability.
+Use this section once per batch. Use **Internal introduction tasks** only for
+a claim with `approval.type: calendar_invite`. Refer to **Queue-driven launch**
+for setup and runner behavior.
 
-The local runner uses the installed signed-in Codex app server over stdio and
-the same approved Work connectors. The private activation receipt is bound
-to this installation, runner executable and work email, with successful
-deadline and Run now connector checks. No additional connector credentials
-are stored. Check the signed-in identity before a batch. Run one scoped
-ephemeral Codex turn using the exact queued snapshot and per-task claim
-locks. Model exits without verified readback never count as completion.
-The saved queue survives a server restart. Local automatic launch resumes
-when the machine and Workbench server are available.
+- **Unattended local runner** — run only its exact `ready --only=…` command once.
+  Use its coordinator run ID for every task and step. Never widen the snapshot,
+  invent missing arguments or use Computer Use. Stop if launch details are missing.
+- **Interactive or scheduled check without a launcher** — run
+  `python3 scripts/do_for_me.py ready` once in this installation. Choose a unique
+  run ID per claimed task and retain it through settlement.
 
+Exit on an empty queue. Skip stale rows. No inbox sweep, daily review or usage
+accounting. Verify the approved account and capabilities this run. Reuse verified
+account/workspace checks within the batch. Stay in approved source scope. Prefer
+the Slack plugin and native Work connectors. Only use an authorized fallback
+for a specific gap where permitted.
 
-Run `python3 scripts/do_for_me.py ready` first from this installation. If its
-queue is empty, exit immediately. This check does no inbox sweep, daily review
-or usage accounting. Use the existing approved account and source scope.
-Verify the account and capabilities on this run. Prefer the approved Slack
-plugin for Slack and the approved Work connectors for other sources. Use an
-authorized fallback only for a specific coverage gap.
+Follow the `parallel` plan. Keep `serial` work ordered and overlapping `deferred`
+work queued. Before dispatch or acting on any content or approval, claim each
+eligible task with `python3 scripts/do_for_me.py claim --task ID --run RUN_ID`.
+Execute only that claim using its snapshot and context. Verify latest requests,
+replies, permissions and prior receipts before any write. Skip unrelated searches.
+Continue independent tasks around blockers.
 
-For each ready item, choose a unique run ID and use
-`python3 scripts/do_for_me.py claim --task ID --run RUN_ID`. Execute only
-that task, using the snapshot and any context in the claim. Verify the latest
-request and replies, and reconcile prior receipts before attempting any write.
-Never reattempt a send with an uncertain outcome. Keep working on other items
-if one is blocked.
+Per wave, verify read-only evidence in up to three parallel lanes. Workers never
+send. One coordinator owns intent, saves and settlement. With the Slack connector,
+submit up to three independently approved drafts to distinct freshly verified DMs
+together and verify each native message in parallel. Collect each outcome.
+Same-DM/deal work, calendar dependencies and permitted Computer Use stay ordered.
+No second send into a DM with unresolved intent. Report timeouts and uncertain
+outcomes exactly. Never replay them.
 
-Use the `parallel` plan from `ready` for this snapshot. Claim each item
-before dispatch. For each wave, run independent read-only verification in
-parallel, up to three lanes. Reuse verified account/workspace checks within
-this run. Keep `serial` tasks ordered and `deferred` tasks queued while they
-overlap a running claim. Skip full reviews and unrelated source searches.
+For Slack outreach the saved approval covers only the exact DM and edited claim
+text. Honor tool confirmations. Recheck workspace, rep, conversation and current
+need. Preserve unsent drafts. Through the same script record
+`slack-intent --task ID --run RUN_ID --evidence FILE` with native `team` and
+`conversation`. Send only with `can_submit` and tool permission. Read back the
+exact message and record `slack-verify` with `url`, `sender` (work email),
+`message` and native ISO `sent_at`. Block stale messages or unavailable targets
+or transports. Other writes require this user's concrete permissions. Queued
+context grants none.
 
-One coordinator owns intent, external saves and settlement. When the Slack
-connector is available, the coordinator can submit up to three independently
-approved drafts to distinct, freshly verified DMs together and then verify
-each native message in parallel, collecting each result. Same-DM/deal work,
-calendar dependencies, and Computer Use actions stay ordered. No second send
-into a DM with an unresolved intent. A worker can collect evidence but never
-sends. Report a timeout or uncertain save exactly and never replay it.
-
-An approved Slack draft covers one exact DM and the exact edited text in the
-claim. Its saved approval covers that exact send. Honor any confirmation the
-tool requires. Reverify the workspace, assigned rep, conversation and current need.
-Preserve any unsent draft in that DM. For an exact verified target, record
-`slack-intent --task ID --run RUN_ID --evidence FILE` through the same script
-with `team` and `conversation` from native Slack readback. Send only when
-the receipt grants `can_submit` and the tool permits it. Read the exact
-message back and record `slack-verify` with `url`, `sender` (work email),
-`message` and native ISO `sent_at`. If the target or transport is unavailable
-or the message is stale, block the task. For other actions use that user's
-existing concrete permissions. Ordinary queued context grants no extra writes.
-
-After verified completion, POST to the active personal Workbench
+After verified completion POST to the active personal Workbench
 `/api/progress?mode=personal&receipt=tasks` with `task_id`, `done: true`,
-`delegation_run` and `handoff_result: {summary, url}` (proof URL when
-available). Check the saved revision and every original task in the response.
-Require the expected IDs, done state, verified delegation and matching result
-before `finish --task ID --run RUN_ID`. Reconcile discrepancies without repeating
-the action. The local receipt supplements the required native readback.
-A blocked item uses `block --task ID --run RUN_ID --reason REASON`; it returns
-to the work list with that explanation. A claim belongs to the owning run.
-The scheduled check never requeues or replays an unresolved claim.
+`delegation_run` and `handoff_result: {summary, url}` (proof URL when available).
+Check saved revision and every original task's ID, done state, verified delegation
+and matching result. Reconcile discrepancies without repeating the action.
+Local receipts supplement required native readback.
+
+Only the owning run may settle a claim. After verification use
+`finish --task ID --run RUN_ID --receipt`. For blockers use
+`block --task ID --run RUN_ID --reason REASON --receipt` to return the item with
+its exact gap. Check task ID, run, finish time, status (`complete` or `blocked`)
+and reason. Never requeue or replay an unresolved claim in a scheduled check.
 
 ## Internal introduction tasks
 
@@ -92,3 +75,21 @@ with the native `event_id`, `url`, `organizer`, `attendees`, `title`, `note`,
 `start`, and `end`. The selected time, title, organizer and single attendee
 must match. Block the task with the exact gap if the approved time fills up or
 either action cannot be verified. Use the ordinary completion path afterwards.
+
+## Queue-driven launch
+
+Verified local runner in this workspace: new requests start immediately, legacy
+unmarked entries retain 30 minutes and Run now starts all eligible pending work.
+Activity shows claims, completions and returns with blockers. Otherwise Run now
+copies a scoped signed-in Codex chat prompt without changing the queue.
+
+Keep the authorized schedule until the replacement proves launch with the same
+approved Work connectors, exact claims and native outcomes. CLI login alone
+is insufficient. Bind private activation to installation, executable, work
+email and successful deadline and Run now connector checks. Store no extra
+credentials.
+
+Verify signed-in identity before each batch. Use the installed Codex app server
+over stdio for one ephemeral turn with exact queued snapshot and per-task locks.
+Model exit never replaces verified readback. The queue survives restart and
+automatic launch resumes when machine and Workbench server are available.

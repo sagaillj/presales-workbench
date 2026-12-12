@@ -223,6 +223,8 @@ class Runner:
         self.email, self.script, self.runbook = email, script, runbook
 
     def __call__(self, ids):
+        if not ids:
+            return
         initial = self.queue.entries(self.folder)['items']
         initial = {ident:initial.get(ident,{}).get('queued_at') for ident in ids}
         binary = verified_settings(self.root, self.folder, self.email)
@@ -264,26 +266,18 @@ class Runner:
                                   **({'error': issue} if issue else {})})
 
     def prompt(self, run, ids):
-        only = shlex.join(arg for ident in ids for arg in ('--only', ident))
-        return f'''Execute a Workbench DFY batch in {self.root}. Its scoped approval is
-limited to the existing queue rows named below. Read {self.runbook} and applicable
-tool instructions. This is a DFY batch only, with no daily review or usage reporting.
-Coordinator run ID: {run}
-Exact task IDs, oldest first: {json.dumps(ids, ensure_ascii=False)}
-Run python3 {self.script} ready {only} to see only the current
-rows in this dispatch. Skip IDs no longer queued and exclude every other task. Use
-this run ID for each claim and finish or block. Claim successfully before using
-the task prompt, current edited message or authorization. Use the verified
-native Work connectors first. Verify the current target, account, latest state,
-the scope of any authorized write and existing intent/readback receipts. Honor
-all connector and Codex approvals. Do not open or use computer use from this
-unattended run. Do not retry an uncertain external action. Use up to three
-independent Slack submissions only where the saved approvals and target checks
-allow it. Use receipt=tasks on progress writes with delegation_run: {run}.
-Check every original task in the saved result. Use the normal
-completion and native readback rules, then finish only the exact completed claim.
-Block task-specific access, approval, input or verification gaps promptly with
-the exact reason. Finish the requested batch and summarize compactly.'''
+        if not ids:
+            raise ValueError('A DFY launch requires an exact task list.')
+        command = shlex.join(['python3', str(self.script), 'ready', *('--only=' + ident for ident in ids)])
+        return f'''Unattended Workbench DFY batch in {self.root}. Follow the Execution section of
+{self.runbook} and applicable tool instructions. No Computer Use, daily review or usage reporting.
+Use coordinator run ID {run} for every claim, intent, verification, delegation_run and finish or block.
+Run this exact scoped command once (oldest first). Skip stale rows and exclude every other task.
+{command}
+Claim before using any task content or approval. Verify native account, target, latest state,
+write scope, prior intent and readback. Honor connector and Codex approvals. Never retry uncertain
+actions. Verify every original task before finish. Block specific gaps promptly with the exact
+reason. Summarize compactly.'''
 
 
 def qualify(root, folder, queue, email, *, check=canary):

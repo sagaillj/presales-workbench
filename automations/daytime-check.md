@@ -12,99 +12,107 @@ Follow docs/SCHEDULING.md.
 
 ## Prompt
 
-During every approved Slack read, follow docs/SLACK-UNREAD-PRESERVATION.md. Prefer verified state-preserving search; capture exact original unread boundaries before opening conversations or threads. The current user’s authorization is required for any narrow repair of this run’s own proven read-state consumption; installation and general read scope grant none. Check actual human/session continuity and exact restoration readback, leaving uncertainty unverified. Never mark previously read scope unread, restore only the newest message, or infer source/task completion from a badge. The local evaluator has no Slack transport or automatic restore.
+### Scope and authority
 
-Use this standalone Workbench folder's AGENTS.md, current private profile,
-docs/ONBOARDING.md and docs/DAILY-CLOSEOUT.md. Confirm the relevant workflow and
-recurring source scope are enabled/approved. If schedules.light.enabled is not
-true, do not start a new daytime source scan or create a light job; record the
-disabled state honestly. Before changing an existing native job, reconcile its
-actual user choice and native status instead of assuming a new-user default
-stopped it. Check active writers and the saved
-source checkpoints first. Review only new/changed approved incoming and sent
-email plus own Slack DMs/group DMs, tags and mapped current deal-channel threads,
-including replies to older roots. Use a bounded overlap from each last successful
-cutoff; preserve older gaps without claiming complete coverage.
+Use AGENTS.md once and check the current private profile, authorized account,
+enabled workflow, recurring source scope, active writers and checkpoints.
+Require explicit daytime opt-in and `schedules.light.enabled` true. Otherwise
+record the gap or disabled state and stop before scanning. Never infer changes
+to native jobs from defaults. Confirm user choice and native state first.
 
-Reconcile latest exact answers, user sends, bookings and completed outcomes before
-surfacing work. Capture only a specific in-scope ask to the user/SE, their own
-commitment or an assigned duty. Retain author, original time, exact excerpt,
-source link, stable task ID and honest deadline. Research the remaining question
-and prepare a useful referenced unsent answer or precise next move. Source gaps,
-CC-only items, colleague-owned work and optional ideas are not invented user tasks.
+Use docs/ONBOARDING.md only to resolve setup or consent questions and
+docs/DAILY-CLOSEOUT.md only for a relevant reconciliation rule. Read the
+specific section once. Never start a full review, a daily usage window, a
+second agent, a schedule, a broad pipeline or scorecard audit. Preserve stricter
+launcher limits, including unattended prohibitions on browser use and writes.
+No inherited grants, training submissions, cleanup, builds, permission changes,
+CRM or CALL writes, sends or calendar changes. The only potential exceptions
+are the two narrowly authorized actions below.
 
-Before preparing or refreshing a reply, follow docs/ACTION-CARDS.md: read the
-exact latest incoming AND sent messages, original booking/request and verified
-completed outcomes. Respond to that conversation first, including an accurate
-acknowledgment or completed-action confirmation when needed, then add only useful
-unresolved questions. Preserve partial unanswered asks, user edits and completed
-stages. Check every response length for meaning; hashes and review flags cannot
-certify conversational fit. Save exact source-backed Slack workspace/conversation
-bindings for direct desktop shortcuts, retaining the original browser fallback.
-No automatic sends or reopened completed work follow from this drafting check.
+### Read changed evidence
 
-When a changed thread contains several customer requirements or product questions from a verified rep, record the scoped thread and existing artifact, if any, for docs/CUSTOMER-REQUIREMENTS.md in the daily review.
+Use verified native tools first. Only when permitted and a capability is
+missing or insufficient, use the existing approved signed-in browser. For
+authentication use supported human handoff. Never extract credentials or
+recreate private login.
 
-Read relevant voice-note transcripts or use an approved available transcription
-path per docs/SLACK-READ-PLAN.md. Keep blocked audio as a coverage gap.
+Check new or changed incoming and sent email, own Slack DMs, group DMs, tags
+and mapped current deal-channel threads including replies to older roots.
+Use bounded overlap from each last successful cutoff. Preserve older gaps.
+During every Slack read follow docs/SLACK-UNREAD-PRESERVATION.md and
+docs/SLACK-READ-PLAN.md. Prefer state-preserving search. Capture exact
+original unread boundaries before opening threads or conversations. Repair
+only this run's proven consumption under specific user authority, verified
+human/session continuity and exact boundary readback. Never restore only the
+newest message, mark previously read scope unread or infer success from a
+badge. Leave uncertainty unverified. The local evaluator cannot restore state.
 
-For a changed upcoming demo, follow docs/DEMO-BUILD.md. Without completed
-rep prep or an explicit agreement, verify the rep and draft a coverage check-in
-instead of adding a build card. Retain its original meeting time and source.
+Use the planner for oversized or stalled windows. Require current AX IDs,
+verified search focus, exact body, attachment and reply extent, closing ID
+and version unions and a fresh final delta. A page list cannot establish
+semantic coverage. Review original voice-note transcripts or use an approved
+transcription path. Keep blocked audio as a gap.
 
-Use the user's native tools first; only missing/insufficient capabilities permit
-the existing signed-in browser fallback. Verify identity/account and preserve
-source fidelity. An auth blocker requires the supported user handoff, never
-credential extraction or a recreated private login. Save compact source receipts
-and merge a personal packet without replacing user edits or progress. Import and
-verify affected Workbench views. A quiet result is valid; notify on a meaningful
-new ask, changed outcome or material blocker rather than unchanged chatter.
+### Resolve and draft
 
-This lightweight run performs no CRM/CALL writes, sends, calendar updates,
-training submissions, cleanup, builds or permission changes. Do not infer this
-user inherited any other person's authority. No new schedules, agents, broad
-pipeline/scorecard audits or duplicate full review. The main review reuses these
-receipts and covers later deltas and outstanding gaps.
+Reconcile actual sends, bookings and outcomes. Keep only verified in-scope
+asks, commitments and duties owned by this user. Preserve author, original
+time, exact excerpt, link, stable ID and honest deadline. Never turn gaps,
+CCs, optional ideas or a colleague's work into tasks. Research unresolved
+questions and prepare a referenced unsent answer or specific next move.
 
-For a new or changed verified demo discovered in this approved source pass,
-follow docs/DEMO-PREP.md. Check existing prep with the verified rep using approved
-Calendar access; retain one stable task for genuinely missing prep, with
-`automation_feature_id: "demo_prep_booking"`. Do not treat an inaccessible calendar
-as an empty one. The no-calendar-write rule above remains the default. Its only
-optional exception is an enabled saved demo-prep preference plus this user's
-specific actual grant for internal prep booking, with current availability,
-deduplication and exact native saved-event readback. This does not authorize
-customer invitations, sends or other calendar edits, and adds no new cadence.
+Before preparing or revising replies use docs/ACTION-CARDS.md. Check the
+original request or booking, latest exact incoming and sent messages and
+confirmed outcomes. Address the conversation first. Preserve partial asks,
+user edits and completed stages. Verify meaning at every length, including
+qualifications and ownership. Save exact Slack workspace and conversation
+bindings with browser fallback. Never send or reopen completed work from a
+draft. For multiple requirements from a verified rep, record the thread and
+existing artifact for docs/CUSTOMER-REQUIREMENTS.md at daily review.
 
+### Changed demos
 
-Within this existing run, follow docs/SLACK-READ-PLAN.md, docs/REVIEW-RECOVERY.md
-and docs/TECHNICAL-FAILURE-REPORTS.md. Save actual failed-stage receipts and keep
-completed phases, clocks and source gaps. On the first actual failure, perform
-substantial root-cause diagnosis, a supported bounded local fix and meaningful
-test, then rerun the affected phase. Distinguish code defects from real access
-or source-visibility limits; do not manufacture patches or bypass permission
-requirements. A second actual failure immediately requires deep repair and an
-escalated incident. Later observations consolidate; unchanged status polls are
-not retries. Do not wait for a third failure to escalate.
+Use docs/DEMO-PREP.md and docs/DEMO-BUILD.md for new or changed demos.
+Verify the rep, original time and source. Without completed prep or explicit
+agreement, draft a coverage check instead of creating a build card. Use
+approved Calendar access to verify prior prep. Unknown calendar coverage
+cannot establish missing prep. Keep one task for genuinely missing agreed
+prep with `automation_feature_id: "demo_prep_booking"`. Only an enabled
+preference plus specific current-user authorization can permit internal prep
+booking after live availability, deduplication and exact saved-event readback.
+No customer invites, messages, other edits or extra cadence.
 
-Use the Slack read planner for oversized/stalled date/conversation windows,
-current AX IDs and verified search focus, exact body/attachment/reply extent,
-closing ID/version unions and a fresh final delta. A completed page list is not
-semantic coverage. This remains within the original enabled source scope.
+### Save and recover
 
-Optional technical email is the sole narrow exception to the no-send default
-here: only if this current user has explicitly enabled the transparent fixed-
-maintainer/schema reporting consent, drain one consolidated body-free report in
-this existing run. Prefer a configured verified relay; if absent, use an already
-healthy authorized native mail or signed-in Computer Use path. Save intent before
-compose/send and verify the exact Sent item afterward. Unknown outcomes block
-retries. Report only allowlisted technical metadata, never source text, customer
-or user identities in the body, raw errors, URLs or attachments. The direct-mail
-sender address is disclosed in the opt-in. Do not add mail scopes, connectors,
-credentials, public posts, new schedules or personal-write grants. Preserve
-product-rating consent, models, times and all unrelated write gates.
+Merge compact source receipts and a personal packet. Preserve edits and
+progress. Verify affected views. Notify only for a meaningful new ask,
+changed outcome or material blocker. Leave the daily review actual receipts,
+remaining deltas and gaps. Quiet results are valid.
 
+At terminal review or repair import, follow docs/DATA-CONTRACT.md and
+docs/REVIEW-RECOVERY.md. Include `review_execution` with actual owning
+run ID, version, aware start/end clocks and stage outcomes. Inspect and act on
+`review_recovery` before ending. Save actual failures, preserve completed
+phases and separate access limits from code defects. First failure requires
+substantial diagnosis, an authorized bounded fix where supported, meaningful
+test and affected-phase rerun. Import actual repair and proof. A second real
+failure requires immediate deep repair and escalation. Consolidate later
+observations. Polls, plans, elapsed time and active runs establish no attempts
+or completion. Never manufacture patches or bypass permission limits.
 
-At each actual terminal review/repair import, include the `review_execution` metadata envelope from docs/DATA-CONTRACT.md with the real owning run ID, version, aware start/end clocks and structured stage outcomes. The importer automatically ingests these receipts and returns `review_recovery`; inspect and act on that result before ending this existing run. Execute the supported diagnostic/fix/test/affected-phase rerun under existing authority, then save/import the actual repair receipt and verified proof. An imported suggestion is not execution, and no terminal receipt may be inferred from a status poll, elapsed clock or an active run. State/Settings polls only drain saved pending receipts and never send or execute repairs.
+### Optional technical reporting
 
-CALL body quality: follow docs/CALL-NOTES.md and run scripts/check_call_note_quality.py before any separately authorized CALL save. Preserve complete raw sources privately; use a concise faithful recap with actual attribution and accepted next steps, not provider markup or raw transcript paste. Keep activity clocks, matching, deduplication and native verification unchanged. This adds no CRM authority or new cadence.
+Only with explicit current-user consent to the fixed maintainer and schema
+follow docs/TECHNICAL-FAILURE-REPORTS.md for one consolidated body-free
+report in this run. Prefer a verified relay. If absent use already authorized
+healthy native mail or permitted signed-in Computer Use. Disclose direct sender
+address in the opt-in. Save intent before compose and verify the exact Sent
+item or relay receipt. Never retry an uncertain outcome. Allowlisted diagnostics
+only. Exclude user or customer identities from the body, source text, raw errors,
+URLs and attachments. No new mail scopes, credentials, connectors, publication
+or other grants. Keep separate rating consent, model and cadence unchanged.
+
+Separately authorized CALL saves belong to their own workflow under
+docs/CALL-NOTES.md and scripts/check_call_note_quality.py. Preserve private
+raw sources, concise attributed prose, accepted next steps, original clocks,
+matching, deduplication and native readback.

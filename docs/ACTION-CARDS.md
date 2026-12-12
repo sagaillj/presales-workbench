@@ -70,6 +70,10 @@ Drag a card by its dotted handle to change its position within External or Inter
 
 ## Prepared response alternatives
 
+Check each version against the same source facts, scope restrictions and saved
+edits. Assignment establishes ownership. Only claim work has started or ended
+when the source confirms it. Check explicit word limits locally.
+
 For a necessary communication, prepare at least three distinct responses for the same verified audience: a recommended balanced version, a very concise version and a more detailed or otherwise useful alternative. Adapt these choices to the actual ask rather than forcing a rigid template. Store them in the communication record as response_variants with stable id, label, body, recommended and an optional recommendation reason. The carousel shows the top pick first and copies only the selected response.
 
 Use short paragraphs and real numbered or bullet lists. Slack wording should be warm, conversational and direct, using the recipient’s name and normal contractions where appropriate. Preserve material facts and caveats across alternatives; never add promises or claim a test or send happened. Recipient/channel reminders stay outside copied text.
