@@ -1,7 +1,7 @@
 {
   "version": "0.17.2",
-  "built_at": "2026-12-12T23:38:23.283028+00:00",
-  "input_fingerprint": "6ea968c1131c1b91e00503c4ff55002e8fad9ea4451496afa0d2d08fcb4e91ec",
+  "built_at": "2026-12-12T23:52:27.604722+00:00",
+  "input_fingerprint": "36fb3e525f1526e8a1e9520b2afbf0fb733008955ba8210b7624284a3a507ec4",
   "source_files": {
     ".agents/skills/presales-daily-closeout/SKILL.md": "43abd387bee6597664e633cbb0acf823eb5780278e04f354f3ef5707bdd72d3c",
     ".agents/skills/presales-demo-prep/SKILL.md": "3a5a241749a451e79554f388054cd98f8aac39c0def75810d1ecbe5162281fd3",
@@ -226,7 +226,7 @@
     "docs/FEEDBACK.md": "2baa4b16e22e7a49c259f788956163a444dc5c96a8c69a07a90031a5fdca47fa",
     "docs/FIRST-TEST.md": "dcedd45cd24833d20f88e79c30c838978bd9746d277995550b3e8cd796a6dbf2",
     "docs/INTERNAL-ANSWER-RESEARCH.md": "3e332eb24b09ea528d68ae4161eb667b2e57b2de0fee9b0e3576c1e7043638e9",
-    "docs/MANAGER-REVIEW.md": "e019bea3e4529b60417e07632aa5bd3a80027741e5a23be7d56c40c44409263b",
+    "docs/MANAGER-REVIEW.md": "f0ed3d5b17192838d23b930e2d5cacaae468f8ea8b96dd2a11141594c05f90ec",
     "docs/ONBOARDING.md": "2b3adb5af8949ba25a924e6b44b5ed69d97dad373aad817643d250eaeaf4e376",
     "docs/OPERATIONS.md": "abcb7d92b9a99ac0c75467b4487addd6228e1ad6c7d358a4a44f9cad023e624a",
     "docs/QCI.md": "46a5852aba0ceff2dda2eabd6c3334486558fe9c5a530b80e6789bccdd50b243",

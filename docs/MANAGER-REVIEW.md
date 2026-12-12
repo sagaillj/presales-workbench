@@ -40,6 +40,21 @@ before creating any manager intervention. Leave the existing intervention
 and weekly completion receipts to the coordinator. Record wall time, coverage
 gaps and actual usage where available in the normal run log.
 
+### Local preview validation
+
+A nine-report preview verified the full open Active/Tracking inventory through
+three parallel HubSpot batches in 8.1 seconds. The direct connector recovered
+coverage while the first app-server attempt was blocked by the test shell's
+sandbox. A permitted read-only native retry returned the same deal IDs.
+
+Hex exposed a scorecard row for each report and omitted the manager from the
+SE-only capacity table. The team read took about 76 seconds. The full preview
+verification took 3 minutes 24 seconds, including recovery and readback.
+That leaves the two-minute end-to-end target unverified. The source workers
+made no additional model turns. Total provider cost was unavailable. The
+preview used the operator's verified access. Manager-owned interventions
+and coaching coverage still require an authorized manager session.
+
 ## Deal interventions
 
 During the scheduled weekly contributor review or on the evening before a verified 1:1, pull the latest changed open deals assigned

@@ -54,7 +54,7 @@
       "bytes": 2120
     },
     "PACKAGE-REPORT.json": {
-      "sha256": "b60cfb17b3ceeeb1ab1b27bc0a1e7f7fda83439d8653b7e3c24864e2df76394e",
+      "sha256": "17d3cddf68baf5d6fe88152ff8905c7852c171d973c99ab45a0209f580a0be8d",
       "bytes": 34855
     },
     "README.md": {
@@ -906,8 +906,8 @@
       "bytes": 2254
     },
     "docs/MANAGER-REVIEW.md": {
-      "sha256": "e019bea3e4529b60417e07632aa5bd3a80027741e5a23be7d56c40c44409263b",
-      "bytes": 8209
+      "sha256": "f0ed3d5b17192838d23b930e2d5cacaae468f8ea8b96dd2a11141594c05f90ec",
+      "bytes": 9063
     },
     "docs/ONBOARDING.md": {
       "sha256": "2b3adb5af8949ba25a924e6b44b5ed69d97dad373aad817643d250eaeaf4e376",
