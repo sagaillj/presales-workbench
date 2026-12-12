@@ -7,6 +7,39 @@ Compare actual decisions and commitments across sources. Capture only the
 few changes that need the manager. Keep this evidence in the manager's local
 workspace. It does not submit CRM changes, send messages, or grant access.
 
+## Parallel team intake
+
+Run this in the manager's own verified Workbench during the existing evening review.
+Build the approved Calendar receipt from the contributor profile runbook, then run
+`python3 workbench.py manager-profile-plan CALENDAR_RECEIPT.json`.
+The result gives the due reports and a single Hex group. Keep both lanes in flight:
+
+- Start `python3 workbench.py manager-profile-plan CALENDAR_RECEIPT.json --read-team-pipeline`
+  as a background command. It uses up to three independent HubSpot connector
+  sessions for disjoint groups of due reports. Each session verifies the signed-in
+  manager and portal, resolves the verified roster identities, then pages a
+  narrow open Active/Tracking inventory. It saves complete per-report snapshots
+  using the existing profile format, with no model turns for the inventory.
+  Reuse those snapshots to compare material changes against the prior review.
+- If the plan marks the Hex group approved, give one read-only worker the
+  authorized team scorecard and capacity read for the group, while HubSpot runs.
+  Check the signed-in account and exact roster matches, and reuse the last
+  verified export when its source revision is current. Return one team snapshot
+  for the coordinator to verify and save in `workspace/leadership/hex.json`.
+  When workers are unavailable, do one team read in the current run. If Hex is
+  unavailable, record the gap and retain previously verified figures with their
+  original observation date. Never substitute sample data for a live snapshot.
+
+The ordinary scoped team delta targets two minutes, including reconciliation.
+The HubSpot intake stops requesting pages after 85 seconds. Keep completed
+per-report results and report any partial or unavailable reports by lane.
+Initial baselines and recording backfills can take longer. An empty verified
+deal inventory is valid. A capped search or incomplete owner match is partial.
+Compare exact deal stage or owner changes and verify the actual live request
+before creating any manager intervention. Leave the existing intervention
+and weekly completion receipts to the coordinator. Record wall time, coverage
+gaps and actual usage where available in the normal run log.
+
 ## Deal interventions
 
 During the scheduled weekly contributor review or on the evening before a verified 1:1, pull the latest changed open deals assigned
@@ -58,7 +91,7 @@ No additional schedule is required. Treat older fourteen-day batches as
 historical records with their original source and dates.
 
 For each direct report, identify the complete source-bounded inventory of
-customer-facing calls in the prior 14 days. Verify actual SE participation.
+customer-facing calls in the prior seven days. Verify actual SE participation.
 Reconcile CRM CALLs and available Gong, Zoom, approved Wispr or other recording
 sources. Use linked transcript excerpts and actual timestamps. Where there is
 no recording or transcript, retain the call in the inventory with that gap.

@@ -60,6 +60,12 @@ keep quiet passes quiet and report material gaps honestly. The local folder,
 runtime and tools must be available when the job runs. Do not promise execution
 from a sleeping/unavailable computer.
 
+On the existing hourly run, use verified exact Calendar occurrences to remove
+elapsed, canceled, or declined event-only tasks from active work, preserving
+their history and any independent follow-through. Refresh overdue availability
+on open booking cards with a bounded batched free/busy read. Connector errors
+never become available slots. A calendar refresh makes no booking or model turn.
+
 For a newly authorized Workbench review, set the newest visible stable GPT Sol
 model that supports High reasoning. Use `python3 scripts/workbench-frontier.py`
 to read the signed-in catalog with GPT-6.2 Sol High as the current fallback.

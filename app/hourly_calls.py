@@ -91,7 +91,7 @@ def evaluate(occurrences, records, at):
     return output
 
 
-def inventory(root, client, thread, email, at, unpack, *, database=None):
+def inventory(root, client, thread, email, at, unpack, *, database=None, calendar_observer=None):
     result = {'state': 'partial', 'ready': [], 'pending': [], 'settled': []}
     try:
         if not profile_matches(client.tool(thread, 'google_calendar.get_profile', {}), email):
@@ -104,6 +104,8 @@ def inventory(root, client, thread, email, at, unpack, *, database=None):
         }, timeout=15))
         if not isinstance(response.get('events'), list):
             return {**result, 'gap': 'Live Calendar events unavailable.'}
+        if calendar_observer:
+            calendar_observer(response['events'])
         occurrences = timed_events(response['events'], lower, upper)
         ended = [key for key, (_, end) in occurrences.items() if end <= at]
         argv = [sys.executable, str(Path(root)/'scripts/call-audit-delta.py'), 'scan',
@@ -118,6 +120,7 @@ def inventory(root, client, thread, email, at, unpack, *, database=None):
             records = json.loads(call.stdout)
         incomplete = response.get('next_page_token') or records.get('next_offset') is not None
         return {**evaluate(occurrences, records['items'], at), 'state': 'partial' if incomplete else 'checked',
+                'identity_verified': True,
                 'from': lower.isoformat(), 'through': at.isoformat(), 'calendar_through': upper.isoformat(),
                 'gap': 'A bounded Calendar or Wispr page remains for the backstop.' if incomplete else None}
     except (OSError, ValueError, KeyError, TypeError, RuntimeError, TimeoutError, subprocess.SubprocessError):

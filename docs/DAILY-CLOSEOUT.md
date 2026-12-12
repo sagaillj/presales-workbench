@@ -19,6 +19,14 @@ For every Slack read, follow SLACK-UNREAD-PRESERVATION.md alongside SLACK-READ-P
 
 Review available completed meetings/recordings, current owned deals, newly sent and received communications, replies on pending promises, new assignments and upcoming meetings. Invitations and RSVP do not establish attendance. A failed source is a gap, not an empty successful search. Record per-source query/window, pages or extent and successful cutoff; never advance a complete audit watermark across a gap.
 
+Use [internal answer research](INTERNAL-ANSWER-RESEARCH.md) for rep questions
+that need internal product or process knowledge. Use the
+[worksheet workflow](CUSTOMER-REQUIREMENTS.md) for verified formal RFPs,
+bundles of six or more distinct questions, and exchanges of ten or more
+substantive emails on one deal issue. Check the current fast-intake
+ledger and saved intents before any new-deal action, and reconcile pending
+readbacks before repeating a write.
+
 For deal calls follow CALL-HYGIENE.md. Identify unanswered customer questions and owned promises independently from demo-build tasks. Check the latest replies so a resolved question does not become a fresh task. Do the available research first: use current primary sources, preserve product limits, prepare a referenced response and name the actual recipients. Keep internal-only material out of customer-ready wording.
 
 For new assignments, confirm the current owner, stage, amount, SE owner and next known meeting using the CRM. Assignment and a status flag alone are not substantive engagement. Read the exact latest incoming and sent conversation before choosing whether the useful remaining action is an introduction, direct acknowledgment or substantive answer. Follow ACTION-CARDS.md: acknowledge the actual booking/request and communicate a verified completed outcome first; add only useful unresolved prep questions. Preserve completed assignment and distinct unsent reply stages; avoid duplicate first touches after verified contact. Routing rules must come from the new user’s team policy.
@@ -167,7 +175,7 @@ notes and decisions when their sources have not changed.
 
 Verified local progress must remain reviewable when sources are partial. Use the supported partial import/refresh, retain exact coverage and guard failures, and preserve full-closeout/checkpoint requirements. Never hand-edit generated projections or label a partial import complete.
 
-For a verified Manager Edition with approved read scope, prepare due weekly portfolio or next-day 1:1 evidence in [Manager review](MANAGER-REVIEW.md). Reuse the existing nightly run and current roster.
+For a verified Manager Edition with approved read scope, prepare due weekly portfolio or next-day 1:1 evidence in [Manager review](MANAGER-REVIEW.md). Reuse the existing nightly run and current roster. Start the parallel HubSpot and Hex intake there while other due sources are checked.
 
 
 ## Original administrative handoffs
@@ -208,3 +216,12 @@ Separate current action capture from older contact reconstruction with app/assig
 A footer must distinguish verified terminal execution with retained source limits from an unfinished partial review. Use completion wording only from matching saved terminal receipts, retain the source limits in Records & sources, and preserve failed/unfinished labels.
 
 Hourly comparison receipts: reconcile a stale ready/pending occurrence against the saved call-audit source result using the exact meeting, source fingerprint and Calendar occurrence. A reasoned matching exclusion clears that stale flag without logging a CALL. Changed evidence, missing reasons and unmatched occurrences remain pending. Use `scripts/workbench-hourly-week.py`; counts and source coverage remain separate.
+### Individual-contributor Slack intake
+
+Use `python3 app/slack_daily_scan.py --email EMAIL --start FROM --end TO --scope SCOPE.json --output reports/RUN/slack-native.json`
+with the cutoff and verified current `channels` and unresolved `roots` as
+`[channel_id, message_ts]` pairs. Start it alongside independent source reads.
+Use the indexed shards, stitched thread evidence and exact per-channel history
+receipts. Continue unresolved histories, older-root replies and attachments
+through the existing approved recovery path. Indexed search leaves exact
+history gaps open. Keep the existing decision, final-delta and save guards.

@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 from manager_continuity import clip, lock, moment, obj, read, rows, source
 from manager_review import coaching, deal_url, readable, safe_packet
 from one_on_one_actions import display as action_status
+from usage_reporting import edit_lock
 
 PHASES = {'Weekly portfolio', '1:1 prep'}
 STATUSES = {'Active', 'Tracking'}
@@ -225,6 +226,7 @@ def pipeline(values, now, preview):
             try: end=date.fromisoformat(str(deal.get('close_date'))).isoformat()
             except ValueError: end=None
             unique[ident]={'id':ident,'name':title,'status':deal['status'],'close_date':end,'url':url,
+                           'stage_id':clip(deal.get('stage_id'),80),
                            'events':evidence(deal.get('events'),at,preview)[:3]}
         total=row.get('expected_count')
         current=len(unique)
@@ -242,12 +244,15 @@ def pipeline(values, now, preview):
         if earlier:
             if earlier['status']!=row['status']:
                 delta.append(f"{earlier['status']} → {row['status']}")
+            if row['stage_id'] and earlier['stage_id'] and row['stage_id']!=earlier['stage_id']:
+                delta.append('Deal stage changed')
             if row['close_date'] and earlier['close_date']!=row['close_date']:
                 delta.append(f"Expected close moved to {row['close_date']}")
         elif prior and prior[2]:
             delta.append('New to the Active or Tracking list')
         changes=[event for event in row['events'] if not prior or moment(event['observed_at'])>prior[0]]
-        deals.append({**row,'delta':delta,'events':changes})
+        display={key:value for key,value in row.items() if key!='stage_id'}
+        deals.append({**display,'delta':delta,'events':changes})
     deals.sort(key=lambda row:(row['status']!='Active',not bool(row['delta'] or row['events']),row['name'].casefold()))
     coverage='stale' if now-checked>timedelta(days=8) else 'verified' if complete else 'partial'
     return {'state':coverage,'observed_at':checked.isoformat(),
@@ -313,7 +318,7 @@ def merge_packet(path, scope, incoming, *, at=None):
         raise ValueError('Use only current verified direct-report IDs.')
     merged_groups={'meetings':('id',70),'pipeline_reviews':('checked_at',16),
                    **{key:('source_url',24) for key in EVIDENCE_GROUPS}}
-    with lock:
+    with lock, edit_lock(Path(path).parent, '.contributor-profiles.lock', wait=True):
         old=read(path,max_size=PACKET_LIMIT)
         people=obj(old.get('people')) if old.get('owner_email')==scope['email'] else {}
         for ident,value in updates.items():

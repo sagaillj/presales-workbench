@@ -90,7 +90,8 @@ def update_preferences(folder, body):
         return preferences(folder)
 
 
-def _calendar(folder, state):
+def _calendar(folder, state, now):
+    from hourly_calendar_cards import merge_occurrences
     events = []
     for name in ('calendar-prep-review.json', 'demo-prep-review.json'):
         events.extend(rows(read(Path(folder) / name, {}).get('events', [])))
@@ -103,7 +104,7 @@ def _calendar(folder, state):
         prior = latest.get(event['id'])
         if prior is None or observed >= clock(prior['verified_at']):
             latest[event['id']] = event
-    return list(latest.values())
+    return merge_occurrences(folder, latest.values(), now)
 
 
 def snapshot(folder, state=None, *, now=None, include_inactive=False):
@@ -126,7 +127,8 @@ def snapshot(folder, state=None, *, now=None, include_inactive=False):
         if isinstance(task.get('demo_request'), dict):
             signals.append({**task['demo_request'], 'parent_task_id': task.get('task_id') or task.get('id')})
 
-    calendar = _calendar(folder, state)
+    calendar = _calendar(folder, state, now)
+    occurrences = {str(event['id']): event for event in calendar}
     checkins = {}
     cancelled = {str(e['id']) for e in calendar if e.get('status') in INACTIVE or e.get('rsvp') == 'declined'}
     for event in calendar:
@@ -167,6 +169,9 @@ def snapshot(folder, state=None, *, now=None, include_inactive=False):
     candidates = []
     for signal in latest.values():
         key = str(signal.get('event_id') or signal.get('id'))
+        event = occurrences.get(str(signal.get('event_id') or ''))
+        if event and event.get('at'):
+            signal = {**signal, 'due_at':event['at']}
         evidence = signal.get('source', {})
         due = clock(signal.get('due_at'))
         if (signal.get('intent_verified') is not True or signal.get('user_responsible') is not True

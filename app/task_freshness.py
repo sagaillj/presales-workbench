@@ -47,10 +47,12 @@ def record(folder, rows, now=None):
 
 
 def project(folder, state, now=None):
+    from hourly_calendar_cards import FILE as OCCURRENCES, retirement_reason
     now = now or datetime.now(timezone.utc)
     plan = state['morning_plan']
     saved = read(Path(folder) / FILE, {'items': {}})['items']
     history = state.get('task_history', {}).get('items', {})
+    occurrences = read(Path(folder) / OCCURRENCES, {})
     due = []
     retired = set()
     for lane in ('priorities', 'internal'):
@@ -60,6 +62,11 @@ def project(folder, state, now=None):
             progress = state.get('progress', {}).get('tasks', {}).get(ident, {})
             if any(progress.get(key) for key in ('done', 'archived', 'deleted')):
                 current.append(item)
+                continue
+            reason = retirement_reason(item, occurrences, now)
+            if reason:
+                retired.add(ident)
+                plan.setdefault('not_on_today', []).append({**item, 'task_id': ident, 'filter_reason': reason})
                 continue
             review = saved.get(ident, {})
             if review.get('decision') == 'obsolete':

@@ -230,7 +230,7 @@ def screen(root, owner, rows, client_class=AppServer):
               'uncertain completion, or specific requests in group and tagged messages. '
               'Ignore only clearly unrelated messages. Never create, close, send, or change anything. '
               'Return exact JSON {"items":[{"id":"the exact key","route":"candidate|review|ignore"}]}. '
-              'Return every input key exactly once.\n' + json.dumps(content, ensure_ascii=False))
+              'Return every input key exactly once.\n' + json.dumps(content, ensure_ascii=False, separators=(',', ':')))
 
     def capture(item):
         if item.get('type') == 'agentMessage':

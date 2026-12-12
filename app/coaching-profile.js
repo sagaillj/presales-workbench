@@ -4,7 +4,7 @@ const doc=root.document;
 const dates=new Intl.DateTimeFormat(undefined,{dateStyle:'medium'});
 const bannerScenes={shore:'Sunny shore',forest:'Sunlit forest',lake:'Alpine lake'};
 const bannerPreference='workbench-profile-banner';
-let profileActions, scene;
+let profileActions, profileArrows, scene;
 function element(tag,text,className){
  const node=doc.createElement(tag);
  if(text)node.textContent=text;
@@ -129,6 +129,7 @@ function installProfileActions(){
   carousel.append(control);
  }
  profileActions=actions;
+ profileArrows=carousel;
  actions.append(buttons,gear,carousel);
  const appearance=doc.getElementById('appearance-settings')||doc.getElementById('manager-appearance');
  if(appearance){
@@ -142,7 +143,15 @@ function mountBanner(banner,{controls=false}={}){
  banner.dataset.scene=scene||savedScene();
  if(controls){
   const actions=installProfileActions();
-  if(actions)banner.prepend(actions);
+  if(actions){
+   banner.prepend(actions);
+   const nav=banner.querySelector('.workspace-profile-nav');
+   if(nav&&profileArrows&&!nav.parentElement.classList.contains('workspace-profile-navigation')){
+    const navigation=element('div',null,'workspace-profile-navigation');
+    nav.before(navigation);
+    navigation.append(profileArrows,nav);
+   }
+  }
  }
 }
 function render(host,profile,{showHeader=true}={}){

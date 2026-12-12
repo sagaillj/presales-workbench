@@ -184,6 +184,8 @@ class Store:
             state=demo_preparation.project_tasks(self.folder,state)
             if self.mode == 'personal':
                 workbench_intros.project(self.folder,state)
+                import deal_assignment_fast
+                deal_assignment_fast.project(self.folder,state)
             references=task_references.assign(self.folder,state['morning_plan'])
             state['task_references']={key:references[key]['code'] for key in catalog(state) if key in references}
             if self.mode == 'personal':
@@ -858,6 +860,8 @@ def main():
     commands.add_parser('manager-review-window',help='Print the current and next coaching windows')
     plan_manager=commands.add_parser('manager-profile-plan',help='Plan initial and weekly direct-report checks')
     plan_manager.add_argument('meetings',nargs='?',help='Verified upcoming Calendar occurrences for weekly and 1:1 checks')
+    plan_manager.add_argument('--read-team-pipeline',action='store_true',
+                              help='Read and save approved due HubSpot inventories in parallel')
     intake_actions=commands.add_parser('one-on-one-task-import',help='Create ordinary tasks from verified commitments for this owner')
     intake_actions.add_argument('packet',help='Verified 1:1 commitment packet for the assignee')
     import_manager=commands.add_parser('manager-profile-import',help='Merge verified receipts into local contributor history')
@@ -943,7 +947,22 @@ def main():
             if payload.get('owner_email')!=scope['email'] or payload.get('verified') is not True:
                 raise SystemExit('Use verified Calendar occurrences for this manager.')
             weekly=plan(scope,current,payload.get('meetings'),zone=zone)
-        print(json.dumps({'initial_checks':initial_checks(scope,current),'checks':weekly}))
+        from manager_team_review import collect, lanes, record
+        initial=initial_checks(scope,current)
+        result={'initial_checks':initial,'checks':weekly,'team_checks':lanes(scope,initial,weekly)}
+        requests=profile.get('read_requests',{})
+        manager_reads=profile.get('leadership',{}).get('source_reads_enabled') is True
+        if result['team_checks']['hex']:
+            result['team_checks']['hex']['approved']=manager_reads and requests.get('hex',{}).get('requested') is True
+        if args.read_team_pipeline:
+            if not manager_reads or requests.get('crm',{}).get('requested') is not True:
+                raise SystemExit('Manager HubSpot reads are unavailable in this workspace setup.')
+            from time import monotonic
+            started=monotonic()
+            pipeline=collect(ROOT,scope,result['team_checks']['hubspot'],profile.get('hubspot',{}))
+            result['hubspot_receipt']={'elapsed_seconds':round(monotonic()-started,2),
+                                       'people':record(pilot,scope,pipeline,initial,weekly)}
+        print(json.dumps(result))
         return
     if args.command=='manager-review-window':
         from manager_review import window
@@ -975,7 +994,11 @@ def main():
     if store.mode=='personal':store.dfy.start()
     if store.mode=='personal':
         from manager_hourly import start as start_manager_hourly
+        from deal_assignment_fast import Watcher, portable_preferences
         start_manager_hourly(ROOT,store.folder)
+        def intake_profile():
+            return read_json(store.profile_path,store.profile)
+        Watcher(ROOT,store.folder,lambda:portable_preferences(intake_profile()),intake_profile).start()
     if store.mode=='personal':adoption_reporting.observe_start(store.folder)
     if store.mode=='personal':codex_usage.start_worker(store.folder)
     if store.mode=='personal':usage_reporting.start_worker(store.folder,usage_config,lambda:read_json(store.progress_path,{}),(ROOT/'VERSION').read_text().strip(),lambda:read_json(store.profile_path,store.profile).get('organization',{}).get('timezone') or 'UTC')

@@ -175,7 +175,7 @@ def save_links(path, scope, body):
 
 
 def snapshot(scope, packet, links_file, *, live=None, hex_link=None, show_private=False,
-             observed=None, zone='America/New_York', absences=()):
+             observed=None, zone='America/New_York', absences=(), calendar_folder=None):
     if not scope:
         return {'cards':[],'reminders':[],'suggestions':[],'links':{},'coverage':{},'editable':False}
     now = observed or datetime.now(timezone.utc)
@@ -193,6 +193,14 @@ def snapshot(scope, packet, links_file, *, live=None, hex_link=None, show_privat
     live_covered = live.get('calendar_state')=='verified'
     if live_covered:
         meeting_rows = rows(live.get('meetings'))
+    if calendar_folder and meeting_rows:
+        from hourly_calendar_cards import merge_occurrences
+        events = [{'id':row.get('id'), 'at':row.get('starts_at'), 'end_at':row.get('ends_at'),
+                   'verified_at':row.get('checked_at'), 'status':row.get('status')} for row in meeting_rows]
+        events = merge_occurrences(calendar_folder, events, now)
+        meeting_rows = [{**row, 'starts_at':event['at'], 'ends_at':event['end_at'],
+                         'status':'declined' if event.get('rsvp')=='declined' else event['status']}
+                        for row,event in zip(meeting_rows,events)]
     cards = {}
     for meeting in meeting_rows:
         member, meeting_id = meeting.get('member'),clip(meeting.get('id'),180)

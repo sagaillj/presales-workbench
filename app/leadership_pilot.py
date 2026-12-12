@@ -494,7 +494,7 @@ class Leadership:
             live = {}
         result = manager_continuity.snapshot(scope,packet,self.folder/'manager-links.json',live=live,
                                          hex_link=self.metrics(scope).get('source_url'),
-                                         show_private=True,zone=config['timezone'])
+                                         show_private=True,zone=config['timezone'],calendar_folder=self.folder)
         return result
 
     def team_calendar(self, selected):

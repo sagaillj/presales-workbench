@@ -20,8 +20,8 @@ Workbench reads it locally and matches it to the verified workspace email.
 
 Verify the manager's current direct-report roster and approved source scope, then
 run `python3 workbench.py manager-profile-plan`. Work through `initial_checks`
-for every listed report, even without a next-day 1:1. Batch the official Hex
-scorecard and capacity reads for the team. For each report, establish the current
+for every listed report, even without a next-day 1:1. Use the [parallel team
+intake](MANAGER-REVIEW.md#parallel-team-intake) for the scoped HubSpot and Hex reads. For each report, establish the current
 open-deal baseline, the last seven days of call evidence, the latest verified
 1:1 and outstanding commitments, and the latest authorized QCI or competency
 goals. Use the existing source packet formats and save them to the local manager
@@ -45,7 +45,7 @@ private and retain existing history, source limits, and consent.
    Each row uses the roster `member`, calendar event `id`, `starts_at`,
    `status: "confirmed"`, `verified: true`, and native `source_url`.
 2. Run `python3 workbench.py manager-profile-plan CALENDAR_RECEIPT.json`.
-   Do only the due lanes. On a next-day 1:1, use the new or changed pipeline
+   Start the [parallel team intake](MANAGER-REVIEW.md#parallel-team-intake) for due lanes. On a next-day 1:1, use the new or changed pipeline
    since last week's baseline plus a seven-day call lookback. A Monday
    portfolio pass covers deals even for people without meetings. Reuse a
    completed pipeline check in that week's 1:1 prep. Capture gaps without claiming completion or launching another full scan.

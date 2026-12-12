@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 from usage_reporting import edit_lock, read, save
 
 
-INSTRUCTION = """From sources you already read, add up to two qci_evidence items to the receipt when there is specific positive feedback attributed to the workspace owner or evidence of progress on an active goal. Each item needs kind (positive_feedback or goal_progress), source_url, at (ISO-8601 with timezone), author, exact excerpt, one-sentence relevance and goal_reference for goal_progress. Generic thanks, self-praise and ambiguous credit stay out. Consult the narrow current goals in docs/continuous-improvement.md only if the item warrants it. Keep this evidence private and separate from tasks. Do not run extra searches."""
+INSTRUCTION = """From sources you already read, add up to two qci_evidence items to the receipt when there is specific positive feedback attributed to the workspace owner or evidence of progress on an active goal. Each item needs kind (positive_feedback or goal_progress), source_url, at (ISO-8601 with timezone), author, exact excerpt, one-sentence relevance and goal_reference for goal_progress. Generic thanks, self-praise and ambiguous credit stay out. Only if relevant, check the owner's approved goals in workspace/profile.json under docs/QCI.md. Keep this evidence private and separate from tasks. Do not run extra searches."""
 
 
 def stage(folder, receipt, owner):

@@ -54,8 +54,8 @@
       "bytes": 2120
     },
     "PACKAGE-REPORT.json": {
-      "sha256": "61ef134daf79bfff43ec12547e18fedcd69b408bda45bcb55ce80e2d401d1c49",
-      "bytes": 33836
+      "sha256": "b60cfb17b3ceeeb1ab1b27bc0a1e7f7fda83439d8653b7e3c24864e2df76394e",
+      "bytes": 34855
     },
     "README.md": {
       "sha256": "c26e83e85fe8876fe6033b4ea39124dd130270f5c8ce7adec892bcb669d352d8",
@@ -242,12 +242,12 @@
       "bytes": 22101
     },
     "app/coaching-profile.css": {
-      "sha256": "c05f27ac0c7a9fd7ce5695a3d9ee932ea0d1b7e92c593d7e3939798fa4e196cf",
-      "bytes": 7895
+      "sha256": "41c4ef9f53dfdae3338b0d7eeffe21cb245c0aba0ea78287021eca3e55450e4e",
+      "bytes": 8289
     },
     "app/coaching-profile.js": {
-      "sha256": "641fd2f7cf4eb04e5d5f5d195d3f44d92ee39a4eebcba55b11d0d098c58b4d8b",
-      "bytes": 17022
+      "sha256": "ef33e1549fdd2cfce98478d3b24d5366f6f2f0a4942a91a283b5007be6f3e96c",
+      "bytes": 17378
     },
     "app/codex-usage.js": {
       "sha256": "914d46d55f9d48dce6326889243f85a0f05d49f40636893c7c74d46413e138cf",
@@ -274,8 +274,8 @@
       "bytes": 4431
     },
     "app/contributor_profile.py": {
-      "sha256": "082819a486ec7eb7dc1faefdb01e80201e2fd43db2b2110c79af360d23de9046",
-      "bytes": 21344
+      "sha256": "8bc8e5a7c24e912b60967a59b69a4025d72d8707671fad7d7fd71252d73119de",
+      "bytes": 21750
     },
     "app/daily-recap.css": {
       "sha256": "e6541a76c9b2f93997a8b3b2a6adda53909cf2f38446bd52ceb21f6831928adf",
@@ -288,6 +288,10 @@
     "app/daily_recap.py": {
       "sha256": "2e682db5890b06569268b9ff28b8e6b5c876ac1fc70a2a984f4623db71801864",
       "bytes": 15881
+    },
+    "app/deal_assignment_fast.py": {
+      "sha256": "bbc7ae80e30baf53a3e4032c893c185d3327bb923710e8d7bc2f8ae022787b2e",
+      "bytes": 25876
     },
     "app/deal_note_quality.py": {
       "sha256": "4471575c1a009478f79f15b7ecc9f45c68a8d4b7c86d47bbd83173789d15b876",
@@ -338,8 +342,8 @@
       "bytes": 11010
     },
     "app/demo_preparation.py": {
-      "sha256": "f02650014c65ede6238e4d8fdc1aee1718dc69b0a7081fa385c03501a231db52",
-      "bytes": 26525
+      "sha256": "628d261edfc1cd10115f70a68fe4c42ea6eac568e80f9b1086c029554d45fd7d",
+      "bytes": 26842
     },
     "app/dfy_runner.py": {
       "sha256": "30d7dc0dd13431e9d18405e643c1332b69d5ba18eb3a1c776ce2e592617464e3",
@@ -381,17 +385,21 @@
       "sha256": "5aa2ed5177a679746d754653ecb39dd1e3149f610ffc5e1976c36856e30dc450",
       "bytes": 39854
     },
+    "app/hourly_calendar_cards.py": {
+      "sha256": "f2abc48aa7ba14fa03a75b422e6cce60bea9bb482b2c277d55e9bc28fb738242",
+      "bytes": 13205
+    },
     "app/hourly_calls.py": {
-      "sha256": "17b69d4610853b66afba81d64e48650a3f15117336ec72c99d442b89a13ee9ae",
-      "bytes": 8802
+      "sha256": "b696fd91021f4010914d1d6059e8c8267df4b21b9ecd9738040e2b492bc6b7cf",
+      "bytes": 8949
     },
     "app/hourly_qci.py": {
-      "sha256": "cafdfbfbcc0739948b63bdb20724dae0676f09a8d0724c936f8ddd3750f19aa8",
-      "bytes": 3034
+      "sha256": "62b906371eb7cd625c29a6e35589d4b9702d425beb20068acbc0bb6f2655726b",
+      "bytes": 3033
     },
     "app/hourly_review.py": {
-      "sha256": "9cddc7ec4c1f68bc3de2a73bb37cdf7e6754a771e8021eb919f4d1ed4bc0d215",
-      "bytes": 19049
+      "sha256": "0bebad028f52592d357d7d1f0b0e9f4d2a9ebbb93bb9b5db1c47099648eea45e",
+      "bytes": 21395
     },
     "app/index.html": {
       "sha256": "03d04e65d834f7c317b1de24a0fc8dea5fee3489c3b3413e6dd77b1a4867098f",
@@ -430,8 +438,8 @@
       "bytes": 16066
     },
     "app/leadership_pilot.py": {
-      "sha256": "51816d0d193ef5f069ef10065cd2c3f48fc83ab96d4eb54682dd8953a66de3d7",
-      "bytes": 33107
+      "sha256": "aaecabd69d1c3144a5512bac9675376c22b074e207e245e6f104e3b29edb3653",
+      "bytes": 33135
     },
     "app/live-activity.css": {
       "sha256": "ef1e67bf803a6d41baf46665b05c982999038a34532edd96cc8a1a5cea582572",
@@ -454,12 +462,12 @@
       "bytes": 9619
     },
     "app/manager_continuity.py": {
-      "sha256": "06f25a243f6b0f18fc3f13911f334957e3fb05e120923a76f27280aca594a745",
-      "bytes": 11726
+      "sha256": "f489f6669d227cc218028396979ed51f6e0164d2ad297b1b2f6cb50fab019b34",
+      "bytes": 12369
     },
     "app/manager_hourly.py": {
-      "sha256": "04d88532bc48d1a1a5c2b623e03ac0a3e3f88de85a09535523e6554d288bf4c0",
-      "bytes": 9554
+      "sha256": "c7f5c0fdd8e4eba1dad5b0be40e1aa9e8d2340d8320672187e80726c6508aa3f",
+      "bytes": 9808
     },
     "app/manager_review.py": {
       "sha256": "f8642f9720eb733e06790734d0253afd06093b3b9207c02f38698ebdf631f665",
@@ -468,6 +476,10 @@
     "app/manager_sources.py": {
       "sha256": "f527ae745678483b5708241d0ce794a40eb810f4666128d40382c46cc014e6df",
       "bytes": 21135
+    },
+    "app/manager_team_review.py": {
+      "sha256": "d68947e40164ce1fe3fe46f92541b45a681728b8352e40c0c497b8e1fd5dfea4",
+      "bytes": 9548
     },
     "app/manual-review.css": {
       "sha256": "fdce08052adafd6edb5b55ce5a22f2a786a344969790c7830eabe43db549d71a",
@@ -478,8 +490,8 @@
       "bytes": 2705
     },
     "app/manual_review.py": {
-      "sha256": "2030975686aa7046fa30c51a461faaef4c93868aad6ff183be32a1e7bf848218",
-      "bytes": 13697
+      "sha256": "ec792fc6f3a786ca2c4d3313132a6e8957bb38c01329f3553fc3ff1bd9bfd24c",
+      "bytes": 14429
     },
     "app/metrics-focus.css": {
       "sha256": "acd0102283b958af16b7bf53d58a09dbd4ddad24eb677758243964abc7f9cb01",
@@ -629,13 +641,17 @@
       "sha256": "a8aa75dddd7511bb282867a4bdcc29f9d5f05a91e29499121cdc9108a321662d",
       "bytes": 1200
     },
+    "app/slack_daily_scan.py": {
+      "sha256": "d82bf080a0c63f1bca22c3fcc0a82b7703045a0b14ae94c847412faeabdee76f",
+      "bytes": 16669
+    },
     "app/slack_draft.py": {
       "sha256": "56012ede947ef6e5cf44b9b32984eb2552dcf2987dba6bb230f58c18ac8a3dda",
       "bytes": 3749
     },
     "app/slack_fast.py": {
-      "sha256": "5a8d14ac067357d4442617d7d12a3cb3fb2e1a0a3c75d99ccbe1b3583cd6f8d9",
-      "bytes": 18871
+      "sha256": "01c47a8836fdce41cc2b5c6ced7f59c4f4fa714a01ed258af4575b45c0443a7c",
+      "bytes": 18894
     },
     "app/slack_read_plan.py": {
       "sha256": "119a6aa2bcff6251055e0acff8e0e9290888b8ba707b6064c4712035834e6058",
@@ -674,8 +690,8 @@
       "bytes": 5051
     },
     "app/task_freshness.py": {
-      "sha256": "0ea5a53119345a05d91911f3eac2b56405775aceaaa83b7d7b9ee642c3b005ba",
-      "bytes": 4054
+      "sha256": "a30fe157d2d64fa1aeb4314aecd066036f92fde4ec16a674a706da9e7a8f4342",
+      "bytes": 4444
     },
     "app/task_progress.py": {
       "sha256": "c17513145bc0d4ef1da5d21f874b476b490bd061b5e449dff8ba5858291a44ae",
@@ -842,16 +858,16 @@
       "bytes": 1386
     },
     "docs/CONTRIBUTOR-PROFILES.md": {
-      "sha256": "34e75a07238dcad3c063c07ada26e09013f92838164521a77df80b74204522c2",
-      "bytes": 9109
+      "sha256": "3588ee8106ddef04c1f5e21d96562d6c001ba13234c78e573f2f50cd4996d992",
+      "bytes": 9217
     },
     "docs/CUSTOMER-REQUIREMENTS.md": {
-      "sha256": "e783b4ac8ef99cb966029a0baa04f722e90ed5dcdcd6ec580f800caa39ef9131",
-      "bytes": 2429
+      "sha256": "6fe5f6228c733148a710636c03195a6985c593c0a7fad8aca7d84ecb5016ddc0",
+      "bytes": 3259
     },
     "docs/DAILY-CLOSEOUT.md": {
-      "sha256": "0384d6f5eb3808824b39c0e1783f26fa1f18c5618cc2aa324d027246687fff59",
-      "bytes": 24022
+      "sha256": "74bed6274bde2ddd1363c37b3c7e2f6f1df5ba4a7a93e668d444db69d57e42c1",
+      "bytes": 25197
     },
     "docs/DATA-CONTRACT.md": {
       "sha256": "8a263554181774bb886782082c89a9d1e771077a055cdf2f4ee106fb7572a902",
@@ -869,6 +885,10 @@
       "sha256": "be9f36b422c0d33e08a15c8b13a5cf88afcb132486fc74e513bc67f6bdffd4b2",
       "bytes": 6973
     },
+    "docs/FAST-DEAL-INTAKE.md": {
+      "sha256": "cff1d289c116081d2e1566b2af122b546dd82f5f575a6cac4e5dcc3a540f10bb",
+      "bytes": 1472
+    },
     "docs/FEATURE-EXECUTION.md": {
       "sha256": "89603c53d98e50cdaaa7a9eb33d1ca3d318a81eb862000b8ea20c66933c91cb9",
       "bytes": 6512
@@ -881,9 +901,13 @@
       "sha256": "dcedd45cd24833d20f88e79c30c838978bd9746d277995550b3e8cd796a6dbf2",
       "bytes": 3915
     },
+    "docs/INTERNAL-ANSWER-RESEARCH.md": {
+      "sha256": "3e332eb24b09ea528d68ae4161eb667b2e57b2de0fee9b0e3576c1e7043638e9",
+      "bytes": 2254
+    },
     "docs/MANAGER-REVIEW.md": {
-      "sha256": "bd4960d231c206408de8e5cfe63f32b7ff83cbe5997cda6a3e485d5c544b7a59",
-      "bytes": 5996
+      "sha256": "e019bea3e4529b60417e07632aa5bd3a80027741e5a23be7d56c40c44409263b",
+      "bytes": 8209
     },
     "docs/ONBOARDING.md": {
       "sha256": "2b3adb5af8949ba25a924e6b44b5ed69d97dad373aad817643d250eaeaf4e376",
@@ -906,8 +930,8 @@
       "bytes": 4844
     },
     "docs/SCHEDULING.md": {
-      "sha256": "ef932318124f96ad1566c521a3e9b8d10a650192868e2a8162c170ad6a5c8713",
-      "bytes": 7543
+      "sha256": "16edd7e1e1e33dd7b3155114ace7f533b6baeaf7058ee96f15c698482521b659",
+      "bytes": 7937
     },
     "docs/SETUP-CONFIG.md": {
       "sha256": "a11625aaed892d57f77e4eada98e9c8fb5f5fc3a4f2652037e07f2538df6d778",
@@ -1085,6 +1109,10 @@
       "sha256": "cbc018146a96ce603b752b2e1e110e6922bd1e001b3a39a1f4ff6772db300dcb",
       "bytes": 8482
     },
+    "scripts/test_deal_assignment_fast.py": {
+      "sha256": "692d5292a95d76018b79a82e3dcfd031ee6a7f852f12dc6b94b1a2fb4bc4629a",
+      "bytes": 6744
+    },
     "scripts/test_deal_note_quality.py": {
       "sha256": "cb0572518aeb1f9e7190d3e191d21e03395428c1cfe687b2b99597b2891566d3",
       "bytes": 3144
@@ -1149,6 +1177,14 @@
       "sha256": "0f2ca9e354c5e94910deb070b95aaf5b666b732ba65f314c2b1284a9d66d5a37",
       "bytes": 2436
     },
+    "scripts/test_hourly_calendar_cards.py": {
+      "sha256": "7a5793f49a8fc854bf3d89ae3815a722672015e9cbca9e025d81b433a100cc11",
+      "bytes": 6731
+    },
+    "scripts/test_hourly_review.py": {
+      "sha256": "b3cdf3611827d339543d734e62e7e5f3920603cfb9259c5a752eef4bb653754e",
+      "bytes": 4965
+    },
     "scripts/test_hourly_week.py": {
       "sha256": "f8bb4d28ac0167e713a725928d32cc0d9ff847168a8eb5874675c5414ad9b3cd",
       "bytes": 2096
@@ -1172,6 +1208,10 @@
     "scripts/test_manager_review.py": {
       "sha256": "ae4d40b6af4456b09ee9212d129ffa3b192b543b26a9aacf71cc9072d614164e",
       "bytes": 5792
+    },
+    "scripts/test_manager_team_review.py": {
+      "sha256": "7a691c768ac44bf498635c850f5edf508d5a51d66819489b08331592b791e473",
+      "bytes": 4918
     },
     "scripts/test_manual_review.py": {
       "sha256": "2c352865eee7f0a71afaf715593233bc98b27f2fb2c88af6815326e5d4f049bb",
@@ -1248,6 +1288,10 @@
     "scripts/test_setup_model.py": {
       "sha256": "1ee0b3c5658e8fc7920a085ccd14f6c9e36a655f6e75e2aef7057ff31450bfe4",
       "bytes": 3548
+    },
+    "scripts/test_slack_daily_scan.py": {
+      "sha256": "80fc4512d5347e1a9f777c85554f0cc4ebf656baa94c6efde5dbd9cb60660c0c",
+      "bytes": 3770
     },
     "scripts/test_slack_read_plan.py": {
       "sha256": "07bd185e9b763cc019ade51b54c065552af66b134a5353d653bda6c2c74bf5a1",
@@ -1326,8 +1370,8 @@
       "bytes": 337
     },
     "workbench.py": {
-      "sha256": "7f07ace69c04aa0cb2e60052540d3e84e9570c796686f3490e18e45a67be40df",
-      "bytes": 75820
+      "sha256": "26a50de0879316c4d1d58ac6b9e0035d186377374a64bd421fbfbbecbd8e2769",
+      "bytes": 77389
     }
   }
 }

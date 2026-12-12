@@ -70,6 +70,7 @@ def wispr_candidates(db, occurrences, scope, end):
 
 def run_lane(worker, client, thread, run, end, probe_only):
     from hourly_calls import timed_events
+    from hourly_calendar_cards import reconcile_occurrences
     from hourly_review import native_cost, payload
     scope = worker.manager_scope
     profile = read(worker.folder/'profile.json', {})
@@ -90,6 +91,9 @@ def run_lane(worker, client, thread, run, end, probe_only):
         native = payload(reply)
         if not isinstance(native.get('events'), list):
             return {**session, 'gap': 'Manager Calendar events unavailable.'}
+        session['identity_verified'] = True
+        if not probe_only:
+            reconcile_occurrences(worker.folder, client, thread, native['events'], end, payload)
         timed = timed_events(native['events'], lower, end+timedelta(hours=3))
         urls = {row.get('id'): row.get('display_url') or row.get('url') for row in native['events']}
         occurrences = {key: {'calendar_id': key, 'start': start.isoformat(), 'end': stop.isoformat(),
@@ -146,7 +150,7 @@ def start(root, folder):
 
     def allowed():
         requests = read(path, {}).get('read_requests', {})
-        return {source for source, key in (('gmail', 'email'), ('slack', 'slack'))
+        return {source for source, key in (('gmail', 'email'), ('slack', 'slack'), ('calendar', 'calendar'))
                 if requests.get(key, {}).get('requested') is True}
 
     worker = HourlyReview(root, folder, scope['email'], preference_source=preferences,
