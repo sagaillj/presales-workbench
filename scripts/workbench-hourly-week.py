@@ -122,7 +122,12 @@ def week(folder, start, end):
     proofs = load(folder.parent/'call-audit-incremental/source-results.json').get('results', {})
     for record in latest.values():
         proof = proofs.get(record.get('meeting_id'), {})
-        if (record['state'] in ('ready', 'pending') and proof.get('fingerprint') == record.get('fingerprint')
+        if (record['state'] in ('ready', 'pending') and record.get('fingerprint')
+                and proof.get('fingerprint') == record['fingerprint']
+                and proof.get('outcome') == 'excluded' and proof.get('reason')
+                and proof.get('calendar_id') == record['calendar_id']):
+            record.update(state='excluded_after_observation', reason=proof['reason'])
+        elif (record['state'] in ('ready', 'pending') and proof.get('fingerprint') == record.get('fingerprint')
                 and proof.get('outcome') == 'verified' and proof.get('call_id') and proof.get('deal_id')):
             record.update(state='verified_after_observation', call_id=proof['call_id'], deal_id=proof['deal_id'])
     daily = daily_usage(folder, days)
