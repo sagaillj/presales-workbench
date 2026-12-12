@@ -4,6 +4,7 @@ Web forms can propose reads and cadence. They cannot grant account access,
 execute installers, create jobs, or record these assistant-only receipts.
 """
 from copy import deepcopy
+from task_identity import merge_view, real_task
 from setup_model import recommendation as setup_model_recommendation
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
@@ -93,6 +94,15 @@ def schedule_defaults(profile):
     saved.setdefault('jobs',[]);saved.setdefault('authorization',{'state':'awaiting_chat_authorization'})
     return saved
 
+def preserve_jobs(saved):
+    # Repeated edits must never erase the evidence of a native light dispatcher.
+    if saved.get('jobs'):
+        history=saved.setdefault('previous_jobs',[])
+        for job in saved['jobs']:
+            if job not in history:
+                history.append(deepcopy(job))
+
+
 def propose_cadence(profile,body,stamp):
     allowed={'action','light_times','light_enabled','daily_time','weekdays_only','timezone','recurring_requested'}
     if set(body)-allowed:raise ValueError('Cadence settings cannot grant authorization or verify jobs')
@@ -116,15 +126,41 @@ def propose_cadence(profile,body,stamp):
         if value!=saved.get('timezone'):saved['timezone']=value;saved['timezone_verified']=False
     if 'recurring_requested' in body:
         if type(body['recurring_requested']) is not bool:raise ValueError('Choose whether recurring upkeep is requested')
+        revoked=not body['recurring_requested'] or profile.get('schedules',{}).get('recurring_requested') is False
+        if revoked and saved['authorization'].get('state')=='chat_authorization_recorded':
+            saved.setdefault('authorization_history',[]).append(deepcopy(saved['authorization']))
+            saved['authorization']={'state':'awaiting_chat_authorization'}
+            saved['recurring_revoked_at']=stamp
         saved['recurring_requested']=body['recurring_requested']
     keys=('light','daily','timezone','recurring_requested')
     changed=any(saved.get(k)!=schedule_defaults(profile).get(k) for k in keys)
     if changed:
         # Keep existing native receipts as history; changing JSON does not update jobs.
-        if saved.get('jobs'):saved['previous_jobs']=deepcopy(saved['jobs'])
+        preserve_jobs(saved)
         saved.update(state='changes_pending' if saved.get('jobs') else 'proposed',enabled=False,updated_at=stamp)
     profile['schedules']=saved
     return profile
+
+def recurring_source_covered(profile, key):
+    request = profile.get('read_requests', {}).get(key, {})
+    authorization = profile.get('schedules', {}).get('authorization', {})
+    owner = profile.get('identity', {}).get('email') or ''
+    if (authorization.get('state') != 'chat_authorization_recorded'
+            or authorization.get('owner', owner.casefold()) != owner.casefold()):
+        return False
+    if 'source_requests' in authorization:
+        scope = authorization['source_requests']
+        if not isinstance(scope, dict) or key not in scope or scope[key] != request.get('requested_at'):
+            return False
+    elif 'requested_at' in request:
+        # A bounded source audit after an older grant does not extend that grant.
+        try:
+            if timestamp(request['requested_at']) > timestamp(authorization.get('authorized_at')):
+                return False
+        except ValueError:
+            return False
+    return True
+
 
 def schedule_status(profile):
     value=schedule_defaults(profile);state=value.get('state','proposed')
@@ -136,6 +172,13 @@ def schedule_status(profile):
     light=dict(value['light'])
     if workbench_manager_light(profile,value):
         light['runner']='workbench'
+        if light['enabled']:
+            pending=[key for key in ('email','slack','calendar','meeting_notes')
+                     if profile.get('read_requests',{}).get(key,{}).get('requested') is True
+                     and not recurring_source_covered(profile,key)]
+            if pending:
+                light['sources_pending_approval']=pending
+                notes[state]=notes.get(state,notes['proposed'])+' Manager hourly checks lack recurring approval for '+', '.join(pending)+'.'
         light['local_times']=[f'{hour:02d}:00' for hour in range(9,17)]
     return {'state':state,'enabled':state=='verified' and value.get('enabled') is True,'recurring_requested':value['recurring_requested'],'timezone':value.get('timezone'),'timezone_verified':value.get('timezone_verified') is True,'light':light,'daily':value['daily'],'job_count':len(value.get('jobs',[])),'note':notes.get(state,notes['proposed'])}
 
@@ -167,6 +210,36 @@ def record_schedule(profile,receipt,stamp):
     authorized=observed(receipt.get('authorized_at'),stamp,'authorization time')
     saved=schedule_defaults(profile)
     if not saved.get('recurring_requested'):raise ValueError('Recurring upkeep has not been requested')
+    if saved.get('recurring_revoked_at') and authorized<=timestamp(saved['recurring_revoked_at']):
+        raise ValueError('This recurring authorization predates the opt-out. Use a new approval.')
+    selected={key:row for key,row in profile.get('read_requests',{}).items() if row.get('requested') is True}
+    sources=receipt.get('recurring_sources')
+    if sources is not None and (not isinstance(sources,list) or any(not isinstance(key,str) or key not in selected for key in sources)):
+        raise ValueError('Use only the selected sources covered by this recurring approval.')
+    # Keep each grant bound to its selected source requests. Replaying the same
+    # grant for a native readback update cannot broaden the recorded scope.
+    previous=saved['authorization']
+    same_grant=False
+    if previous.get('state')=='chat_authorization_recorded' and previous.get('authorized_at'):
+        prior=timestamp(previous['authorized_at'])
+        if authorized<prior:raise ValueError('Use the latest recurring authorization.')
+        same_grant=authorized==prior and 'source_requests' in previous
+    if same_grant:
+        scope={key:at for key,at in previous['source_requests'].items()
+               if sources is None or key in sources}
+    else:
+        scope={}
+        for key,row in selected.items():
+            at=row.get('requested_at')
+            covered=key in sources if sources is not None else not at or timestamp(at)<=authorized
+            if covered:scope[key]=at
+    authorization={'state':'chat_authorization_recorded','reference':reference,
+                   'authorized_at':receipt['authorized_at'],'source_requests':scope}
+    identity=profile.get('identity',{})
+    if identity.get('verified') is True and identity.get('email'):
+        authorization['owner']=identity['email'].casefold()
+        if same_grant and previous.get('owner',authorization['owner'])!=authorization['owner']:
+            raise ValueError('Use recurring authorization from this Workbench owner.')
     tz=zone(receipt.get('timezone'));proof=receipt.get('timezone_evidence')
     if not isinstance(proof,dict) or not native_url(proof.get('source_url')):raise ValueError('Verify the user-local time zone from an approved native source')
     nonempty(proof.get('quote'),'time zone evidence');observed(proof.get('observed_at'),stamp,'time zone evidence time')
@@ -191,7 +264,8 @@ def record_schedule(profile,receipt,stamp):
     expected_light=(set(saved['light']['local_times']) if saved['light']['enabled']
                     and not workbench_manager_light(profile,saved) else set())
     if by_kind['light']!=expected_light or by_kind['daily']!={saved['daily']['local_time']}:raise ValueError('Native jobs do not cover the exact enabled cadence')
-    saved.update(state='verified' if all_verified else 'configured',enabled=all_verified,timezone=tz,timezone_verified=True,timezone_evidence=deepcopy(proof),jobs=deepcopy(jobs),updated_at=stamp,authorization={'state':'chat_authorization_recorded','reference':reference,'authorized_at':receipt['authorized_at']})
+    if saved.get('jobs')!=jobs:preserve_jobs(saved)
+    saved.update(state='verified' if all_verified else 'configured',enabled=all_verified,timezone=tz,timezone_verified=True,timezone_evidence=deepcopy(proof),jobs=deepcopy(jobs),updated_at=stamp,authorization=authorization)
     result=deepcopy(profile);result['schedules']=saved
     result.setdefault('organization',{})['timezone']=tz
     return result
@@ -217,7 +291,7 @@ def task_rows(packet):
         for row in rows:
             if not isinstance(row,dict):continue
             ident=row.get('task_id') or row.get('id')
-            if isinstance(ident,str) and ident:result[ident]=combine(result.get(ident,{}),row)
+            if isinstance(ident,str) and ident:result[ident]=merge_view(result.get(ident,{}),row)
     briefs=(packet.get('task_briefs') or {}).get('items') or {}
     for ident,row in result.items():
         if isinstance(briefs.get(ident),dict):row['decision_brief']=combine(row.get('decision_brief',{}),briefs[ident])
@@ -236,14 +310,6 @@ def evidence_matches(task,check):
             if timestamp(at)==timestamp(check['source_at']):return True
         except ValueError:pass
     return any(evidence_matches(child,check) for child in task.values() if isinstance(child,(dict,list)))
-
-def real_task(task):
-    if not isinstance(task,dict):return False
-    if any(task.get(k) is True for k in ['synthetic','is_demo','is_example','orientation_guide','is_guide']):return False
-    if any(str(task.get(k,'')).lower() in {'synthetic','fictional','demo','example','guide','orientation_guide','local_guide'} for k in ['provenance','origin','source_kind','kind','task_type']):return False
-    ident=str(task.get('task_id') or task.get('id') or '').lower()
-    if ident.startswith(('demo-','sample-','example-','guide-','orientation-')):return False
-    return bool(ident)
 
 def record_orientation(profile,receipt,tasks,imports,stamp):
     """Validate a first audit against actual saved imports, never a task quota."""

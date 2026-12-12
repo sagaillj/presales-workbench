@@ -25,6 +25,18 @@ checklist. Honor a narrower or one-time-only reply. A declined source orientatio
 can still leave a local sample available. Local file/runtime metadata checks may
 proceed quietly while waiting; work-content reads require the actual consent.
 
+## Show one useful action early
+
+After consent, applicable terms and identity checks, start the approved first review
+with one relevant source. An upcoming demo is a good candidate. As soon as the
+actual request, owner and latest response are verified, show one short preview
+in chat. Include the request with its source link, a prepared unsent reply, what
+still needs confirmation and the next step. When other sources could change the
+answer, label it provisional and recheck before finalizing. Keep orientation
+visibly incomplete and continue the full agreed review without waiting for an
+extra decision. A quiet or inaccessible source is fine. Never invent an ask,
+send a draft, change settings or widen access for this preview.
+
 ## 1. Get the local app ready
 
 Find the requested starter ZIP or extracted folder in the user's stated location.
@@ -227,7 +239,7 @@ email and keeps the edition receipt in this private install. A clear people-mana
 title selects Manager Edition. A verified IC title selects IC Edition. An
 ambiguous title leaves the edition pending. Verify the manager's actual current
 direct reports separately using the approved directory or org chart before using
-their data. Prepare the roster with [Leadership](LEADERSHIP-PILOT.md) and confirm
+their data. Prepare the roster with [Leadership](MANAGER-REVIEW.md) and confirm
 the manager screen opens from the normal personal URL. The Personal view remains
 available for managers. Edition selection grants no additional source access.
 

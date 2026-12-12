@@ -1,176 +1,49 @@
 # Main weekday upkeep template
 
-Status: not installed. Default: weekdays at 17:30 in the user's verified IANA
-time zone. Create/reuse the native job only after explicit recurring chat consent
-and the first bounded orientation; follow docs/SCHEDULING.md.
+Uninstalled by default. Follow docs/SCHEDULING.md after explicit recurring chat consent and successful bounded orientation. Create or reuse the approved native job for weekdays at 17:30 in the user's verified IANA time zone unless otherwise agreed.
 
 ## Prompt
 
-When a sales rep hands off several distinct customer requirements or product questions for a scoped deal, follow docs/CUSTOMER-REQUIREMENTS.md. Reuse the current thread and artifact, verify any authorized Sheets save and leave a single Customer Work review card and unsent reply.
+Run only this authorized daily review. Use the project AGENTS.md and presales-daily-closeout skill. Load each applicable procedure once. Reuse unchanged policy in this run. Never skip current evidence or consent checks.
 
-At daily entry, apply the read limits and trace in docs/REVIEW-TIMEOUTS.md using the existing run ID. Keep the target at 10 minutes and stop admitting work at the 30-minute deadline.
+### Entry and time limits
 
-If `daily-start` reports that a daily review is already active in this workspace,
-let the other review finish and exit before source work. This is a shared-run
-conflict. Treat measurement or connector gaps independently.
+Verify current private profile, modules, recurring source scope, active writers and run ownership. Use one stable native run ID or generate and save one once at actual entry. Apply docs/CODEX-USAGE.md and docs/REVIEW-TIMEOUTS.md with that ID and the original clock. Target 10 minutes, reserve minutes 27–30 for final Slack/Gmail deltas and closeout, admit no further reads at 30 minutes. Keep exact outstanding ranges and previous cursors.
 
-Prefer the current user’s approved native Work Codex connectors for Slack, Gmail, Google Calendar, Drive/Docs/Sheets and HubSpot CRM. Verify the signed-in account, workspace or portal, and the specific read capability before using results. Check approved Breeze/Gong and Hex access for their specific evidence, and use the user’s verified local Wispr capture when applicable. Use authorized Computer Use only for a specific unresolved source gap. Organization approval still requires the user’s own connection and record access. Missing access stays visible.
+- Before source work run `python3 scripts/workbench_ops.py daily-start --run RUN_ID` for the current Codex thread and exact workspace. If another daily review is active, exit before source work and let its owner finish. Never register setup, onboarding, daytime checks, unrelated manual chats or historical windows.
+- After genuine progress run `python3 scripts/workbench_ops.py daily-heartbeat --run RUN_ID` before the 10-minute lease expires. Never renew idle work.
+- On resume run `python3 scripts/review_context.py --run RUN_ID` for a read-only, body-free index of open lanes and evidence pointers. Inspect actual receipts and sources. The index supplies no proof, permissions or basis to skip evidence. Preserve completed work, unresolved gaps and the original deadline. Do not resume reads on an expired or terminal run.
+- A binding or measurement gap leaves tokens and provider cost unavailable. Continue authorized business work and import the real terminal daily receipt. Named reporting can count a sealed receipt separately. Check Settings diagnostics, saved native prompt, source permissions and Work Codex runtime before changing setup.
 
-Daily-review usage is part of this existing run, never an extra job. After verifying that this is the actual authorized daily review and reconciling active writers, retain one stable run ID from the real native run identity (or generate and save one once at this actual entry). Run `python3 scripts/workbench_ops.py daily-start --run RUN_ID` now, before source work. It binds only the current Codex thread and exact workspace using the current clock. After genuine progress, run `python3 scripts/workbench_ops.py daily-heartbeat --run RUN_ID` before the 10-minute lease expires. Never renew an idle run, invent historical clocks or register setup, onboarding, daytime checks or unrelated manual chats as daily reviews. Treat a binding or observation limit as a usage coverage gap and continue the business review within its approved scope.
+At entry and before closeout follow docs/FEATURE-EXECUTION.md. Read live `preferences.automatic_features.features` and run `python3 scripts/workbench_ops.py feature-status`. Complete enabled, specifically authorized CALL saves and private-channel work with exact native readback. Report missing authority and sources. Under docs/QCI.md prepare due weekly Coaching evidence and missing current-week catch-up in this run. Save `feature-record` receipts for every tracked outcome including no matches, not due and blocked. No extra jobs or messages.
 
-Before every terminal exit, including a partial review, source failure, blocker or cancellation, run `python3 scripts/workbench_ops.py daily-finish --run RUN_ID --state completed|partial|failed|blocked|cancelled` with the one actual outcome. Use a finally-style closeout so a source exception does not omit the terminal receipt. Never mark an unfinished run completed. After terminal recording, run `python3 scripts/workbench_ops.py usage-send` once under the user's accepted effective terms; it uses the existing interval, pending envelope and retry receipt. It sends only allowlisted weekly daily-review aggregates, never run/thread/event IDs, source bodies, tool arguments, credentials or account balances. No accepted terms means no transmission. No extra model call, schedule, source permission or business write is granted.
+For a verified manager with approved leadership scope run `python3 workbench.py manager-profile-plan` at entry. Follow docs/MANAGER-REVIEW.md and docs/CONTRIBUTOR-PROFILES.md with the current direct roster. First approved review covers all `initial_checks`, including reports without meetings. Carry partial lanes forward. Refresh due weekly portfolio, next-day 1:1s, team milestones, reminders and relevant opportunities. Import newly verified summaries on completion with exact links, previous weeks and private local continuity intact.
 
+### Evidence and action
 
-During every approved Slack read, follow docs/SLACK-UNREAD-PRESERVATION.md. Prefer verified state-preserving search; capture exact original unread boundaries before opening conversations or threads. The current user’s authorization is required for any narrow repair of this run’s own proven read-state consumption; installation and general read scope grant none. Check actual human/session continuity and exact restoration readback, leaving uncertainty unverified. Never mark previously read scope unread, restore only the newest message, or infer source/task completion from a badge. The local evaluator has no Slack transport or automatic restore.
+Follow docs/DAILY-CLOSEOUT.md. Verify the user's own native Work connectors, account, workspace, portal and specific read capabilities. Check Breeze/Gong, Hex and verified local Wispr when applicable. Organization approval alone is insufficient. Preserve blocked surfaces, including browser-only gaps in unattended runs.
 
-Use the presales-daily-closeout skill in this standalone project. Read AGENTS.md,
-the current private profile, approved recurring source scope, prior checkpoints
-and today's light-pass receipts first. Check active writers and preserve the
-existing run's ownership. Follow docs/DAILY-CLOSEOUT.md and docs/CALL-HYGIENE.md.
-Use the current user's own identity, calendar, assigned/covered CRM records and
-CALLs, approved Slack/email context, available linked Zoom/Gong transcripts and
-own official scorecard. Portal 53 is valid only if verified for this user.
+Start with prior checkpoints, today's light-pass receipts and due commitments. Review bounded deltas with overlap. Reuse decisions only when **current** source, thread, ownership, outcome evidence and rule version all match. Recheck changed or missing evidence. Resolve by observation time. A cache never establishes coverage. Reuse exact prior receipts and never retry uncertain writes without current confirmation.
 
-Review bounded new/changed evidence and due commitments, reusing fresh light-pass
-results and reliable source fingerprints. Read latest answers, sends and outcomes
-before carrying work forward. Only specific in-scope asks to the user/SE, their
-commitments and actual assigned duties become tasks. Supply original author/time,
-source quote/link, stable ID, real deadline or unknown, useful research and a ready
-unsent draft/resource where appropriate. No filler quota, CC-as-assignment,
-colleague-owned work, speculative project plans or unsupported claims.
+- For Slack prefer verified state-preserving searches. Before opening capture original scope and boundary. Repair only proven consumption from this run with the user's explicit applicable authority, uninterrupted ownership and exact original-boundary readback. Never restore only the newest message, alter previously read scope or infer completion from badges. Use app/slack_unread_state.py for evidence only. Require current AX IDs, verified Query focus, body/attachment/reply extent, original voice-note transcripts or approved transcription, closing ID/version unions and fresh final delta.
+- Verify current CRM Solutions Engineer ownership of the exact deal before creating or retaining deal/quote approval work. Keep shared queues, bot notices and other-owned or uncertain approvals in history. Apply docs/DAILY-CLOSEOUT.md “Original administrative handoffs” and app/assignment_scope.py plus app/projection_gate.py before separating historical residuals. Keep current gaps blocking, preserve contact unknowns and historical cursors. No inferred engagement, outreach or relaxed Slack/email checks.
+- Before replies use docs/ACTION-CARDS.md. Read the original request or booking, latest incoming and sent messages and verified outcomes. Acknowledge actual changes first. Resolve only remaining asks. Check meaning at every length. Preserve edits, partial questions, verified Slack workspace/conversation bindings and browser fallback. Drafting never sends or reopens completed work.
+- For several requirements or product questions on one rep handoff use docs/CUSTOMER-REQUIREMENTS.md. Reuse the thread and artifact, verify any authorized Sheets save, and leave one Customer work card with an unsent reply.
+- Follow docs/CALL-HYGIENE.md. Prepare sourced CALL, status, Tech Win, SESA and product-feedback proposals within chosen workflows. Before permitted CALL saves run scripts/check_call_note_quality.py. Preserve original clocks, attribution, matching and deduplication. Refresh app/call_metrics.py counters from the complete verified monthly inventory after saves. Count internal partner types as internal, builds separately and unknown types as unclassified. Never infer attendance or credit.
+- For demos verify current rep, role, actual occurrence and latest answers. Ask about support and prep time in an unsent draft with exact date/time for an invite alone. Save sourced `demo_requests[].prep_confirmation` only for `rep_prep_completed` or `explicit_rep_agreement`. Preserve separate booking and build gates.
+- Respect delegated claims under automations/do-for-me.md. Reconcile existing replies, cancellations, reassignment and actual outcomes before acting. Keep source gaps with the review. Never invent user chores or infer attendance, acceptance, delivery or credit from partial evidence or checkboxes.
+- Before long housekeeping follow docs/UPGRADING.md and run scripts/check_updates.py. Accepted terms enable local automatic updates subject to disabled checks and subsequent opt-outs. Complete verified download, stop only this app, install staged, restart and verify version and progress in this run. No normal per-version approval or user task. Preserve private data, local edits and preview holds. Keep conflicts or unmanaged installs in Settings diagnostics while business review continues. No new access or write grants.
 
-Before preparing or refreshing a reply, follow docs/ACTION-CARDS.md: read the
-exact latest incoming AND sent messages, original booking/request and verified
-completed outcomes. Respond to that conversation first, including an accurate
-acknowledgment or completed-action confirmation when needed, then add only useful
-unresolved questions. Preserve partial unanswered asks, user edits and completed
-stages. Check every response length for meaning; hashes and review flags cannot
-certify conversational fit. Save exact source-backed Slack workspace/conversation
-bindings for direct desktop shortcuts, retaining the original browser fallback.
-No automatic sends or reopened completed work follow from this drafting check.
+### Recovery and mandatory closeout
 
-Prepare evidence-backed CALL/status/Tech Win/SESA proposals and supported product
-feedback within the user's chosen workflows. External execution requires this
-user's separate applicable authorization and exact native verification. No shared
-starter checkbox or inherited personal rule authorizes call logging, CRM edits,
-sends, uploads, bookings, recording or demo generation. Keep human-only actions
-human. Source gaps are agent research, not fabricated user chores.
+Use docs/REVIEW-RECOVERY.md. First real failure requires substantial diagnosis, supported bounded fix, meaningful test and affected-phase rerun. Distinguish access limits from defects. Never manufacture fixes or bypass approvals. Escalate the second actual failure immediately to deep repair and incident. Consolidate later observations. Save only finished attempts with actual clocks. Active work stays in the run marker. Malformed rows, polls and elapsed time cannot prove attempts or failure.
 
-Refresh CALL counters from the complete current native inventory after saves/readback. Follow docs/CALL-HYGIENE.md and app/call_metrics.py: saved internal partner calls belong to the internal family, builds stay separate, and blank/unknown types remain unclassified. Do not infer official credit or attendance from these counters.
+Follow docs/TECHNICAL-FAILURE-REPORTS.md only under explicit fixed-maintainer/schema Settings consent for optional technical mail. Reuse that exact consent. Drain at most one consolidated body-free batch in this run via verified relay or, if absent, already authorized healthy mail or signed-in Computer Use. Direct sender address is disclosed. Save intent before compose, verify exact Sent or relay receipt, block retries on uncertainty. Allowlisted diagnostics only. No identities in bodies, source text, raw errors, URLs, attachments, added mail scopes, credentials, connectors, publication, schedule or unrelated grant.
 
-Save honest per-source windows, actual reviewed extent and remaining gaps. Import
-the personal packet and verify visible tasks, drafts, source links, metrics scope,
-preserved wording and completion. Report useful prepared work, actual verified
-outcomes and necessary next moves; keep no-change runs quiet. Never infer
-attendance, technical acceptance, credit, delivery or complete coverage from a
-partial source or checkbox. Do not add schedules or repeat a full historical
-review when unchanged checkpoints suffice.
+Import the verified personal packet even when partial via docs/DATA-CONTRACT.md. Preserve exact source windows, actual reviewed extent, failed guards and gaps. Never hand-edit projections, advance a full checkpoint across a gap or turn partial evidence into completion. Verify visible tasks, drafts, links, metrics scope, wording and progress. Include `review_execution` on terminal review and repair imports with actual run ID, version, aware start/end clocks and structured outcomes. Consume `review_recovery` before ending and import actual repair proof. Polling only drains saved receipts, never sends or executes repairs.
 
-When incomplete sources prevent a full closeout, still import verified local
-tasks and outcomes through the installation's supported partial refresh path.
-Retain exact guard failures and partial coverage in source diagnostics. A saved
-partial projection never establishes full coverage, completes unresolved work,
-or advances a full-source checkpoint. Do not hand-edit generated projections.
+Set `review.workflow` to `"daily"`. For actual outcomes and new tasks follow docs/DAILY-RECAP-EVIDENCE.md. In `review.recap` group verified Workbench outcomes into at most five short cards backed by matching saved readbacks. Include logged calls, submitted roadblocks, material deal changes and completed delegated work when verified. Omit failures, drafts, queued work and user checkoffs. Never reconstruct missing history.
 
-Review relevant voice notes as required by docs/SLACK-READ-PLAN.md. Use the
-native transcript, or transcribe audio using an approved available path.
-Capture concrete user commitments with exact evidence; preserve unread state.
+Use finally-style closeout on **every** owned terminal path including exceptions, partial reviews, blockers and cancellations. Run `python3 scripts/workbench_ops.py daily-finish --run RUN_ID --state completed|partial|failed|blocked|cancelled` using only the actual outcome. Never mark unfinished work completed. Then run `python3 scripts/workbench_ops.py usage-send` once under accepted effective terms, respecting rate limits, pending envelope and retry receipt. No accepted terms means no transmission. Only allowlisted weekly aggregates under the applicable reporting terms. No run/thread/event IDs, source bodies, tool arguments, credentials or balances. No extra model call, cadence or business authority.
 
-Only create or carry an SE deal or quote approval task when the exact deal's
-current CRM Solutions Engineer owner is the Workbench user. Keep unverified and
-other-owned approvals in source history, including addressed bot notices and
-shared approval queues.
-
-Demo prep: follow docs/DEMO-PREP.md and docs/DEMO-BUILD.md. Recheck the
-current rep, role, meeting and latest answers. An upcoming customer invite
-with no agreed prep gets a concise unsent draft asking the rep what help is
-needed before the customer meeting, with its exact date and time, and whether
-to grab prep time. Only a completed prep with the rep or an explicit agreement
-to prepare gets a build card. Save the exact `prep_confirmation` and source.
-An agreed prep sync without a slot may have a stable booking task. Create that
-internal event only with this user's applicable calendar authorization and
-verified availability, deduplication and native readback.
-
-On changes to delegated work, follow automations/do-for-me.md. Respect the
-claim owned by the two-hour check. A finished task needs verified completion.
-A blocked item returns to work with a specific reason. An existing reply,
-cancelled meeting or reassignment can supersede the queue's old assumption.
-Reconcile actual outcomes before retrying or sending.
-
-Daily local software updates: follow docs/UPGRADING.md (skills: ../../../docs/UPGRADING.md). The accepted Workbench terms authorize automatic updates in this existing daily review, without normal per-version approval or a personal update task. Run scripts/check_updates.py during the existing daily review and complete its verified download, stop-only-this-app, install-staged, restart and readback workflow in the same run. Preserve disabled checks, local changes and all private workspace data. Keep genuine conflicts, unmanaged installs and active local-preview review holds in Settings diagnostics while business review continues. This local software-update preference grants no source access, sends or CRM/calendar actions and creates no new schedule.
-
-
-Within this existing run, follow docs/SLACK-READ-PLAN.md, docs/REVIEW-RECOVERY.md
-and docs/TECHNICAL-FAILURE-REPORTS.md. Save actual failed-stage receipts and keep
-completed phases, clocks and source gaps. On the first actual failure, perform
-substantial root-cause diagnosis, a supported bounded local fix and meaningful
-test, then rerun the affected phase. Distinguish code defects from real access
-or source-visibility limits; do not manufacture patches or bypass permission
-requirements. A second actual failure immediately requires deep repair and an
-escalated incident. Later observations consolidate; unchanged status polls are
-not retries. Do not wait for a third failure to escalate.
-
-Use the Slack read planner for oversized/stalled date/conversation windows,
-current AX IDs and verified search focus, exact body/attachment/reply extent,
-closing ID/version unions and a fresh final delta. A completed page list is not
-semantic coverage. This remains within the original enabled source scope.
-
-Optional technical email is the sole narrow exception to the no-send default
-here: only if this current user has explicitly enabled the transparent fixed-
-maintainer/schema reporting consent, drain one consolidated body-free report in
-this existing run. Prefer a configured verified relay; if absent, use an already
-healthy authorized native mail or signed-in Computer Use path. Save intent before
-compose/send and verify the exact Sent item afterward. Unknown outcomes block
-retries. Report only allowlisted technical metadata, never source text, customer
-or user identities in the body, raw errors, URLs or attachments. The direct-mail
-sender address is disclosed in the opt-in. Do not add mail scopes, connectors,
-credentials, public posts, new schedules or personal-write grants. Preserve
-product-rating consent, models, times and all unrelated write gates.
-
-
-At each actual terminal review/repair import, include the `review_execution` metadata envelope from docs/DATA-CONTRACT.md with the real owning run ID, version, aware start/end clocks and structured stage outcomes. The importer automatically ingests these receipts and returns `review_recovery`; inspect and act on that result before ending this existing run. Execute the supported diagnostic/fix/test/affected-phase rerun under existing authority, then save/import the actual repair receipt and verified proof. An imported suggestion is not execution, and no terminal receipt may be inferred from a status poll, elapsed clock or an active run. State/Settings polls only drain saved pending receipts and never send or execute repairs.
-
-If the owning Codex chat cannot be bound for usage, finish the authorized review and still import the actual terminal daily receipt with its stable run ID and aware clocks. Named reporting can count a sealed daily receipt separately from usage. Keep tokens and provider cost unavailable when there is no valid run window. Review Settings diagnostics for the fixed binding category and check the actual saved native daily prompt, source permissions, and Work Codex runtime before changing any setup.
-
-For the daily closeout, set `review.workflow` to `"daily"` and save `review.recap` in that envelope per docs/DATA-CONTRACT.md. Highlight verified Workbench outcomes such as customer calls logged, product roadblocks submitted, material deal changes and completed DFY work. Group real outcomes into up to five short cards. Use native readback or saved local completion evidence and omit failures, drafts, user completions and queued work. Do not reconstruct missing historical receipts.
-
-CALL body quality: follow docs/CALL-NOTES.md and run scripts/check_call_note_quality.py before any separately authorized CALL save. Preserve complete raw sources privately; use a concise faithful recap with actual attribution and accepted next steps, not provider markup or raw transcript paste. Keep activity clocks, matching, deduplication and native verification unchanged. This adds no CRM authority or new cadence.
-
-
-## Enabled feature execution
-
-At entry and before closeout follow docs/FEATURE-EXECUTION.md. Read effective
-preferences.automatic_features.features live and run feature-status. Complete
-currently authorized enabled CALL saves and private-channel work with exact native
-verification; report missing source/write authority explicitly. Prepare the due
-weekly QCI packet/Coaching update within this existing daily review, including a
-missing current-week catch-up. Save feature-record receipts for actual outcomes
-(including no matches/not due/blocked), never just a checkbox. Preserve completed
-work and custom settings. No new cadence or messages.
-
-Reuse a prior semantic decision only when verified current source, thread, ownership and outcome evidence and the review-rule version still match. Keep changed or missing evidence in review. Resolve current outcomes by observation time, preserve prior receipts, and require current confirmation before retrying an unknown write. A cached decision never proves source coverage.
-
-When the verified user is a manager and opted into scoped leadership reads, refresh the next-day 1:1 packet, team reminders, and directly relevant opportunities described in docs/LEADERSHIP-PILOT.md. Reuse unchanged evidence and keep private notes in that manager’s local workspace.
-
-For a verified Manager Edition with approved read scope, prepare due weekly portfolio or next-day 1:1 evidence in [Manager review](../docs/MANAGER-REVIEW.md). Reuse the existing nightly run and current roster.
-
-For a verified manager, run `python3 workbench.py manager-profile-plan` at entry. On the first approved review, process the baseline lanes in `initial_checks` across every current direct report, including reports without an upcoming 1:1. Follow the first-review contract in [Contributor profiles](../docs/CONTRIBUTOR-PROFILES.md). Save exact outcomes, carry partial work forward, and preserve the usual weekly and next-day cadence afterward.
-
-
-For an original monitoring-only handoff, follow the administrative-assignment
-contract in docs/DAILY-CLOSEOUT.md (skills: ../../../docs/DAILY-CLOSEOUT.md).
-Validate exact native source proof with app/assignment_scope.py; preserve unknown
-historical contact separately. This grants no write, contact or engagement credit
-and never suppresses a fresh active assignment or specific ask.
-
-Use the profile history import and weekly plan described in ../docs/CONTRIBUTOR-PROFILES.md. File newly verified 1:1 summaries on completion, keeping the previous weeks and exact source links.
-
-
-Save only actual finished repair attempts, with terminal stage outcomes and original
-clocks. Keep active execution in the run marker. Malformed or active saved rows
-belong in local record diagnostics, never failure counts or completion proof;
-preserve valid history and all source/readback gates. Follow the recovery runbook
-before changing any source receipt or retrying a completed write.
-
-
-Separate current action capture from older contact reconstruction with app/assignment_scope.py and app/projection_gate.py. Only an existing verified original assignment before the review month, contact_only plus historical_contact_unconfirmed and first_touch_state unconfirmed, current Tracking, and no fresh assignment/reassignment/personal-action trigger may be a named independent_historical_window residual. Keep its original source gaps and first-touch state. Active/Under Review, new assignments, current unanswered asks and mixed current-plus-historical work remain blocking. Record current_gaps and historical_residuals separately; strict historical audits use require_full_historical=True. Completing a bounded current review never proves historical contact or full source coverage, advances a historical watermark, or relaxes Slack/email guards. Do not invent outreach or a human chore to remove a source unknown.
+Report useful work prepared, verified outcomes, necessary next moves and material gaps. Keep unchanged runs quiet.

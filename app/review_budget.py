@@ -79,17 +79,24 @@ def receipt(folder, action, run, *, lane=None, route=None, kind=None, ticket=Non
 
 
 def expired_usage_at(folder, run, started, observed):
-    path = (Path(folder) / 'codex-usage.sqlite3').resolve()
-    if not path.is_file():
+    path = Path(folder).resolve() / 'codex-usage.sqlite3'
+    if path.is_symlink() or not path.is_file():
         return None
     try:
         with closing(sqlite3.connect(path.as_uri()+'?mode=ro', uri=True, timeout=.5)) as db:
             row = db.execute("SELECT finished_at FROM daily_runs WHERE run_id=? AND state='expired'", (run,)).fetchone()
-        if row and row[0]:
-            stamp = datetime.fromisoformat(row[0])
-            if stamp.tzinfo and started <= stamp.timestamp() <= observed:
-                return stamp.timestamp()
-    except (sqlite3.Error, ValueError, TypeError):
+            if row and row[0]:
+                stamp = datetime.fromisoformat(row[0].replace('Z', '+00:00'))
+                if stamp.tzinfo and started <= stamp.timestamp() <= observed:
+                    return stamp.timestamp()
+            # The collector may not have persisted the expiry yet. Use the
+            # same strict cutoff as the daily heartbeat, without mutating usage.
+            row = db.execute("SELECT expires_at FROM daily_runs WHERE run_id=? AND state='active'", (run,)).fetchone()
+            if row and row[0]:
+                stamp = datetime.fromisoformat(row[0].replace('Z', '+00:00'))
+                if stamp.tzinfo and started <= stamp.timestamp() < observed:
+                    return stamp.timestamp()
+    except (sqlite3.Error, ValueError, TypeError, AttributeError, OverflowError, OSError):
         pass  # Unavailable telemetry is not evidence that this trace stopped.
     return None
 

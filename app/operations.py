@@ -230,6 +230,7 @@ def instrument(workflow, phase):
 
 def usage_report(folder, progress, version, zone='UTC', observed=None):
     from time_savings import savings_summary
+    from task_identity import eligible_work
     observed = observed or now()
     local = observed.astimezone(ZoneInfo(zone))
     monday = local.date()-timedelta(days=local.weekday())
@@ -245,12 +246,11 @@ def usage_report(folder, progress, version, zone='UTC', observed=None):
         known = [r['metrics'].get(key) for r in selected if r['metrics'].get(key) is not None]
         metrics[key] = {'known_total': sum(known) if known else None, 'observed_attempts': len(known), 'eligible_attempts': len(selected)}
     eligible_progress = {key: row for key, row in progress.get('tasks', {}).items()
-        if isinstance(row, dict) and row.get('completion_kind') not in {'orientation', 'accept_recommendation'}
-        and row.get('task_snapshot', {}).get('completion_kind') not in {'orientation', 'accept_recommendation'}}
+        if eligible_work(row, key)}
     savings = savings_summary({'tasks': eligible_progress}, observed, zone)['week']
     tasks = []
-    for row in progress.get('tasks', {}).values():
-        if not isinstance(row, dict) or not row.get('done') or row.get('completion_kind') in {'orientation', 'accept_recommendation'} or row.get('task_snapshot', {}).get('completion_kind') in {'orientation', 'accept_recommendation'}:
+    for row in eligible_progress.values():
+        if not row.get('done'):
             continue
         try:
             if start <= clock(row['updated_at']) <= observed and clock(row['updated_at']) < end:

@@ -2,6 +2,7 @@
 """Read private hourly receipts and attributable daily usage for a bounded week."""
 import argparse
 from collections import Counter
+from contextlib import closing
 from datetime import date, datetime, timedelta
 import json
 from pathlib import Path
@@ -23,11 +24,11 @@ def meter(costs):
             'measured': len(observed), 'unmeasured': len(costs) - len(observed)}
 
 
-def daily_usage(folder, days):
+def daily_usage(folder, days, zone=ZONE):
     path = folder/'codex-usage.sqlite3'
     if not path.is_file():
         return []
-    with sqlite3.connect(path.resolve().as_uri()+'?mode=ro', uri=True) as db:
+    with closing(sqlite3.connect(path.resolve().as_uri()+'?mode=ro', uri=True)) as db:
         db.row_factory = sqlite3.Row
         window = ' '.join([
             "SELECT r.run_id,r.start_at,r.state,",
@@ -36,8 +37,8 @@ def daily_usage(folder, days):
             "(SELECT SUM(t.total_tokens) FROM daily_tokens t WHERE t.run_id=r.run_id) AS tokens",
             "FROM daily_runs r WHERE julianday(r.start_at)>=julianday(?) AND julianday(r.start_at)<julianday(?)",
         ])
-        lower = datetime.combine(min(days), datetime.min.time(), ZONE)
-        upper = datetime.combine(max(days) + timedelta(days=1), datetime.min.time(), ZONE)
+        lower = datetime.combine(min(days), datetime.min.time(), zone)
+        upper = datetime.combine(max(days) + timedelta(days=1), datetime.min.time(), zone)
         try:
             rows = db.execute(window, (lower.isoformat(), upper.isoformat())).fetchall()
         except sqlite3.OperationalError as error:
@@ -46,7 +47,7 @@ def daily_usage(folder, days):
             raise
     results = []
     for row in rows:
-        started = datetime.fromisoformat(row['start_at']).astimezone(ZONE)
+        started = datetime.fromisoformat(row['start_at'].replace('Z', '+00:00')).astimezone(zone)
         if started.date() not in days:
             continue
         evening_candidate = not row['run_id'].startswith('manual-') and (
@@ -62,17 +63,36 @@ def week(folder, start, end):
             if (start+timedelta(days=k)).weekday() < 5}
     if not days:
         raise ValueError('Select a window containing weekdays.')
+    # The starter writes personal activity under workspace/personal. Keep
+    # workspace-level receipts readable across upgrades, and leave the
+    # standalone data/deal-workbench layout and its proof root untouched.
+    roots = [folder]
+    if folder.name == 'workspace' and (folder/'personal').is_dir():
+        roots.insert(0, folder/'personal')
     profile = load(folder/'profile.json')
+    settings = profile.get('schedules', {})
+    zone = ZONE
+    if settings.get('timezone_verified') is True:
+        try:
+            zone = ZoneInfo(settings['timezone'])
+        except (KeyError, TypeError, ValueError):
+            raise ValueError('Verify the schedule time zone before comparing daily runs.') from None
     manager = profile.get('edition', {}).get('edition') == 'manager'
+    preferences = next((p for p in (root/'operating-preferences.json' for root in roots)
+                        if p.is_file()), folder/'operating-preferences.json')
     schedule = ([f'{hour:02d}:00' for hour in range(9, 17)] if manager else
-                load(folder/'operating-preferences.json').get('daytime_communications_review', {}).get('times', []))
-    receipts, missing = [], []
+                load(preferences).get('daytime_communications_review', {}).get('times', []))
+    receipts, missing, gaps = [], [], []
     latest, calendar_gaps = {}, []
     call_cost, communication_cost, manager_cost = [], [], []
     luna_cost, luna_totals, comparisons, samples = [], Counter(), Counter(), {}
     manager_outcomes = Counter()
     for day in sorted(days):
-        for path in sorted((folder/'five-minute-slack'/day.isoformat()).glob('*.json')):
+        # Prefer the current slot even when incomplete. An older duplicate
+        # must not turn a missing or partial observation into a finished one.
+        slack_paths = {p.name: p for root in reversed(roots)
+                       for p in (root/'five-minute-slack'/day.isoformat()).glob('*.json')}
+        for path in sorted(slack_paths.values(), key=lambda p: p.name):
             row = load(path)
             luna_totals['slots'] += 1
             luna_totals['partial_slots'] += row.get('state') != 'checked'
@@ -82,12 +102,16 @@ def week(folder, start, end):
                 for name in ('inputTokens', 'cachedInputTokens', 'outputTokens', 'totalTokens'):
                     luna_totals[name] += (row.get('tokens') or {}).get(name, 0)
         for clock in schedule:
-            path = folder/'hourly-comms'/day.isoformat()/(clock.replace(':', '')+'.json')
-            row = load(path)
+            relative = Path('hourly-comms')/day.isoformat()/(clock.replace(':', '')+'.json')
+            row = next((load(root/relative) for root in roots if (root/relative).is_file()), {})
             if not row or not row.get('finished_at'):
                 missing.append(f'{day.isoformat()} {clock}')
                 continue
             receipts.append(row)
+            if (row.get('state') in ('blocked', 'partial', 'failed') or row.get('gap')
+                    or 'unavailable' in (row.get('sources') or {}).values()
+                    or (row.get('manager_one_on_ones') or {}).get('state') in ('pending', 'partial')):
+                gaps.append(f'{day.isoformat()} {clock}')
             if row.get('model_started') is True:
                 communication_cost.append(row.get('reported_cost_usd'))
             comparison = row.get('luna_comparison') or {}
@@ -124,18 +148,22 @@ def week(folder, start, end):
         proof = proofs.get(record.get('meeting_id'), {})
         if (record['state'] in ('ready', 'pending') and record.get('fingerprint')
                 and proof.get('fingerprint') == record['fingerprint']
-                and proof.get('outcome') == 'excluded' and proof.get('reason')
+                and proof.get('outcome') == 'excluded'
+                and isinstance(proof.get('reason'), str) and proof['reason'].strip()
                 and proof.get('calendar_id') == record['calendar_id']):
             record.update(state='excluded_after_observation', reason=proof['reason'])
-        elif (record['state'] in ('ready', 'pending') and proof.get('fingerprint') == record.get('fingerprint')
+        elif (record['state'] in ('ready', 'pending') and record.get('fingerprint')
+                and proof.get('fingerprint') == record['fingerprint']
+                and proof.get('calendar_id') == record['calendar_id']
                 and proof.get('outcome') == 'verified' and proof.get('call_id') and proof.get('deal_id')):
             record.update(state='verified_after_observation', call_id=proof['call_id'], deal_id=proof['deal_id'])
-    daily = daily_usage(folder, days)
+    by_run = {row['run_id']: row for root in reversed(roots) for row in daily_usage(root, days, zone)}
+    daily = sorted(by_run.values(), key=lambda item: (item['date'], item['run_id']))
     evening = [row for row in daily if row['evening_candidate']]
     return {
         'from': start.isoformat(), 'through': end.isoformat(),
         'expected_hourly_slots': len(days)*len(schedule), 'finished_hourly_slots': len(receipts),
-        'missing_hourly_slots': missing, 'calendar_coverage_gaps': calendar_gaps,
+        'missing_hourly_slots': missing, 'hourly_coverage_gaps': gaps, 'calendar_coverage_gaps': calendar_gaps,
         'hourly_communications': meter(communication_cost), 'hourly_calls': meter(call_cost),
         'luna_slack': {**meter(luna_cost), **dict(luna_totals)},
         'independent_slack_comparison': {

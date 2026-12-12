@@ -1,7 +1,6 @@
 """Private handoff queue shared by the hourly check and evening review."""
 from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
-import tomllib
 from zoneinfo import ZoneInfo
 
 from usage_reporting import edit_lock, read, save
@@ -136,6 +135,9 @@ def schedule(folder, now=None, automation_root=None, receipt=None):
     if not isinstance(ident, str) or not ident or any(c not in 'abcdefghijklmnopqrstuvwxyz0123456789-_' for c in ident):
         return {}
     try:
+        # Python 3.10 lacks the standard TOML parser. Keep the rest of Workbench
+        # available and leave the next native slot unknown without verification.
+        import tomllib
         root = automation_root or Path.home() / '.codex/automations'
         job = tomllib.loads((root / ident / 'automation.toml').read_text())
         if job.get('status') != 'ACTIVE' or not matches_rule(job.get('rrule')):
@@ -143,7 +145,7 @@ def schedule(folder, now=None, automation_root=None, receipt=None):
         if Path(folder).resolve().parents[1] not in {Path(path).resolve() for path in job.get('cwds', [])}:
             return {}
         zone = ZoneInfo(receipt['timezone'])
-    except (OSError, ValueError, KeyError, TypeError):
+    except (ImportError, OSError, ValueError, KeyError, TypeError):
         return {}
     local = (now or datetime.now(timezone.utc)).astimezone(zone)
     for delta in range(8):

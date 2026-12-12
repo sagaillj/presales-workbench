@@ -162,7 +162,7 @@ Reuse a prior semantic decision only when verified current source, thread, owner
 
 For a verified manager who authorized the leadership source reads, refresh the
 locally scoped next-day 1:1 and team continuity evidence under
-[Leadership](LEADERSHIP-PILOT.md#prepare-for-a-11). Reuse previously verified
+[Leadership](MANAGER-REVIEW.md). Reuse previously verified
 notes and decisions when their sources have not changed.
 
 Verified local progress must remain reviewable when sources are partial. Use the supported partial import/refresh, retain exact coverage and guard failures, and preserve full-closeout/checkpoint requirements. Never hand-edit generated projections or label a partial import complete.

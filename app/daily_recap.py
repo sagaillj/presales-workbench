@@ -1,5 +1,6 @@
 """Read a dated recap tied to the completed daily review."""
 from datetime import date, datetime, timezone
+from dataclasses import dataclass
 import hashlib
 import json
 from pathlib import Path
@@ -19,10 +20,10 @@ LABELS = {'calls':'Calls','deal':'Deal notes','feedback':'Product feedback','cal
 
 def read_object(path):
     try:
-        if not path.is_file() or path.stat().st_size > 1_000_000:
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > 1_000_000:
             return {}
         data = json.loads(path.read_text())
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return {}
     return data if isinstance(data,dict) else {}
 
@@ -50,27 +51,134 @@ def source_links(entry):
     return links
 
 
-def cards_for(review):
-    recap = review.get('recap')
-    cards = []
-    for item in recap if isinstance(recap,list) else []:
-        if (not isinstance(item,dict) or item.get('kind') not in KINDS
-                or item.get('actor') != 'workbench' or item.get('verified') is not True
-                or not clean_text(item.get('receipt'),300)):
+def valid_ids(values, *, calls=False):
+    if not isinstance(values, list) or not 0 < len(values) <= 10000:
+        return set()
+    if not all(isinstance(value, str) and 0 < len(value) <= 250 and value == value.strip()
+               and (not calls or re.fullmatch(r'[1-9][0-9]{0,29}', value)) for value in values):
+        return set()
+    return set(values)
+
+
+def evidence_ids(folder, reference, kind, review, started, finished):
+    """Read only a digest-pinned receipt in this review's private evidence directory."""
+    if not isinstance(reference, str) or not re.fullmatch(r'recap-evidence/[0-9a-f]{64}\.json', reference):
+        return set()
+    path = folder / reference
+    try:
+        if path.parent.is_symlink() or path.is_symlink() or not path.is_file() or path.stat().st_size > 1_000_000:
+            return set()
+        raw = path.read_bytes()
+        if hashlib.sha256(raw).hexdigest() != path.stem:
+            return set()
+        proof = json.loads(raw)
+    except (OSError, ValueError, RecursionError):
+        return set()
+    if (not isinstance(proof, dict) or proof.get('kind') != kind or proof.get('actor') != 'workbench'
+            or proof.get('run_id') != review.get('run_id') or proof.get('verified') is not True
+            or proof.get('state') != 'verified' or proof.get('status', 'verified') != 'verified'
+            or (review.get('owner_email') and proof.get('owner_email') != review['owner_email'])):
+        return set()
+    at = clock(proof.get('verified_at'))
+    if not started or not at or not started <= at <= finished:
+        return set()
+    repairs = review.get('repair_attempts')
+    for repair in repairs if isinstance(repairs, list) else []:
+        if not isinstance(repair, dict) or repair.get('owning_run_id', review['run_id']) != review['run_id']:
             continue
-        title = clean_text(item.get('title'),100)
-        detail = clean_text(item.get('detail'),360)
-        if title and detail:
-            card = {'kind':item['kind'],'title':title,'detail':detail,'links':source_links(item)}
-            count = item.get('count')
-            if type(count) is int and 0 < count <= 10000:
-                card.update(count=count,label=clean_text(item.get('label'),72) or LABELS[item['kind']])
-            if item.get('kind')=='calls' and 'count' in card:
-                from time_savings import completion_estimate
-                assumption=completion_estimate({'time_savings_category':'call_logging'})
-                card['estimated_minutes']=count*(assumption['minutes_low']+assumption['minutes_high'])//2
+        stages = repair.get('stage_outcomes')
+        if not isinstance(stages, dict) or kind not in stages:
+            continue
+        end = clock(repair.get('completed_at'))
+        if end and end >= at and not verified_stage(repair, kind):
+            return set()
+    return valid_ids(proof.get('ids'), calls=kind == 'calls')
+
+
+def verified_stage(review, kind):
+    if any(review.get(key) in STOPPED for key in ('state', 'status') if isinstance(review.get(key), str)):
+        return False
+    stages = review.get('stage_outcomes', {})
+    if not isinstance(stages, dict):
+        return False
+    if kind not in stages:
+        return kind != 'calls'
+    stage = stages[kind]
+    return (isinstance(stage, dict) and stage.get('verified') is True
+            and stage.get('state') in ('complete', 'completed', 'verified', 'partial')
+            and stage.get('status', stage['state']) == stage['state'])
+
+
+def call_card(count):
+    from time_savings import completion_estimate
+    assumption = completion_estimate({'time_savings_category': 'call_logging'})
+    return {'kind': 'calls', 'title': f'Logged {count} {"call" if count == 1 else "calls"}',
+            'detail': 'The saved readbacks match these HubSpot call IDs.', 'links': [],
+            'count': count, 'label': 'Calls logged',
+            'estimated_minutes': count * (assumption['minutes_low'] + assumption['minutes_high']) // 2}
+
+
+def project_evidence(folder, review, status, started, finished, seen_calls):
+    """Separate historical prose from outcomes with matching saved readbacks."""
+    cards, historical, additions = [], [], {}
+    credited, call_ids = set(), set()
+    call_position = 0
+    recap = review.get('recap')
+    items = recap[:5] if isinstance(recap, list) else []
+    logged = valid_ids(review.get('calls_logged'), calls=True)
+    stages = review.get('stage_outcomes')
+    calls = stages.get('calls') if isinstance(stages, dict) else None
+    if not items and logged and isinstance(calls, dict):
+        # Some dated writers save the call IDs and proof directly on the stage.
+        items = [{'kind': 'calls', 'actor': 'workbench', 'verified': True,
+                  'title': 'Call logs', 'detail': 'Saved call IDs', 'receipt': calls.get('receipt')}]
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        kind = item.get('kind')
+        title, detail = clean_text(item.get('title'), 100), clean_text(item.get('detail'), 360)
+        if (not isinstance(kind, str) or kind not in KINDS or not title or not detail
+                or item.get('actor') != 'workbench' or item.get('verified') is not True):
+            continue
+        ids = set()
+        if status in TERMINAL and verified_stage(review, kind):
+            ids = evidence_ids(folder, item.get('receipt'), kind, review, started, finished)
+        if kind == 'calls':
+            # Never repeat a supplied count or a headline that could contradict the IDs.
+            supported = ids & logged
+            if 'ids' in item:
+                supported &= valid_ids(item['ids'], calls=True)
+            fresh = supported - seen_calls - call_ids
+            if fresh:
+                if not call_ids:
+                    call_position = len(cards)
+                call_ids.update(fresh)
+            if supported:
+                continue
+        elif ids and ids == valid_ids(item.get('ids')):
+            keys = {(kind, ident) for ident in ids}
+            if not keys.isdisjoint(credited):
+                continue
+            credited.update(keys)
+            card = {'kind': kind, 'title': title, 'detail': detail, 'links': source_links(item)}
+            if 'count' in item:
+                card.update(count=len(ids), label=clean_text(item.get('label'), 72) or LABELS[kind])
             cards.append(card)
-    return cards
+            continue
+        historical.append({'title': title, 'detail': detail})
+    if call_ids:
+        seen_calls.update(call_ids)
+        cards.insert(call_position, call_card(len(call_ids)))
+    tasks = review.get('tasks_added')
+    if (status in TERMINAL and isinstance(tasks, dict) and tasks.get('verified') is True
+            and verified_stage(review, 'tasks_added') and isinstance(tasks.get('items'), list)):
+        ids = evidence_ids(folder, tasks.get('receipt'), 'tasks_added', review, started, finished)
+        for item in tasks['items'][:100]:
+            if isinstance(item, dict):
+                ident, title = item.get('id'), clean_text(item.get('title'), 130)
+                if isinstance(ident, str) and ident in ids and title:
+                    additions.setdefault(ident, title)
+    return cards, list(additions.values()), historical
 
 
 def clock(value):
@@ -107,7 +215,52 @@ def delegation_card(folder, day, zone, now):
             'detail':detail,'links':[],'count':count,'label':'DFY tasks completed'}
 
 
-def execution_history(folder, zone_name):
+@dataclass(frozen=True)
+class Attempt:
+    folder: Path
+    name: str
+    started: datetime | None
+    finished: datetime
+    review: dict
+    outcome: str
+    portable: bool
+
+    def rank(self):
+        # A failure at the same clock outranks a success. Prefer actual
+        # readbacks over an otherwise empty terminal marker.
+        return (self.finished, self.outcome in STOPPED,
+                bool(self.review.get('recap') or self.review.get('calls_logged')), self.name)
+
+
+def project_attempts(attempts, seen_calls):
+    """Keep an earlier result on an unrelated retry, never across a conflicting retry."""
+    for attempt in attempts:
+        record = attempt.review
+        stages = record.get('stage_outcomes', {})
+        if (attempt.outcome in STOPPED or record.get('recap') or 'tasks_added' in record
+                or 'calls_logged' in record or record.get('repair_attempts') or not isinstance(stages, dict)
+                or not set(stages).isdisjoint(KINDS | {'tasks_added'})):
+            outcome = attempt.outcome
+            for other in attempts:
+                if other is attempt or other.finished != attempt.finished:
+                    continue
+                if other.outcome in STOPPED or not isinstance(other.review.get('stage_outcomes', {}), dict):
+                    outcome = 'blocked'
+                # Mirrors of the same verified readback are fine. Contradictory
+                # outcomes must be reconciled before this run can earn credit.
+                for key in ('calls_logged', 'recap', 'tasks_added', 'repair_attempts'):
+                    if other.review.get(key) and other.review[key] != record.get(key):
+                        outcome = 'blocked'
+                for kind in KINDS | {'tasks_added'}:
+                    if not verified_stage(other.review, kind) and (
+                            isinstance(other.review.get('stage_outcomes'), dict)
+                            and kind in other.review['stage_outcomes']):
+                        outcome = 'blocked'
+            return project_evidence(attempt.folder, record, outcome, attempt.started, attempt.finished, seen_calls)
+    return [], [], []
+
+
+def execution_history(folder, zone_name, *, manager_folder=None, owner=None):
     """Project terminal runs once per owning ID from the portable receipt store."""
     folder = Path(folder)
     processed = folder / 'review-executions' / 'processed'
@@ -125,26 +278,37 @@ def execution_history(folder, zone_name):
         receipt = read_object(path)
         review, run = receipt.get('review'), receipt.get('run')
         if (receipt.get('schema_version') != 1 or not isinstance(review,dict) or not isinstance(run,dict)
-                or review.get('workflow') != 'daily' or not run.get('run_id')
+                or review.get('workflow') != 'daily' or not isinstance(run.get('run_id'),str) or not run['run_id'].strip()
+                or not isinstance(run.get('status'),str)
                 or review.get('run_id') != run['run_id'] or run.get('status') not in TERMINAL | STOPPED):
             continue
         if hashlib.sha256(json.dumps(receipt,sort_keys=True).encode()).hexdigest() != path.stem:
             continue
         started, finished = clock(run.get('started_at')), clock(run.get('finished_at'))
         if started and finished and started <= finished <= now:
-            runs.setdefault(run['run_id'],[]).append((finished,path.name,started,review,run['status']))
-    ranked=sorted((sorted(attempts,key=lambda row:row[:2],reverse=True) for attempts in runs.values()),
-                  key=lambda attempts:attempts[0][:2],reverse=True)[:30]
-    reports=[]
-    delegated_days=set()
-    for attempts in ranked:
-        finished,_,started,review,status=attempts[0]
-        day=started.astimezone(zone).date()
-        cards=next((cards for attempt in attempts if (cards:=cards_for(attempt[3]))),[])
-        if day not in delegated_days and status in TERMINAL:
-            cards=with_delegation(cards,folder,day,zone,now)
+            runs.setdefault(run['run_id'], []).append(
+                Attempt(folder, path.name, started, finished, review, run['status'], True))
+    if manager_folder is not None and owner:
+        collect_dated(manager_folder, runs, owner, now)
+    return reports_for(runs, zone, now, delegation_folder=folder)
+
+
+def reports_for(runs, zone, now, *, delegation_folder=None):
+    ranked = sorted((sorted(attempts, key=Attempt.rank, reverse=True) for attempts in runs.values()),
+                    key=lambda attempts: attempts[0].rank(), reverse=True)[:30]
+    # The earliest supported occurrence gets credit for a call in this history.
+    seen_calls = set()
+    projected = [project_attempts(attempts, seen_calls) for attempts in reversed(ranked)]
+    reports, delegated_days = [], set()
+    for attempts, (cards, additions, historical) in zip(ranked, reversed(projected)):
+        current = attempts[0]
+        status = current.outcome
+        day = current.started.astimezone(zone).date() if current.portable else date.fromisoformat(current.name[:10])
+        if delegation_folder is not None and day not in delegated_days and status in TERMINAL:
+            cards = with_delegation(cards, delegation_folder, day, zone, now)
             delegated_days.add(day)
-        reports.append(report_for(day,review,status,finished,cards[:5],portable=True))
+        reports.append(report_for(day, current.review, status, current.finished, cards[:5], portable=current.portable,
+                                  new_tasks=additions, historical=historical))
     return reports
 
 
@@ -165,28 +329,7 @@ def matching_packet(path, review):
     return packet if packet.get('run_id')==review['run_id'] and packet.get('date')==path.stem else {}
 
 
-def saved_cards(path, review):
-    cards = cards_for(review)
-    if cards:
-        return cards
-    cards=cards_for(matching_packet(path,review))
-    if cards:return cards
-    # Recover the machine-recorded call count if a terminal writer omitted prose.
-    stages = review.get('stage_outcomes')
-    call_stage = stages.get('calls') if isinstance(stages,dict) else None
-    ids = review.get('calls_logged')
-    if (isinstance(call_stage,dict) and call_stage.get('verified') is True
-            and call_stage.get('state') in {'complete','completed','verified'}
-            and isinstance(ids,list) and all(isinstance(value,str) and re.fullmatch(r'\d{1,30}',value) for value in ids)):
-        count = len(set(ids))
-        if count:
-            return [{'kind':'calls','title':f'Logged {count} {"call" if count == 1 else "calls"}',
-                     'detail':'The daily review verified these call logs in HubSpot.','links':[],
-                     'count':count,'label':'Calls logged'}]
-    return []
-
-
-def report_for(day, review, status, finished, cards, *, portable=False):
+def report_for(day, review, status, finished, cards, *, portable=False, new_tasks=(), historical=()):
     complete=status in {'complete','completed'}
     phases=review.get('stage_outcomes')
     logs=[]
@@ -236,18 +379,6 @@ def report_for(day, review, status, finished, cards, *, portable=False):
                 label=LABELS.get(source,clean_text(source,80).replace('_',' ').capitalize())
                 reason=clean_text(entry.get('reason'),360)
                 if reason:limits.append(f'{label} · {reason}')
-    additions=review.get('tasks_added')
-    new_tasks=[]
-    if isinstance(additions,dict) and additions.get('verified') is True and clean_text(additions.get('receipt'),300):
-        items=additions.get('items')
-        seen=set()
-        for item in (items[:100] if isinstance(items,list) else []):
-            if isinstance(item,dict):
-                ident=clean_text(item.get('id'),150)
-                title=clean_text(item.get('title'),130)
-                if ident and title and ident not in seen:
-                    new_tasks.append(title)
-                    seen.add(ident)
     log_source='workspace/personal/review-executions' if portable else f'data/deal-workbench/daily-reviews/{day.isoformat()}.json and the matching run marker'
     prompt=None
     if state!='complete':
@@ -262,37 +393,42 @@ def report_for(day, review, status, finished, cards, *, portable=False):
             'estimated_minutes':sum(estimates) if estimates else None,'estimated_cards':len(estimates),
             'attention':attention[:8],'manual':manual[:8],'coverage_limits':limits[:16],
             'tasks_added':len(new_tasks) if new_tasks else None,'new_task_titles':new_tasks[:12],
-            'logs':logs[:24],'repair_prompt':prompt}
+            'historical':historical,'logs':logs[:24],'repair_prompt':prompt}
+
+
+def collect_dated(folder, runs, owner, now):
+    folder = Path(folder)
+    if folder.is_symlink():
+        return
+    dates = {path.name[:10] for pattern in ('????-??-??.json', '????-??-??.run.json') for path in folder.glob(pattern)}
+    for value in sorted(dates, reverse=True)[:30]:
+        path = folder / (value + '.json')
+        try:
+            day = date.fromisoformat(value)
+        except ValueError:
+            continue
+        for candidate in (path, path.with_suffix('.run.json')):
+            review = read_object(candidate)
+            status = review.get('status') or review.get('state')
+            ident = review.get('run_id')
+            finished = clock(review.get('finished_at') or review.get('completed_at'))
+            if (not isinstance(status, str) or status not in TERMINAL | STOPPED or not isinstance(ident, str)
+                    or not ident.strip() or not finished or finished > now or (owner and review.get('owner_email') != owner)):
+                continue
+            if candidate == path:
+                supplement = matching_packet(path, review)
+                for key in ('recap', 'tasks_added'):
+                    if not review.get(key) and supplement.get(key):
+                        review[key] = supplement[key]
+            started = clock(review.get('started_at'))
+            runs.setdefault(ident, []).append(Attempt(folder, candidate.name, started, finished, review, status, False))
 
 
 def dated_history(folder, *, owner=None, delegation_folder=None, zone=timezone.utc):
-    folder=Path(folder)
-    dates={path.name[:10] for pattern in ('????-??-??.json','????-??-??.run.json') for path in folder.glob(pattern)}
-    reports=[]
-    seen=set()
-    for value in sorted(dates,reverse=True)[:30]:
-        path=folder/(value+'.json')
-        try:
-            day=date.fromisoformat(path.stem)
-        except ValueError:
-            continue
-        for candidate in (path,path.with_suffix('.run.json')):
-            review=read_object(candidate)
-            status=review.get('status') or review.get('state')
-            ident=review.get('run_id')
-            finished=clock(review.get('finished_at') or review.get('completed_at'))
-            if (status not in TERMINAL | STOPPED or not isinstance(ident,str) or not ident or ident in seen
-                    or not finished or finished > datetime.now(timezone.utc) or (owner and review.get('owner_email')!=owner)):
-                continue
-            seen.add(ident)
-            cards=saved_cards(path,review) if candidate==path else cards_for(review)
-            if candidate==path and not review.get('tasks_added'):
-                additions=matching_packet(path,review).get('tasks_added')
-                if additions:review={**review,'tasks_added':additions}
-            if delegation_folder is not None and candidate==path:
-                cards=with_delegation(cards,delegation_folder,day,zone,datetime.now(timezone.utc))
-            reports.append(report_for(day,review,status,finished,cards[:5]))
-    return sorted(reports,key=lambda row:clock(row['finished_at']),reverse=True)[:30]
+    runs = {}
+    now = datetime.now(timezone.utc)
+    collect_dated(folder, runs, owner, now)
+    return reports_for(runs, zone, now, delegation_folder=delegation_folder)
 
 
 def latest(folder, **scope):

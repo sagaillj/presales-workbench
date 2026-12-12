@@ -1,5 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+import hashlib
+import json
 import shutil
 import sys
 import tempfile
@@ -9,7 +11,7 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from workbench import Store, atomic_json
-from daily_recap import dated_history, execution_history, latest, latest_execution
+from daily_recap import dated_history, execution_history, latest, latest_execution, project_evidence
 from adoption_reporting import _daily_runs
 
 
@@ -25,12 +27,31 @@ class DailyRecapTests(unittest.TestCase):
         self.started = self.finished - timedelta(minutes=4)
         self.zone = ZoneInfo('America/New_York')
 
-    def save_review(self, run_id, *, workflow='daily', status='completed_partial', offset=0, cards=()):
+    def proof(self, run_id='daily', kind='calls', ids=('100','101'), **fields):
+        record = {'run_id':run_id, 'kind':kind, 'ids':list(ids), 'verified':True, 'actor':'workbench',
+                  'state':'verified', 'verified_at':self.finished.isoformat(), **fields}
+        raw = json.dumps(record, sort_keys=True).encode()
+        name = 'recap-evidence/' + hashlib.sha256(raw).hexdigest() + '.json'
+        path = self.store.folder / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(raw)
+        return name
+
+    def claim(self, **fields):
+        return {'kind':'calls', 'title':'Logged 999 calls', 'detail':'Fictional result',
+                'actor':'workbench', 'verified':True, 'count':999, 'receipt':self.proof(), **fields}
+
+    def save_review(self, run_id, *, workflow='daily', status='completed_partial', offset=0, cards=(),
+                    logged=None, stage=None, **fields):
         shifted = timedelta(minutes=offset)
+        review = {'run_id':run_id,'workflow':workflow,'recap':list(cards),
+                  'stage_outcomes':{'slack':{'state':'partial','recovery_category':'body_unavailable'}}, **fields}
+        if logged is not None:
+            review['calls_logged'] = logged
+        if stage is not None:
+            review['stage_outcomes']['calls'] = stage
         return self.store.import_packet({'review_execution':{
-            'schema_version':1, 'version':'0.15.1',
-            'review':{'run_id':run_id,'workflow':workflow,'recap':list(cards),
-                      'stage_outcomes':{'slack':{'state':'partial','recovery_category':'body_unavailable'}}},
+            'schema_version':1, 'version':'0.15.1', 'review':review,
             'run':{'run_id':run_id,'status':status,
                    'started_at':(self.started+shifted).isoformat().replace('+00:00','Z'),
                    'finished_at':(self.finished+shifted).isoformat().replace('+00:00','Z')},
@@ -39,11 +60,12 @@ class DailyRecapTests(unittest.TestCase):
     def test_recap_uses_verified_daily_receipts_and_batch_outcomes(self):
         def card(kind, title, verified=True):
             return {'kind':kind,'title':title,'detail':'Fictional result','actor':'workbench',
-                    'verified':verified,'receipt':'fixture/native-readback.json'}
+                    'verified':verified,'ids':['100','101'],'receipt':self.proof('daily',kind)}
 
         folder = self.store.folder
         self.assertIsNone(latest_execution(folder,self.zone.key))
-        self.save_review('daily',cards=[card('calls','Logged calls'),
+        self.save_review('daily',logged=['100','101'],stage={'state':'completed','verified':True},
+                         cards=[card('calls','Logged calls'),
                                        card('feedback','Submitted roadblock'),
                                        card('deal','Unverified edit',False)])
         self.save_review('manual',workflow='manual',offset=1,cards=[card('tasks','Manual review')])
@@ -79,14 +101,16 @@ class DailyRecapTests(unittest.TestCase):
 
     def test_dated_review_uses_only_matching_supplement_and_verified_fallback(self):
         folder=self.store.folder
-        date='2026-12-10'
+        date=self.started.date().isoformat()
         review=folder/f'{date}.json'
         supplemental=folder/f'{date}.recap.json'
         atomic_json(review,{'status':'completed','coverage_state':'partial','run_id':'daily-fixture',
-                            'finished_at':'2026-12-10T23:00:00Z','calls_logged':['100','101','101'],
-                            'stage_outcomes':{'calls':{'state':'completed','verified':True}}})
+                            'started_at':self.started.isoformat(), 'finished_at':self.finished.isoformat(),
+                            'calls_logged':['100','101','101'],
+                            'stage_outcomes':{'calls':{'state':'completed','verified':True,
+                                                       'receipt':self.proof('daily-fixture')}}})
         card={'kind':'feedback','title':'Submitted product feedback','detail':'Fictional result',
-              'actor':'workbench','verified':True,'receipt':'fixture/readback.json'}
+              'actor':'workbench','verified':True,'ids':['one'],'receipt':self.proof('daily-fixture','feedback',['one'])}
         atomic_json(supplemental,{'date':date,'run_id':'different-run','recap':[card]})
         self.assertEqual(latest(folder)['cards'][0]['title'],'Logged 2 calls')
         atomic_json(supplemental,{'date':date,'run_id':'daily-fixture','recap':[card]})
@@ -95,8 +119,8 @@ class DailyRecapTests(unittest.TestCase):
 
     def test_history_groups_repairs_and_keeps_failure_visible(self):
         card={'kind':'calls','title':'Logged two calls','detail':'Fictional readback',
-              'actor':'workbench','verified':True,'receipt':'fixture/native.json','count':2,'label':'Calls logged'}
-        self.save_review('daily',offset=0,cards=[card])
+              'actor':'workbench','verified':True,'receipt':self.proof(),'count':2,'label':'Calls logged'}
+        self.save_review('daily',offset=0,cards=[card],logged=['100','101'],stage={'state':'completed','verified':True})
         self.save_review('daily',status='completed',offset=1)
         self.save_review('failed',status='failed',offset=2)
         runs=execution_history(self.store.folder,self.zone.key)
@@ -123,12 +147,12 @@ class DailyRecapTests(unittest.TestCase):
     def test_matching_supplement_counts_only_verified_unique_actions_and_source_limits(self):
         day=self.started.astimezone(self.zone).date().isoformat()
         review={'run_id':'recap-fixture','status':'completed','coverage_state':'partial',
-                'finished_at':self.finished.isoformat(),'retained_residuals':[
+                'started_at':self.started.isoformat(),'finished_at':self.finished.isoformat(),'retained_residuals':[
                     {'kind':'documented_coverage_limitation','reason':'The private calendar cannot verify the prep hold.'},
                     {'kind':'external_outcome','reason':'Customer acceptance is still pending.'}]}
         folder=self.store.folder
         atomic_json(folder/(day+'.json'),review)
-        packet={'run_id':'different-run','date':day,'tasks_added':{'verified':True,'receipt':'local-proof.json','items':[
+        packet={'run_id':'different-run','date':day,'tasks_added':{'verified':True,'receipt':self.proof('recap-fixture','tasks_added',['one','two']),'items':[
             {'id':'one','title':'First task'},{'id':'one','title':'Duplicate'},{'id':'two','title':'Second task'}]}}
         atomic_json(folder/(day+'.recap.json'),packet)
         run,=dated_history(folder)
@@ -139,6 +163,132 @@ class DailyRecapTests(unittest.TestCase):
         self.assertEqual(run['tasks_added'],2)
         self.assertEqual(run['new_task_titles'],['First task','Second task'])
         self.assertEqual(run['coverage_limits'],['The private calendar cannot verify the prep hold.'])
+
+
+    def test_unsupported_claim_is_history_only(self):
+        self.save_review('daily', cards=[self.claim(receipt='missing-file.json', count=3)],
+                         stage={'state':'failed','verified':False})
+        run, = execution_history(self.store.folder, self.zone.key)
+        self.assertFalse(run['cards'])
+        self.assertIsNone(run['estimated_minutes'])
+        self.assertEqual(run['historical'][0]['title'], 'Logged 999 calls')
+        self.assertEqual(run['status'], 'partial')
+
+    def test_proof_must_match_saved_bytes_run_stage_actor_ids_and_clocks(self):
+        receipt = self.proof()
+        directory = self.store.folder
+        invalid = [
+            'missing-file.json', '../' + receipt, 'recap-evidence/' + '0'*64 + '.json',
+            self.proof('unrelated-run'), self.proof(kind='email'), self.proof(ids=['404']),
+            self.proof(actor='user'), self.proof(verified=False), self.proof(state='failed'),
+            self.proof(ids=['00100']), self.proof(verified_at=self.finished.replace(tzinfo=None).isoformat()),
+            self.proof(verified_at=(self.started-timedelta(seconds=1)).isoformat()),
+            self.proof(verified_at=(self.finished+timedelta(seconds=1)).isoformat())]
+        for reference in invalid:
+            with self.subTest(reference=reference):
+                review = {'run_id':'daily','calls_logged':['100','101'],'recap':[self.claim(receipt=reference)],
+                          'stage_outcomes':{'calls':{'state':'completed','verified':True}}}
+                cards, _, _ = project_evidence(directory,review,'completed',self.started,self.finished,set())
+                self.assertEqual(cards,[])
+        self.save_review('daily', cards=[self.claim()], logged=['100','101'],
+                         stage={'state':'completed','verified':True})
+        self.assertEqual(latest_execution(directory,self.zone.key)['estimated_minutes'],20)
+        (directory/receipt).write_bytes(b'{}')
+        run, = execution_history(directory,self.zone.key)
+        self.assertFalse(run['cards'])
+        self.assertIsNone(run['estimated_minutes'])
+
+    def test_partial_success_uses_only_unique_supported_calls_across_cards_and_runs(self):
+        self.save_review('daily', cards=[self.claim(), self.claim(), self.claim(receipt=self.proof(ids=['101','102']))],
+                         logged=['100','100','101','103'],stage={'state':'partial','verified':True})
+        self.save_review('retry', offset=1, cards=[self.claim(receipt=self.proof('retry',ids=['101','102']))],
+                         logged=['101','102'], stage={'state':'completed','verified':True})
+        new, old = execution_history(self.store.folder,self.zone.key)
+        self.assertEqual(old['status'],'partial')
+        self.assertEqual([row['title'] for row in old['cards']],['Logged 2 calls'])
+        self.assertEqual(old['estimated_minutes'],20)
+        self.assertEqual(new['cards'][0]['count'],1)
+        self.assertEqual(new['estimated_minutes'],10)
+        self.assertNotIn('999', str(old['cards']))
+
+    def test_failed_or_unverified_retry_does_not_resurrect_old_success(self):
+        for index, (outcome, stage) in enumerate([
+            ('failed',None), ('completed_partial',{'state':'failed','verified':True}),
+            ('completed_partial',{'state':'completed','verified':False}),
+            ('completed_partial',{'state':'partial','verified':False}),
+        ]):
+            ident='daily-'+str(index)
+            self.save_review(ident,cards=[self.claim(receipt=self.proof(ident))],
+                             logged=['100','101'],stage={'state':'completed','verified':True})
+            self.save_review(ident,offset=1,status=outcome,stage=stage)
+        runs = execution_history(self.store.folder,self.zone.key)
+        self.assertEqual(len(runs),4)
+        self.assertTrue(all(not run['cards'] and run['estimated_minutes'] is None for run in runs))
+
+    def test_contradictory_repair_with_newer_failure_blocks_earlier_readback(self):
+        verified_at=(self.finished-timedelta(minutes=1)).isoformat()
+        repair={'attempt_id':'repair-1', 'owning_run_id':'daily', 'started_at':verified_at,
+                'completed_at':self.finished.isoformat(),
+                'stage_outcomes':{'calls':{'state':'failed','verified':False}}}
+        self.save_review('daily', cards=[self.claim(receipt=self.proof(verified_at=verified_at))],
+                         logged=['100','101'], stage={'state':'completed','verified':True},
+                         repair_attempts=[repair])
+        run, = execution_history(self.store.folder,self.zone.key)
+        self.assertEqual(run['cards'],[])
+        self.assertIsNone(run['estimated_minutes'])
+        self.assertEqual(run['logs'][-1]['state'],'failed')
+
+    def test_dated_failure_marker_supersedes_previous_success(self):
+        day=self.started.date().isoformat()
+        base={'run_id':'daily','started_at':self.started.isoformat(),'finished_at':self.finished.isoformat(),
+              'status':'completed','stage_outcomes':{'calls':{'state':'completed','verified':True}},
+              'calls_logged':['100','101'],'recap':[self.claim()]}
+        atomic_json(self.store.folder/(day+'.json'),base)
+        self.assertEqual(latest(self.store.folder)['estimated_minutes'],20)
+        atomic_json(self.store.folder/(day+'.run.json'),{**base,'status':'failed',
+                    'finished_at':(self.finished+timedelta(seconds=1)).isoformat()})
+        run, = dated_history(self.store.folder)
+        self.assertEqual(run['status'],'attention')
+        self.assertFalse(run['cards'])
+        self.assertIsNone(run['estimated_minutes'])
+
+    def test_combined_manager_and_personal_history_share_call_deduplication(self):
+        self.save_review('daily', cards=[self.claim()], logged=['100','101'],
+                         stage={'state':'completed','verified':True})
+        folder=self.store.folder / 'manager'
+        owner='manager@example.test'
+        day=self.started.date().isoformat()
+        reference=self.proof('manager',ids=['101','102'],owner_email=owner)
+        (folder / 'recap-evidence').mkdir(parents=True)
+        shutil.copyfile(self.store.folder / reference, folder / reference)
+        finish=(self.finished+timedelta(seconds=2)).isoformat()
+        base={'run_id':'manager','started_at':self.started.isoformat(),'finished_at':finish,
+              'owner_email':owner,'status':'completed','stage_outcomes':{'calls':{'state':'completed','verified':True}},
+              'calls_logged':['101','102'],'recap':[self.claim(receipt=reference)]}
+        atomic_json(folder/(day+'.json'),base)
+        atomic_json(folder/(day+'.run.json'),{key:base[key] for key in
+                    ['run_id','owner_email','status','finished_at']})
+        def combined(email):
+            return execution_history(self.store.folder,self.zone.key,manager_folder=folder,owner=email)
+        self.assertEqual(len(combined('other@example.test')),1)
+        latest_run, first=combined(owner)
+        self.assertEqual(first['estimated_minutes'],20)
+        self.assertEqual(latest_run['estimated_minutes'],10)
+        atomic_json(folder/(day+'.run.json'),{**base,'status':'failed'})
+        failed, first=combined(owner)
+        self.assertFalse(failed['cards'])
+        self.assertEqual(failed['status'],'attention')
+
+    def test_non_call_evidence_cannot_be_repurposed_for_other_work(self):
+        valid=self.proof(kind='feedback',ids=['fb-10'])
+        self.save_review('daily',cards=[self.claim(kind='feedback',ids=['fb-10'],receipt=valid,title='Feedback'),
+                                        self.claim(kind='feedback',ids=['fb-20'],receipt=valid),
+                                        self.claim(kind='deal',ids=['fb-10'],receipt=valid)],
+                         tasks_added={'verified':True,'receipt':valid,'items':[{'id':'fb-10','title':'Follow up'}]})
+        run, = execution_history(self.store.folder,self.zone.key)
+        self.assertEqual([row['kind'] for row in run['cards']],['feedback'])
+        self.assertEqual(run['cards'][0]['count'],1)
+        self.assertIsNone(run['tasks_added'])
 
 
 if __name__ == '__main__':

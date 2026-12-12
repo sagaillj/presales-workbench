@@ -279,7 +279,8 @@ the scope of any authorized write and existing intent/readback receipts. Honor
 all connector and Codex approvals. Do not open or use computer use from this
 unattended run. Do not retry an uncertain external action. Use up to three
 independent Slack submissions only where the saved approvals and target checks
-allow it. For progress writebacks include delegation_run: {run}. Use the normal
+allow it. Use receipt=tasks on progress writes with delegation_run: {run}.
+Check every original task in the saved result. Use the normal
 completion and native readback rules, then finish only the exact completed claim.
 Block task-specific access, approval, input or verification gaps promptly with
 the exact reason. Finish the requested batch and summarize compactly.'''

@@ -1,4 +1,5 @@
 """Read the current local calendar cache without changing invites or saved progress."""
+from contextlib import closing
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -57,7 +58,7 @@ def refresh_calendar(snapshot, review=None, now=None, db=None, *, owner=None, pr
     checked = now.isoformat()
     status = {'checked_at': checked, 'state': 'partial', 'basis': 'Local calendar cache; full Google Calendar coverage unverified.'}
     try:
-        with sqlite3.connect(Path(db or DEFAULT_DB).resolve().as_uri() + '?mode=ro', uri=True, timeout=1) as conn:
+        with closing(sqlite3.connect(Path(db or DEFAULT_DB).resolve().as_uri() + '?mode=ro', uri=True, timeout=1)) as conn:
             conn.row_factory = sqlite3.Row
             names = {column[1] for column in conn.execute('PRAGMA table_info(CalendarEvents)')}
             fields = ['externalId','title','startAtUtc','endAtUtc','syncedAt','selfResponseStatus','status']

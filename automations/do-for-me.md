@@ -64,9 +64,12 @@ or the message is stale, block the task. For other actions use that user's
 existing concrete permissions. Ordinary queued context grants no extra writes.
 
 After verified completion, POST to the active personal Workbench
-`/api/progress?mode=personal` with `task_id`, `done: true`,
+`/api/progress?mode=personal&receipt=tasks` with `task_id`, `done: true`,
 `delegation_run` and `handoff_result: {summary, url}` (proof URL when
-available). Check the saved result, then use `finish --task ID --run RUN_ID`.
+available). Check the saved revision and every original task in the response.
+Require the expected IDs, done state, verified delegation and matching result
+before `finish --task ID --run RUN_ID`. Reconcile discrepancies without repeating
+the action. The local receipt supplements the required native readback.
 A blocked item uses `block --task ID --run RUN_ID --reason REASON`; it returns
 to the work list with that explanation. A claim belongs to the owning run.
 The scheduled check never requeues or replays an unresolved claim.

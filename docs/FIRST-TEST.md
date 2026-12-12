@@ -53,3 +53,15 @@ step. A missing runtime requires the official installation flow and specific
 approval described in ONBOARDING.md. An auth blocker needs the supported native
 handoff. Do not request credentials, bypass organization policy or manufacture a
 successful result to fill the page.
+
+## Optional first-action trial
+
+With a consenting rep, measure elapsed time from the first authorized source
+read to the first useful preview. Try for five minutes. Record whether the rep
+kept, corrected or dismissed it, or whether there was no verified task. Never
+rush verification to hit the target. Manually compare a small set of known
+asks with the resulting cards and count both spurious tasks and missed
+commitments. Check the next day for preserved work, correct decisions and
+unprompted return. Keep observations private. Separate observed time from the
+rep's estimate of manual effort and the dashboard's modeled savings. This
+trial adds no telemetry, background job or permission.

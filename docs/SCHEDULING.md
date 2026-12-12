@@ -60,6 +60,40 @@ keep quiet passes quiet and report material gaps honestly. The local folder,
 runtime and tools must be available when the job runs. Do not promise execution
 from a sleeping/unavailable computer.
 
+## Manager hourly checks
+
+For a verified manager with a verified roster, check
+`schedule_status.light.runner`. When it is `workbench`, the running app owns
+the opted-in weekday checks from 09:00 through 16:00 in the verified local time
+zone. Record only the native daily job. Any current or previous native light
+job ID keeps the local dispatcher off. Preserve those receipts and verify
+the handoff before switching runners. A cadence edit cannot retire a native job.
+
+When recording the schedule, include the optional `recurring_sources` array
+in the assistant-only receipt to identify the exact selected sources covered
+by the user's ongoing approval. For example, `["email", "slack"]` covers only
+those two sources. Include `calendar` and `meeting_notes` only when approved.
+An empty list authorizes no hourly sources. If omitted on a new grant,
+Workbench uses selected requests dated by `authorized_at` and legacy requests
+without timestamps. Supply the explicit list if the user approved a narrower
+scope or the request was recorded after consent. Retain the original consent
+time. A readback refresh with that same time cannot add scope.
+
+Check `schedule_status.light.sources_pending_approval` and the schedule note
+after changes. A new or reselected source needs current recurring approval.
+A one-time orientation alone cannot extend an earlier grant. Use the actual
+approval, source coverage and matching schedule readback to record the new
+scope. The owner’s automatic capture switches also apply. For local Wispr
+1:1 intake, verify the actual provider and authorized transcript access before
+recording `preferences.call_capture.state` as `verified`. Provider text alone
+leaves intake pending.
+
+Turning off recurring upkeep archives the active local authorization.
+A later request needs a fresh approval after that opt-out. Check native jobs
+separately before reporting that any external job has stopped.
+
+## Daily review model and usage
+
 For a newly authorized Workbench review, set the newest visible stable GPT Sol
 model that supports High reasoning. Use `python3 scripts/workbench-frontier.py`
 to read the signed-in catalog with GPT-6.2 Sol High as the current fallback.

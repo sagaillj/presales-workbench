@@ -5,7 +5,15 @@ Start the trace with the same stable daily run ID after the existing writer
 check. Use the original clock for a resumed attempt. The daily-start and
 daily-finish operations record both the usage window and this trace when
 available. For manual recovery with an existing trace, use its saved ID and
-inspect it with `python3 app/review_budget.py status --run RUN_ID`.
+start with `python3 scripts/review_context.py --run RUN_ID`. This read-only
+private index summarizes the original deadline and per-lane ticket counts.
+Issues include open, blocked, timed-out and unsuccessful reads even when
+a later ticket succeeded. The most recent three matching receipt paths are
+drawn from up to 32 recent envelopes. Missing paths do not imply missing work.
+Use `python3 app/review_budget.py status --run RUN_ID` for the detailed trace
+where needed. Check actual authorization, writer, source window, prior cursor
+and native evidence before continuing. Never infer source coverage, advance a
+cursor or retry an uncertain action from the index.
 An interrupted run keeps all observed timings and source receipts.
 
 - Aim for **10 minutes**. By that point check the critical lanes, commit verified

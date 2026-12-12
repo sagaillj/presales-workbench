@@ -13,6 +13,12 @@ Default net minutes saved after human review:
 | `prepared_reply` | 5–15 |
 | `meeting_prep` | 15–30 |
 | `demo_prep` | 45–90 |
+| `call_logging` | 5–15 |
+
+Orientation, examples, accepted recommendations and future-dated completions
+are excluded from estimates and completed-task totals. Real demo preparation
+can qualify. For daily recap calls, use the midpoint only for distinct
+[evidenced call logs](DAILY-RECAP-EVIDENCE.md).
 
 Set the category explicitly on a task in the assistant's import packet. A task's
 name alone never selects a larger range. A recommendation accepted for later use

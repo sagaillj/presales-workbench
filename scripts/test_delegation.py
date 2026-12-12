@@ -7,6 +7,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'app'))
@@ -68,7 +69,9 @@ class Delegation(unittest.TestCase):
                 record(store.folder, 'touch', 'slack-run', 'slack-verify', evidence)
             evidence['message'] = 'Exact edited draft'
             record(store.folder, 'touch', 'slack-run', 'slack-verify', evidence)
-            self.assertEqual(store.progress(completion)['tasks']['touch']['provenance'], 'verified_delegation')
+            receipt = store.progress(completion, receipt=True)
+            self.assertEqual(receipt['tasks']['touch']['provenance'], 'verified_delegation')
+            self.assertEqual(receipt['tasks'], {'touch': workbench.read_json(store.progress_path)['tasks']['touch']})
             self.assertEqual(transition(store.folder, 'touch', 'finish', run='slack-run')['status'], 'complete')
             self.assertNotIn('prompt', entries(store.folder)['items']['touch'])
             self.assertEqual([item['task_id'] for item in store.state()['delegation_queue']['items']], ['draft-plan'])
@@ -83,7 +86,10 @@ class Delegation(unittest.TestCase):
             (folder / 'delegation-schedule.json').write_text(json.dumps({'native_id': 'test-job', 'timezone': 'America/New_York'}))
             job.write_text('status = "ACTIVE"\nrrule = "' + RULE + ';BYSECOND=0"\ncwds = [' + json.dumps(str(root / 'install')) + ']\n')
             current = datetime.fromisoformat('2026-12-11T17:45:00-05:00')
-            self.assertEqual(schedule(folder, current, root / 'automations')['next_at'], '2026-12-14T09:30:00-05:00')
+            with patch.dict(sys.modules, {'tomllib': None}):
+                self.assertEqual(schedule(folder, current, root / 'automations'), {})
+            if sys.version_info >= (3, 11):
+                self.assertEqual(schedule(folder, current, root / 'automations')['next_at'], '2026-12-14T09:30:00-05:00')
 
 
 if __name__ == '__main__':

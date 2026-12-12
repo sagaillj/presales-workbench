@@ -1,29 +1,57 @@
 """Manager-owned hourly communications and 1:1 intake."""
+from contextlib import closing
 from datetime import timedelta
 import json
 from pathlib import Path
 import sqlite3
 
+import automation_preferences
 from dfy_runner import profile_matches
 from leadership_pilot import Leadership
 from manual_review import daily_job_ids
+from orientation import recurring_source_covered
 from usage_reporting import read
 import workbench_edition
 
 TIMES = tuple(f'{hour:02d}:00' for hour in range(9, 17))
 
 
+def manager_profile(root):
+    # Store and Leadership use the installation profile. Mode-specific folders
+    # keep activity, never an alternate source of permissions.
+    return read(root/'workspace/profile.json', {})
+
+
 def enabled_profile(profile, owner):
     identity = profile.get('identity', {})
     edition = workbench_edition.public(profile.get('edition'), identity.get('email'))
     schedules = profile.get('schedules', {})
-    return (identity.get('verified') is True and identity.get('email', '').casefold() == owner
+    return (identity.get('verified') is True and (identity.get('email') or '').casefold() == owner
             and edition.get('edition') == 'manager' and schedules.get('light', {}).get('enabled') is True
+            and schedules.get('recurring_requested', True) is True
             and schedules.get('authorization', {}).get('state') == 'chat_authorization_recorded'
+            and schedules['authorization'].get('owner', owner) == owner
             and schedules.get('timezone_verified') is True and isinstance(schedules.get('timezone'), str)
             and not any(job.get('native_id') and job.get('kind') == 'light'
                         for job in [*schedules.get('jobs', []), *schedules.get('previous_jobs', [])]
                         if isinstance(job, dict)))
+
+
+def source_enabled(profile, key):
+    request = profile.get('read_requests', {}).get(key, {})
+    if request.get('requested') is not True:
+        return False
+    if not recurring_source_covered(profile, key):
+        return False
+    # Current onboarding leaves "awaiting_chat_approval" on the original
+    # request. Only the subsequent orientation receipt confirms its scope.
+    # Changing sources clears that receipt. Older profiles lack a status.
+    if request.get('status') == 'awaiting_chat_approval':
+        first = profile.get('onboarding', {}).get('first_run') or {}
+        return bool(first.get('authorization_reference') and any(
+            row.get('source') == key and row.get('status') in ('complete', 'partial')
+            for row in first.get('coverage', []) if isinstance(row, dict)))
+    return request.get('status') in (None, 'approved', 'verified')
 
 
 def match_report(participants, scope):
@@ -39,7 +67,7 @@ def wispr_candidates(db, occurrences, scope, end):
     if not occurrences:
         return []
     placeholders = ','.join('?' for _ in occurrences)
-    with sqlite3.connect(db.resolve().as_uri()+'?mode=ro', uri=True, timeout=2) as connection:
+    with closing(sqlite3.connect(db.resolve().as_uri()+'?mode=ro', uri=True, timeout=2)) as connection:
         connection.row_factory = sqlite3.Row
         rows = connection.execute(
             'SELECT m.id,m.calendarEventExternalId,c.participants,c.startAtUtc '
@@ -72,10 +100,11 @@ def run_lane(worker, client, thread, run, end, probe_only):
     from hourly_calls import timed_events
     from hourly_review import native_cost, payload
     scope = worker.manager_scope
-    profile = read(worker.folder/'profile.json', {})
+    profile = manager_profile(worker.root)
     session = {'state': 'pending', 'candidates': 0}
-    requested = profile.get('read_requests', {})
-    if requested.get('calendar', {}).get('requested') is not True:
+    if not enabled_profile(profile, scope['email']):
+        return {**session, 'state': 'disabled', 'gap': 'Manager hourly checks are no longer enabled.'}
+    if not source_enabled(profile, 'calendar'):
         return {**session, 'state': 'disabled', 'gap': 'The owner has not enabled Calendar reads.'}
     try:
         if not profile_matches(client.tool(thread, 'google_calendar.get_profile', {}), scope['email']):
@@ -97,8 +126,8 @@ def run_lane(worker, client, thread, run, end, probe_only):
                        for key, (start, stop) in timed.items() if stop <= end and urls.get(key)}
         capture = profile.get('preferences', {}).get('call_capture', {})
         if (str(capture.get('provider')).casefold().replace(' ', '_') not in ('wispr', 'wispr_flow') or
-                requested.get('meeting_notes', {}).get('requested') is not True):
-            return {**session, 'calendar_events': len(timed), 'gap': 'No configured local Wispr capture for hourly 1:1 intake.'}
+                capture.get('state') != 'verified' or not source_enabled(profile, 'meeting_notes')):
+            return {**session, 'calendar_events': len(timed), 'gap': 'No verified local Wispr capture for hourly 1:1 intake.'}
         db = Path.home()/'Library/Application Support/Wispr Flow/flow.sqlite'
         candidates = wispr_candidates(db, occurrences, scope, end)
         pilot = Leadership(worker.root, allow_sample=False)
@@ -130,24 +159,30 @@ def start(root, folder):
     if not (root/'app/hourly_review.py').is_file():
         return
     from hourly_review import HourlyReview
-    path = folder/'profile.json'
-    profile = read(path, {})
+    profile = manager_profile(root)
     scope = Leadership(root, allow_sample=False).scope()
     if not scope:
         return
 
     def preferences():
-        current = read(path, {})
+        current = manager_profile(root)
         latest = Leadership(root, allow_sample=False).scope()
         active = bool(latest and latest['email'] == scope['email'] and enabled_profile(current, scope['email']))
         if active:
             worker.manager_scope = latest
-        return {'enabled': active, 'timezone': current.get('schedules', {}).get('timezone'), 'times': TIMES}
+            worker.daily_ids = daily_job_ids(current)
+        qci = (active and automation_preferences.state(current)['features']['weekly_qci_reviews']
+               and current.get('preferences', {}).get('modules', {}).get('weekly_qci', True) is True)
+        return {'enabled': active, 'timezone': current.get('schedules', {}).get('timezone'),
+                'times': TIMES, 'weekly_qci_reviews': qci}
 
     def allowed():
-        requests = read(path, {}).get('read_requests', {})
+        current = manager_profile(root)
+        if not enabled_profile(current, scope['email']):
+            return set()
+        features = automation_preferences.state(current)['features']
         return {source for source, key in (('gmail', 'email'), ('slack', 'slack'))
-                if requests.get(key, {}).get('requested') is True}
+                if source_enabled(current, key) and features[key+'_action_capture'] is True}
 
     worker = HourlyReview(root, folder, scope['email'], preference_source=preferences,
                           manager_scope=scope, manager_lane=run_lane, daily_ids=daily_job_ids(profile),

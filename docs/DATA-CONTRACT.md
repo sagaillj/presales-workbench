@@ -4,6 +4,15 @@ The app reads a view state and a separate progress ledger. Full examples are in 
 
 Use `python3 workbench.py import packet.json --mode personal`. The importer upserts stable IDs and merges objects. It rejects identity, permissions and progress fields. A source refresh cannot replace checked-off decisions. `remove_task_ids` explicitly retires current queue entries while preserving their saved Completed snapshots.
 
+Supply a nonblank stable ID per keyed row and unique IDs per collection.
+When both `id` and `task_id` describe a task they must agree. Keep the individual
+task records for groups so retirement can split the survivors into their own
+actions without carrying over a combined draft. Do not change a user's weekly
+decision by resending a proposal. Use timezone-aware `verified_at` for calendar
+event observations, including cancellations. The newest observation for an ID
+wins. Conflicting same-time observations require reconciliation. Correct malformed
+packets and retry the local import without redoing external work.
+
 ## Task shape
 
 ```json
@@ -119,6 +128,14 @@ only verified outcomes from Workbench, with no raw transcripts or source
 diagnostics. A task being queued or a user checking it off does not count. Use
 `count` and `label` for a verified numeric outcome. Include technical wins and
 browser tab closures only when their saved receipts verify the actual changes.
+
+Follow [Daily recap evidence](DAILY-RECAP-EVIDENCE.md) for each outcome.
+Save a private `recap-evidence/<sha256>.json` readback matching this run,
+actor, kind, verification time and outcome IDs. Include the card's `ids`.
+A calls stage must be verified, with distinct native CALL IDs in
+`review.calls_logged`. Credit comes only from matching evidence. A numeric
+count alone earns nothing. Use matching `tasks_added` proof for new tasks.
+Unsupported historical prose stays separate from verified outcomes.
 
 The report opens once for the latest saved terminal run. Completed work groups
 the receipts by owning Workbench run and reopens the report. Its date uses the
