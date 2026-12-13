@@ -34,13 +34,13 @@
 .manager-preview-switch a[aria-current=page]{outline:2px solid var(--teal);outline-offset:2px}
 .manager-preview-switch a[aria-current=page]::after{content:"";position:absolute;right:3px;bottom:3px;width:7px;height:7px;background:var(--teal);border:1px solid var(--surface);border-radius:50%}
 
-/* Keep the trays independent of the page grid and refresh their layout with the page. */
+/* The content column stays centered whether either tray is open or closed. */
 body.wb-desktop-dock{
-  --wb-ask-width:clamp(260px,32vw,430px);--wb-toolbar-height:50px;--wb-utility-rail:54px;
+  --wb-ask-width:clamp(260px,32vw,430px);--wb-day-width:clamp(274px,22vw,326px);
+  --wb-toolbar-height:50px;--wb-utility-rail:54px;--wb-tray-gap:12px;
   padding:0
 }
-body.wb-desktop-dock:is([data-workbench-ask-open],:has(.workspace[data-sidebar=open])){padding:0}
-.wb-desktop-dock .shell{padding-top:0}
+.wb-desktop-dock .shell{margin-inline:auto;padding-top:0}
 .wb-desktop-dock .screen-utility{flex-direction:row;align-items:center;gap:6px}
 .wb-desktop-dock .wb-desktop-utility{position:fixed;top:var(--wb-toolbar-height);right:12px;flex-direction:column}
 .wb-desktop-dock .wb-desktop-utility .ooo-utility-stack{display:flex;flex-direction:column;align-items:center;gap:inherit}
@@ -57,26 +57,31 @@ body.wb-desktop-dock:is([data-workbench-ask-open],:has(.workspace[data-sidebar=o
 :is(.wb-desktop-dock,.manager) .screen-utility
 :is(#settings-toggle,.sidebar-toggle,.manual-review-run,.ooo-toggle,.manager-mode-link):is(:hover,:focus-visible){color:var(--teal);border-color:var(--teal)}
 .wb-desktop-dock nav.wb-sidebar-controls .sidebar-toggle[aria-expanded=true]{color:var(--teal);border-color:var(--teal)}
-.wb-desktop-dock .workspace[data-sidebar=open]{grid-template-columns:minmax(0,1fr)}
+.workspace[data-sidebar=open]{grid-template-columns:minmax(0,1fr)}
+body:not(.wb-desktop-dock) .workspace>#day-sidebar{
+  grid-row:1;position:static;justify-self:end;width:min(100%,326px);max-height:min(60dvh,420px)
+}
 .wb-desktop-dock .workspace>#day-sidebar,
-.wb-desktop-dock dialog.manager-schedule,
+.wb-desktop-dock dialog.manager-schedule{
+  position:fixed;inset:var(--wb-toolbar-height) var(--wb-utility-rail) auto auto;
+  width:var(--wb-day-width);max-width:none;max-height:calc(100dvh - var(--wb-toolbar-height) - var(--wb-tray-gap));
+  min-width:0;z-index:89;overflow:auto;padding:16px 16px 22px;
+  box-sizing:border-box;margin:0;border:1px solid var(--line);border-radius:12px;
+  background:var(--surface);box-shadow:0 8px 28px #0003
+}
 .wb-desktop-dock dialog.wb-ask-sheet{
-  position:fixed;inset:var(--wb-toolbar-height) var(--wb-utility-rail) 0 auto;
+  position:fixed;inset:var(--wb-toolbar-height) auto 0 0;
   width:var(--wb-ask-width);height:calc(100dvh - var(--wb-toolbar-height));max-height:none;
   box-sizing:border-box;margin:0;border:0;border-left:1px solid var(--line);
   background:var(--surface);box-shadow:0 8px 28px #0003
 }
-.wb-desktop-dock :is(.workspace>#day-sidebar,dialog.manager-schedule){z-index:89;overflow:auto;padding:16px 16px 22px}
-.wb-desktop-dock dialog.manager-schedule{max-width:calc(100vw - var(--wb-utility-rail) - 12px)}
-.wb-desktop-dock dialog.wb-ask-sheet{inset:var(--wb-toolbar-height) auto 0 0;border-left:0;border-right:1px solid var(--line)}
 .wb-desktop-dock dialog.wb-ask-sheet{
   left:var(--wb-ask-inset,0px);
   width:clamp(260px,calc(var(--wb-workbench-left,32vw) - var(--wb-ask-inset,0px)),430px);
-  max-width:calc(100vw - var(--wb-ask-inset,0px) - 12px)
+  max-width:calc(100vw - var(--wb-ask-inset,0px) - 12px);border-left:0;border-right:1px solid var(--line)
 }
 @media(max-width:1270px){
-  .wb-desktop-dock .shell{padding-inline-end:var(--wb-utility-rail)}
-  .wb-desktop-dock .header-brand{margin-inline-start:18px}
+  .wb-desktop-dock .shell{padding-inline:var(--wb-utility-rail)}
 }
 
 .manager .shell{padding-top:0}
@@ -87,6 +92,29 @@ body.wb-desktop-dock:is([data-workbench-ask-open],:has(.workspace[data-sidebar=o
 .manager.wb-desktop-dock .wb-desktop-utility{top:var(--wb-toolbar-height)}
 .manager.wb-desktop-dock nav.wb-sidebar-controls{flex-direction:row}
 @media(max-width:1270px){
-  .manager .shell{padding-inline-end:54px}
-  .manager[data-manager-preview] .shell{padding-inline-start:54px}
+  .manager .shell{padding-inline:54px}
+}
+/* Below this width the centered column leaves too little room for fixed trays. */
+@media(width < 2000px){
+  .wb-desktop-dock .workspace>#day-sidebar,
+  .wb-desktop-dock dialog.manager-schedule{
+    position:static;inset:auto;
+    width:min(100%,var(--wb-day-width));max-height:min(60dvh,420px);
+    margin-inline-start:auto;box-shadow:none
+  }
+  .wb-desktop-dock dialog.manager-schedule[open]{margin-block-end:14px}
+  .wb-desktop-dock dialog.wb-ask-sheet{
+    position:static;inset:auto;
+    width:min(100%,var(--wb-ask-width));max-width:none;height:min(60dvh,460px);
+    margin:0 auto 14px 0;border:1px solid var(--line);border-radius:12px;box-shadow:none
+  }
+  .wb-desktop-dock .feed-tabs{flex-wrap:wrap}
+}
+@media(max-width:650px){
+  .wb-desktop-dock .shell{padding:var(--wb-toolbar-height) 19px 30px}
+  .wb-desktop-dock .wb-desktop-utility{top:8px;right:54px;flex-direction:row}
+  .wb-desktop-dock .wb-desktop-utility .ooo-utility-stack{flex-direction:row}
+  .manager.wb-desktop-dock[data-manager-preview] .manager-preview-switch{
+    top:8px;left:54px;flex-direction:row
+  }
 }

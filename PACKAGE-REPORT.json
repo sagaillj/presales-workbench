@@ -1,7 +1,7 @@
 {
-  "version": "0.17.6",
-  "built_at": "2026-12-13T17:10:27.822201+00:00",
-  "input_fingerprint": "8b9c53b46de0a4d41e40cf7acb40270f72f3533c79e18602006c4cd894bc2261",
+  "version": "0.17.7",
+  "built_at": "2026-12-13T17:33:22.250108+00:00",
+  "input_fingerprint": "4e58663007f8045f4921ed14a7f2928fb5afc117c350a0b5e4d94b30f5a89f5a",
   "source_files": {
     ".agents/skills/presales-daily-closeout/SKILL.md": "b95b19429da1f8d69d7cb6e1b66f493e372d665d8afe284cb1eee2e7d4171af9",
     ".agents/skills/presales-demo-prep/SKILL.md": "3a5a241749a451e79554f388054cd98f8aac39c0def75810d1ecbe5162281fd3",
@@ -204,7 +204,7 @@
     "app/weekly-recap.css": "4da6a5cd9e63a4de6467fd0b6574350fedfb0e9786efeb8c719b9e3b5ed18068",
     "app/weekly-recap.js": "f9adcfaeb4c09df63e5ea48b7cbc83b7c5b5f0011839a3f6212457aaa15dd2d8",
     "app/weekly_recap.py": "74ee7e1b53a7c54ed0b017ba0ceaabcaf16ea807d686538b62ec60a501e83f0c",
-    "app/workbench-navigation.css": "d0a562c6fc3e4d68792ad8454000c455d074b56625a387110bef654e7b54af64",
+    "app/workbench-navigation.css": "06d87c6e36417f9b8c598e2febe95bee37cc69f727324c44647129af8ca44330",
     "app/workbench-navigation.js": "e5ea2512fcfb2be31ee1874e48df37a8da392d8491a7b66a09b308b4cecfd23c",
     "app/workbench-schedule.js": "bcee5b8d13ea6c0425d167b5f7b1e182bb74933c3a20d5b57a876e6b48899bde",
     "app/workbench-updates.js": "4135d8a8fd574c57232a001d275981291886cebbc531bde8529347992417414c",
@@ -225,7 +225,7 @@
     "desktop/main.cjs": "275523610d0e9c25cdc1b4151af64c9b83a132ac6df8495de398f910775aa972",
     "desktop/package-lock.json": "10a1b7b3c2ed1bd0f6156b9d3785f023230ea72a9d65e693ab7c6dc1661272d8",
     "desktop/package.json": "b796dc9698d44e358563cdcc901a6ee0aa9faca62ea91e9ebaf18120e9d1f5d6",
-    "desktop/preload.cjs": "cddc20f6760ee24f0c5a5262b4a1e6e1bf5df26f2fc133ac27f2d83ac97da080",
+    "desktop/preload.cjs": "51fcf56976451b179efb74e66d9d0eb5d827ce9cd9cb3487f0c96d9e5d3ea8e3",
     "desktop/refresh.cjs": "9b6925e924137c8ea7b823562f2d962b8e572249dba4b8acfd2d73878facb6e0",
     "docs/ACTION-CARDS.md": "c016cd6351324231ef30f07bbefb0ad6000c976b87b4a6e5ca21e55145613194",
     "docs/ADAPTIVE-READS.md": "fbe7d9ba870d846295605f9be9026d4eded475e6a4b964a6dab539d0858aa340",

@@ -186,6 +186,7 @@ function syncDockToggle() {
 }
 function mountSidebarControls() {
   const workspace = document.querySelector('.workspace');
+  const daySidebar = document.getElementById('day-sidebar');
   const managerSchedule = document.getElementById('manager-schedule');
   const header = document.querySelector('.compact-header');
   const dayToggle = document.getElementById('sidebar-toggle');
@@ -223,21 +224,29 @@ function mountSidebarControls() {
   left.append(dockToggle);
   right.append(dayToggle);
   document.body.append(left, right);
+  if (daySidebar) workspace?.prepend(daySidebar);
+  header.after(view.sheet);
+  if (managerSchedule) view.sheet.after(managerSchedule);
   const fitLeft = () => document.body.style.setProperty('--wb-workbench-left', header.getBoundingClientRect().left + 'px');
   fitLeft();
   new ResizeObserver(fitLeft).observe(header);
   window.addEventListener('resize', fitLeft);
   const narrow = matchMedia('(max-width:600px)');
+  const inlineDay = matchMedia('(width < 2000px)');
   dismissNarrowDay = () => {
     if (narrow.matches && workspace?.dataset.sidebar === 'open') dayToggle.click();
     if (narrow.matches && managerSchedule?.open) managerSchedule.close();
   };
   narrow.addEventListener('change', () => { if (view.sheet.open) dismissNarrowDay(); });
   if (workspace) new MutationObserver(() => {
-    if (narrow.matches && workspace.dataset.sidebar === 'open' && view.sheet.open) view.sheet.close();
+    if (workspace.dataset.sidebar !== 'open') return;
+    if (narrow.matches && view.sheet.open) view.sheet.close();
+    if (inlineDay.matches) daySidebar?.scrollIntoView({block:'nearest'});
   }).observe(workspace, {attributes:true, attributeFilter:['data-sidebar']});
   if (managerSchedule) new MutationObserver(() => {
-    if (narrow.matches && managerSchedule.open && view.sheet.open) view.sheet.close();
+    if (!managerSchedule.open) return;
+    if (narrow.matches && view.sheet.open) view.sheet.close();
+    if (inlineDay.matches) managerSchedule.scrollIntoView({block:'nearest'});
   }).observe(managerSchedule,{attributes:true,attributeFilter:['open']});
 }
 async function open(selection) {

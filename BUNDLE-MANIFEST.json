@@ -1,5 +1,5 @@
 {
-  "release": "0.17.6",
+  "release": "0.17.7",
   "files": {
     ".agents/skills/presales-daily-closeout/SKILL.md": {
       "sha256": "b95b19429da1f8d69d7cb6e1b66f493e372d665d8afe284cb1eee2e7d4171af9",
@@ -54,7 +54,7 @@
       "bytes": 1070
     },
     "PACKAGE-REPORT.json": {
-      "sha256": "aeb263ad31343ee4a9a4117b26c18a183ab06d29ffe2d5e9d99aad5cb0726f3b",
+      "sha256": "02fda540da96b8f79b4244fe8c3c3703eebb672ccea1f90cc4d9e2e1a470b70b",
       "bytes": 40362
     },
     "README.md": {
@@ -62,8 +62,8 @@
       "bytes": 10243
     },
     "RELEASE-NOTES.md": {
-      "sha256": "f1b47ad185977155f32a758ff34137700197061134904195a16deee0addbd6ad",
-      "bytes": 448
+      "sha256": "8cb039d3a66ea8e4e94f84ce77d77ee2a5b9dfd551e153089eaee7699eff8d95",
+      "bytes": 318
     },
     "SETUP-PROMPT.txt": {
       "sha256": "0d6692043fb448e74b5ede40da50b3b8af4027ea2c9c35fab2dc66c1032ffb7d",
@@ -90,7 +90,7 @@
       "bytes": 8747
     },
     "VERSION": {
-      "sha256": "3d4577b652bdb655f29a98530c52d2ff7d5c5d799e17d06602c4be73ebdaabb9",
+      "sha256": "47036bde3ecbc3bfb47979f1b555e7bff4c743018c8c20059eed08b264c7fb3e",
       "bytes": 7
     },
     "app/THIRD-PARTY-NOTICES.txt": {
@@ -818,8 +818,8 @@
       "bytes": 1617
     },
     "app/workbench-navigation.css": {
-      "sha256": "d0a562c6fc3e4d68792ad8454000c455d074b56625a387110bef654e7b54af64",
-      "bytes": 7919
+      "sha256": "06d87c6e36417f9b8c598e2febe95bee37cc69f727324c44647129af8ca44330",
+      "bytes": 9058
     },
     "app/workbench-navigation.js": {
       "sha256": "e5ea2512fcfb2be31ee1874e48df37a8da392d8491a7b66a09b308b4cecfd23c",
@@ -902,8 +902,8 @@
       "bytes": 196
     },
     "desktop/preload.cjs": {
-      "sha256": "cddc20f6760ee24f0c5a5262b4a1e6e1bf5df26f2fc133ac27f2d83ac97da080",
-      "bytes": 18830
+      "sha256": "51fcf56976451b179efb74e66d9d0eb5d827ce9cd9cb3487f0c96d9e5d3ea8e3",
+      "bytes": 19260
     },
     "desktop/refresh.cjs": {
       "sha256": "9b6925e924137c8ea7b823562f2d962b8e572249dba4b8acfd2d73878facb6e0",
