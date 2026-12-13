@@ -144,7 +144,7 @@ class AppServer:
         return data
 
     @exclusive_client
-    def turn(self, thread, prompt, *, effort, timeout, collect=None, collect_usage=None):
+    def turn(self, thread, prompt, *, effort, timeout, collect=None, collect_usage=None, audit=None):
         deadline=monotonic()+timeout
         out = self.call('turn/start', {
             'threadId': thread, 'input': [{'type': 'text', 'text': prompt, 'text_elements': []}],
@@ -152,7 +152,8 @@ class AppServer:
         }, timeout=min(40,timeout))
         turn = out['turn']['id']
         try:
-            return self._wait_turn(thread,turn,deadline,collect,collect_usage)
+            checks = [(deadline-(3600-minute*60),minute) for minute in (10,27,57)] if audit else []
+            return self._wait_turn(thread,turn,deadline,collect,collect_usage,audit,checks)
         except TimeoutError:
             try:
                 self.call('turn/interrupt',{'threadId':thread,'turnId':turn},timeout=3)
@@ -160,9 +161,24 @@ class AppServer:
                 pass
             raise
 
-    def _wait_turn(self,thread,turn,deadline,collect,collect_usage):
+    def _wait_turn(self,thread,turn,deadline,collect,collect_usage,audit=None,checks=None):
         while True:
-            event = self._next(deadline)
+            if checks and checks[0][0] <= monotonic() < deadline:
+                # Steer this exact turn on its existing reader. Do not consume an
+                # in-flight completion while waiting for a second RPC response.
+                _, minute = checks.pop(0)
+                advice = audit(minute)
+                if advice:
+                    self.sequence += 1
+                    self._send({'method':'turn/steer','id':self.sequence,'params':{
+                        'threadId':thread,'expectedTurnId':turn,
+                        'input':[{'type':'text','text':advice,'text_elements':[]}]}})
+            try:
+                event = self._next(checks[0][0] if checks else deadline)
+            except TimeoutError:
+                if checks and monotonic()<deadline:
+                    continue
+                raise
             details = event.get('params', {})
             if details.get('turnId') not in (None, turn) or details.get('threadId') not in (None, thread):
                 continue

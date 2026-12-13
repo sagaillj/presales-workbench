@@ -293,7 +293,10 @@ async function renderUsage(host){
   }
   host.replaceChildren(element('h3','This week'),grid);
  }catch{host.replaceChildren(element('p','Local Workbench usage is unavailable.', 'shared-profile-muted'));}
- finally{host.removeAttribute('aria-busy');}
+ finally{
+  host.removeAttribute('aria-busy');
+  root.WorkbenchRunMetrics?.mountLocal(host);
+ }
 }
 function install(){
  const host=doc.getElementById('my-coaching-profile');

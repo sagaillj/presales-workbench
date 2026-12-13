@@ -307,6 +307,7 @@ def aware(value):
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('--email', required=True)
+    parser.add_argument('--run', help='Active review ID for budget and exact read recovery')
     parser.add_argument('--start', required=True)
     parser.add_argument('--end', required=True)
     parser.add_argument('--scope', type=Path, required=True, help='Private JSON with exact channels and optional roots.')
@@ -333,28 +334,85 @@ def main():
         parser.error('Signed-in Codex command unavailable.')
     begun = monotonic()
     calls = 0
+    identity={}
+    if args.run:
+        from review_reads import SlackPages
+        from manager_policy import source_enabled
+        import automation_preferences
+        def enabled(profile):
+            identity=profile.get('identity',{})
+            return (identity.get('verified') is True and
+                    str(identity.get('email','')).casefold()==args.email.casefold() and
+                    source_enabled(profile,'slack') and
+                    automation_preferences.state(profile)['features']['slack_action_capture'] is True)
+        import review_budget
+        profile=read(folder/'workspace/profile.json',{})
+        if not enabled(profile):
+            parser.error('Slack source is not authorized for recurring review.')
+        identity=profile.get('identity',{})
+        owner_id=identity.get('slack_id') or profile.get('edition',{}).get('slack_id')
+        workspace=identity.get('slack_workspace_id')
+        def authorized():
+            current=read(folder/'workspace/profile.json',{})
+            return (enabled(current) and all(current.get(k)==profile.get(k) for k in
+                    ('identity','edition','schedules','read_requests')))
+        permit=review_budget.receipt(folder/'workspace/personal','open',args.run,
+                                     lane='slack',kind='reconcile',route='local')
+        if not permit['admitted']:
+            parser.error('Slack reconciliation is outside the active review budget.')
+        args.seconds=min(args.seconds,permit['timeout_ms']/1000)
+        def finish(state,reason=None):
+            review_budget.receipt(folder/'workspace/personal','finish',args.run,
+                                  ticket=permit['ticket'],state=state,reason=reason)
     with AppServer(binary, folder) as client:
         thread = client.start_thread(canary=True)
-        owner = slack_identity(client, thread, args.email)
+        if args.run and not authorized():
+            finish('blocked','permission')
+            parser.error('Slack approval changed.')
+        owner = (slack_identity(client,thread,args.email,workspace=workspace,expected_owner=owner_id)
+                 if args.run else slack_identity(client,thread,args.email))
         if (not owner or scope.get('owner_id', owner) != owner or
                 str(scope.get('owner_email', args.email)).casefold() != args.email.casefold()):
+            if args.run:
+                finish('blocked','sign_in')
             parser.error('The Slack connector account did not match the requested scope.')
 
-        def call(tool, inputs):
+        def invoke(tool, inputs, timeout):
             nonlocal calls
-            remaining = args.seconds - (monotonic() - begun)
-            if remaining <= 0:
+            if timeout<=0:
                 raise TimeoutError('Slack discovery budget expired.')
             calls += 1
-            return payload(client.call('mcpServer/tool/call', {'threadId': thread, 'server': 'codex_apps',
-                           'tool': 'slack.'+tool, 'arguments': inputs}, timeout=min(12, remaining)))
+            return client.call('mcpServer/tool/call', {'threadId': thread, 'server': 'codex_apps',
+                               'tool': 'slack.'+tool, 'arguments': inputs}, timeout=timeout)
+
+        if args.run:
+            reader=SlackPages(folder/'workspace/personal',args.run,begun+args.seconds,
+                              invoke,authorized=authorized)
+        else:
+            reader=lambda tool,inputs:invoke(tool,inputs,min(12,begun+args.seconds-monotonic()))
+
+        def call(tool, inputs):
+            return payload(reader(tool,inputs))
 
         result = scan(call, owner, int(start.timestamp()), int(end.timestamp()), channels,
                       [tuple(r) for r in roots], max_pages=args.max_pages,
                       checkpoint=args.output.with_suffix('.pages'))
+    if args.run:
+        if not authorized():
+            finish('blocked','permission')
+            parser.error('Slack approval changed while running.')
+        incomplete=(result['evidence_pending'] or
+                    any(r['state'] not in ('terminal','split') for group in result['discovery'] for r in group['shards'])
+                    or any(r['state']!='terminal' for r in result['deal_channel_histories']+result['threads']))
     result.update(elapsed_seconds=round(monotonic()-begun, 3), native_calls=calls+1, model_turns=0)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     save(args.output, result)
+    if args.run:
+        if incomplete:
+            cause=reader.halt if reader.halt in ('timeout','transient') else 'unverified'
+            finish('partial',cause)
+        else:
+            finish('completed')
     print(json.dumps({'elapsed_seconds': result['elapsed_seconds'], 'native_calls': calls+1, 'model_turns': 0,
                       'messages': len(result['messages']), 'evidence_pending':len(result['evidence_pending']),
                       'search_pending': sum(

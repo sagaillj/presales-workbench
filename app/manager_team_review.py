@@ -1,5 +1,6 @@
 """Bounded, read-only pipeline intake for the current manager's due reports."""
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from adaptive_reads import Capacity, bounded
+from pathlib import Path
 from datetime import datetime, timezone, timedelta
 from time import monotonic
 
@@ -100,11 +101,14 @@ def search_open(call, owners, owner_property, status_property):
     return found, False
 
 
-def collect_shard(root, email, config, members, observed, deadline, connect, guard):
+def collect_shard(root, email, config, members, observed, deadline, connect, guard, health):
     receipts = {member['id']: {'state': 'partial', 'reason': 'HubSpot connection unavailable.'}
                 for member in members}
+    if monotonic()>=deadline or not guard() or not health.width('hubspot'):
+        return receipts
     try:
         with connect(root) as (client, thread):
+            client = health.bound(client,deadline,guard)
             def call(tool, args):
                 return native(client, thread, tool, args, deadline) if guard() else {}
 
@@ -165,18 +169,25 @@ def collect(root, scope, groups, config, *, connect=signed_in, previous=None, gu
         if not email or emails.count(email)!=1:
             results[member]={'state':'partial','reason':'Missing or ambiguous direct-report email.'}
     groups=[[member for member in group if member not in results] for group in groups]
-    if groups:
-        with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
-            futures = [pool.submit(collect_shard, root, scope['email'], config,
-                                   [by_id[member] for member in group], observed,
-                                   started + budget, connect, guard) for group in groups if group]
-            for future in as_completed(futures):
-                results.update(future.result())
+    health = Capacity(Path(root)/'workspace/personal' if root else None,scope['email'],
+                      portal=config.get('portal_id'))
+    deadline = started + budget
+    def scan(group):
+        return collect_shard(root, scope['email'], config, [by_id[name] for name in group],
+                             observed, deadline, connect, guard, health)
+    def width():
+        return health.width('hubspot') if guard() else 0
+    for group, task in bounded(filter(None,groups),scan,width,MAX_WORKERS,deadline):
+        if task:
+            results.update(task.result())
+        else:
+            for member in group:
+                results[member]={'state':'partial','reason':'Source paused or read window ended.'}
     portals = {row['portal_id'] for row in results.values() if row['state'] == 'verified'}
     if len(portals) > 1:
         return {key: {'state': 'partial', 'reason': 'HubSpot connector returned conflicting portals.'}
                 for key in results}
-    reconcile(root,scope,results,config,previous or {},connect,started+budget,guard)
+    reconcile(root,scope,results,config,previous or {},connect,deadline,guard,health)
     return results
 
 
@@ -212,7 +223,7 @@ def record(pilot, scope, results, initial, weekly):
             if result['state'] == 'verified' else result for member, result in results.items()}
 
 
-def reconcile(root, scope, results, config, previous, connect, deadline, guard):
+def reconcile(root, scope, results, config, previous, connect, deadline, guard, health):
     """Validate membership once across all concurrent readers. Recheck exceptions only."""
     owners, deals, exits = {}, {}, {}
     for member, result in results.items():
@@ -237,8 +248,9 @@ def reconcile(root, scope, results, config, previous, connect, deadline, guard):
     status_field=config.get('se_status_property') or STATUS
     verified={}
     try:
-        if monotonic()<deadline and guard():
+        if monotonic()<deadline and guard() and health.width('hubspot'):
             with connect(root) as (client,thread):
+                client = health.bound(client,deadline,guard)
                 def call(name,args):
                     return native(client,thread,name,args,deadline) if guard() else {}
                 identity=call('hubspot.get_user_details',{'include':['USER_INFORMATION']})

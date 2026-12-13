@@ -290,7 +290,18 @@ def execution_history(folder, zone_name, *, manager_folder=None, owner=None):
                 Attempt(folder, path.name, started, finished, review, run['status'], True))
     if manager_folder is not None and owner:
         collect_dated(manager_folder, runs, owner, now)
-    return reports_for(runs, zone, now, delegation_folder=folder)
+    reports = reports_for(runs, zone, now, delegation_folder=folder)
+    # Only the matching review can inherit a user action. A later run or a
+    # different teammate must never acquire an older sign-in instruction.
+    if reports:
+        import review_audit
+        last = review_audit.health(folder)
+        for report in reports:
+            if report['run_id'] == last.get('run') and last['actions']:
+                steps = [f"{row['remedy']} for {row['source']}." for row in last['actions']]
+                report['manual'] = list(dict.fromkeys(steps + report['manual']))
+                break
+    return reports
 
 
 def reports_for(runs, zone, now, *, delegation_folder=None):

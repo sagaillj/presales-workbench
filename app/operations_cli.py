@@ -77,7 +77,7 @@ def main(default_folder, suite_path, maintainer=False):
                     profile=None;settings=automation_features.state(args.folder)
                 result=feature_execution.status(args.folder,settings,profile)
         elif args.command in {'daily-start','daily-heartbeat','daily-finish'}:
-            import review_budget
+            import review_budget, review_audit
             root=Path(default_folder).resolve().parents[1]
             observation='not_checked'
             if args.command=='daily-start':
@@ -88,8 +88,19 @@ def main(default_folder, suite_path, maintainer=False):
                             now=codex_usage._clock(result['start_at']).timestamp())['state']
                     except (OSError, sqlite3.Error, ValueError):
                         result['trace']='unavailable'
+                    if result.get('trace')=='running' and result.get('state')=='active':
+                        try:
+                            review_audit.launch(args.folder,args.run)
+                        except OSError:
+                            result['watchdog']='use_inline_audit'
             elif args.command=='daily-heartbeat':
                 result=codex_usage.daily_heartbeat(args.folder,args.run,root)
+                try:
+                    audit=review_audit.inspect_run(args.folder,args.run)
+                    if audit['auditing'] or audit['actions'] or audit['retry']:
+                        result['audit']={k:audit[k] for k in ('phase','open','actions','retry')}
+                except (OSError, sqlite3.Error, ValueError):
+                    result['audit']={'state':'unavailable'}
             # Observation failure must never leave a terminal run active or expose
             # raw provider errors/source text. Expiry still bounds hard termination.
             try:

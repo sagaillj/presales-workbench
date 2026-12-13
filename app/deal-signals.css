@@ -1,0 +1,15 @@
+.deal-signals{margin:0 0 18px;min-width:0;border:1px solid var(--line,#b1b3c1);border-radius:12px;padding:15px 18px;background:var(--surface,transparent);color:inherit;overflow-wrap:anywhere}
+.deal-signals h2{font-size:15px;line-height:1.35;font-weight:670;margin:0 0 9px}
+.deal-signals details{padding:9px 0 0;border-top:1px solid var(--line,#b1b3c1)}
+.deal-signals summary{cursor:pointer;font-size:14px;line-height:1.5;padding:0 0 7px}
+.deal-signal-tags{display:inline-block;margin-left:12px;font-size:12px;font-weight:550;border-radius:6px;background:color-mix(in srgb,currentColor 7%,transparent);padding:2px 8px}
+.deal-signals dl{margin:9px 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:9px 14px;font-size:13px;line-height:1.55}
+.deal-signals dt{font-weight:650}.deal-signals dd{margin:0}
+.deal-signal-proof,.deal-signals blockquote,.deal-signals small{font-size:12px;line-height:1.6}
+.deal-signals blockquote{padding-left:11px;border-left:3px solid var(--line,#b1b3c1);margin:10px 0}
+.deal-signal-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.deal-signal-footer button,.deal-signal-footer a{font-size:12px;color:inherit;font-weight:600}
+.deal-signal-footer button{background:transparent;cursor:pointer;padding:7px 10px;border:1px solid var(--line,#b1b3c1);border-radius:8px}
+.deal-signal-footer a{text-decoration:underline;text-underline-offset:3px}
+.deal-signals :is(button,summary,a):focus-visible{outline:2px solid currentColor;outline-offset:3px}
+@media(max-width:650px){.deal-signals dl{display:block}.deal-signals dd{margin:2px 0 12px}.deal-signal-tags{display:table;margin:5px 0 0;max-width:100%}}

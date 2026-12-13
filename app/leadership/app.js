@@ -963,6 +963,7 @@ function render() {
   }
   if (current === 'team' && teamCalendarOpen && data.team_calendar_enabled) showTeamCalendar(token);
   else if (current === 'team' || current === 'internal') showWork(current === 'internal');
+  if(current==='team'&&!teamCalendarOpen&&person==='all')window.WorkbenchDealSignals?.mount(panel,data.deal_signals);
   if (current === 'profile') {
     const banner=el('div',undefined,'workspace-profile-banner');
     const header=el('header');
@@ -985,7 +986,7 @@ function render() {
     if(profileView==='usage'){
       if(window.WorkbenchAdoption){
         panel.append(usageControls,usageHost);
-        window.WorkbenchAdoption.mount(usageHost,{endpoint:'/api/leadership/workbench-usage'+viewQuery(),toolbar:usageControls});
+        window.WorkbenchAdoption.mount(usageHost,{endpoint:'/api/leadership/workbench-usage'+viewQuery(),toolbar:usageControls,renderUserTiming:window.WorkbenchRunMetrics?.mountUser});
       }else{
         const usage=el('section');panel.append(usage);WorkbenchCoachingProfile.renderUsage(usage);
       }

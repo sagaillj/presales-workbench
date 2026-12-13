@@ -65,7 +65,7 @@ class ReviewContext(unittest.TestCase):
         self.assertEqual(index['lanes']['slack'], dict(reads=2, open=1, issues=2, last_ticket=last, last_issue_ticket=last))
         self.assertEqual(index['recent_receipts'], [good.relative_to(self.folder).as_posix()])
         self.assertNotIn('private', str(index))
-        self.assertEqual(context(self.folder, 'daily-1', now=1901)['state'], 'deadline_expired')
+        self.assertEqual(context(self.folder, 'daily-1', now=3701)['state'], 'deadline_expired')
         self.assertEqual(before, snapshot())
         trace('finish', 130, ticket=last, state='completed')
         trace('close', 135, state='partial')

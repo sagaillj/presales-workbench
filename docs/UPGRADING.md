@@ -14,6 +14,20 @@ access, installs schedules or sends anything. Restart the existing Workbench and
 verify your version, progress and an existing saved task. For a first install use
 the normal onboarding instead. Keep the prior ZIP for rollback.
 
+## While Workbench is open
+
+An eligible copy checks the public GitHub release hint every five minutes
+in local code. There is no model call or relay. On discovering a new stable
+version it can stage the verified bundle under the existing automatic update
+policy. A running app keeps its current version. The usual install point is
+the approved daily review.
+
+For earlier installation, enable installation at launch in update settings.
+On a clean start, Workbench rechecks the staged release, checksum, preferences
+and activity before applying the upgrade and restarting itself. Active work,
+an offline check, a preview hold or a source checkout can defer the upgrade.
+This option is off by default. Existing versions must first upgrade normally.
+
 ## Daily automatic updates
 
 Automatic updates are ON by default. During the existing daily review,

@@ -8,7 +8,7 @@ Run only this authorized daily review. Use the project AGENTS.md and presales-da
 
 ### Entry and time limits
 
-Verify current private profile, modules, recurring source scope, active writers and run ownership. Use one stable native run ID or generate and save one once at actual entry. Apply docs/CODEX-USAGE.md and docs/REVIEW-TIMEOUTS.md with that ID and the original clock. Target 10 minutes, reserve minutes 27–30 for final Slack/Gmail deltas and closeout, admit no further reads at 30 minutes. Keep exact outstanding ranges and previous cursors.
+Verify current private profile, modules, recurring source scope, active writers and run ownership. Use one stable native run ID or generate and save one once at actual entry. Apply docs/CODEX-USAGE.md and docs/REVIEW-TIMEOUTS.md with that ID and the original clock. Target 10 minutes. Use the audit instructions on every heartbeat. At minute 10 inspect outstanding checks, repair transient reads and close login or permission gaps with one precise user action. Stop ordinary intake at minute 27. Aim to close by minute 30. Reserve the remaining time for safe recovery only. Stop by minute 60. Keep exact outstanding ranges and previous cursors.
 
 - Before source work run `python3 scripts/workbench_ops.py daily-start --run RUN_ID` for the current Codex thread and exact workspace. If another daily review is active, exit before source work and let its owner finish. Never register setup, onboarding, daytime checks, unrelated manual chats or historical windows.
 - After genuine progress run `python3 scripts/workbench_ops.py daily-heartbeat --run RUN_ID` before the 10-minute lease expires. Never renew idle work.
@@ -20,6 +20,8 @@ At entry and before closeout follow docs/FEATURE-EXECUTION.md. Read live `prefer
 For a verified manager with approved leadership scope run `python3 workbench.py manager-profile-plan` at entry. Follow docs/MANAGER-REVIEW.md and docs/CONTRIBUTOR-PROFILES.md with the current direct roster. First approved review covers all `initial_checks`, including reports without meetings. Carry partial lanes forward. Refresh due weekly portfolio, next-day 1:1s, team milestones, reminders and relevant opportunities. Import newly verified summaries on completion with exact links, previous weeks and private local continuity intact.
 
 ### Evidence and action
+
+If approved and time permits, follow docs/DEAL-SIGNALS.md for changes, technical blockers, forecast contradictions, uncovered pod deals and migration opportunities. Show only a supported intervention. Silence and repeated follow-ups alone warrant no action. Never expand scope, reassign a deal or send outreach.
 
 Follow docs/DAILY-CLOSEOUT.md. Verify the user's own native Work connectors, account, workspace, portal and specific read capabilities. Check Breeze/Gong, Hex and verified local Wispr when applicable. Organization approval alone is insufficient. Preserve blocked surfaces, including browser-only gaps in unattended runs.
 

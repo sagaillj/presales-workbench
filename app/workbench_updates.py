@@ -7,6 +7,7 @@ import product_feedback as feedback
 import json
 import urllib.request
 import urllib.error
+import zipfile
 from usage_reporting import edit_lock
 
 _LOCK=threading.RLock()
@@ -35,7 +36,7 @@ def release_hint(etag):
 
 
 def poll_release(root,folder,*,now=None,probe=release_hint,fetch=None):
-    """At most one metadata check per interval. Installation stays in daily maintenance."""
+    """At most one metadata check per interval. Polling never installs code."""
     root,folder=Path(root),Path(folder)
     clock=_now(now)
     cache=folder/'release-probe.json'
@@ -52,9 +53,9 @@ def poll_release(root,folder,*,now=None,probe=release_hint,fetch=None):
             hint,etag=probe(previous.get('etag'))
             if hint is None:
                 hint=previous['version']
-            if feedback.version_tuple(hint)>feedback.version_tuple(installed):
-                existing=saved.get('result') or {}
-                if existing.get('latest')!=hint or existing.get('status')!='checked':
+            existing=saved.get('result') or {}
+            if feedback.version_tuple(hint)>feedback.version_tuple(installed) or existing.get('available'):
+                if existing.get('latest')!=hint or existing.get('status')!='checked' or _due(saved.get('checked_at'),clock):
                     # A changed hint bypasses the normal one-day metadata cache only.
                     if not checks_enabled(feedback.read(folder/FILE,{}),root):
                         return 'disabled'
@@ -71,6 +72,64 @@ def poll_release(root,folder,*,now=None,probe=release_hint,fetch=None):
             return 'retry'
 
 
+def require_update_terms(root,folder):
+    """Use the current deployment and consent, even after network I/O."""
+    import usage_reporting
+    cfg=feedback.read(root/'app/usage-collector.json',{})
+    if usage_reporting.configured(cfg):
+        usage_reporting.require_acceptance(folder,cfg,named=True)
+
+
+def stage_discovered(root,folder,*,stage=None):
+    """Only a verified newer public release may enter the existing private queue."""
+    from automatic_updates import stage as download_stage
+    from runtime_lock import exclusive
+    root,folder=Path(root),Path(folder)
+    saved=feedback.read(folder/FILE,{})
+    result=public(saved,root)
+    latest=result.get('latest')
+    if (not result.get('available') or result.get('status')!='checked'
+            or not result.get('daily_enabled') or not result.get('auto_install_enabled')
+            or (root/'.git').exists() or not (root/'BUNDLE-MANIFEST.json').is_file()
+            or local_preview_hold(folder,root) or _due(result.get('checked_at'),_now())
+            or feedback.version_tuple(latest)<=feedback.version_tuple((root/'VERSION').read_text().strip())):
+        return 'inactive'
+    approval=result.get('approval') or {}
+    if approval.get('status') in ('blocked','running') or (approval.get('version')==latest
+            and (approval.get('status')=='cancelled' or approval.get('download_verified'))):
+        return 'held'
+    require_update_terms(root,folder)
+    with exclusive(root/'workspace/.daily-update.lock'):
+        with _LOCK:
+            if saved!=feedback.read(folder/FILE,{}):
+                return 'held'
+            queued=queue_automatic(folder,root=root)
+            planned=queued.get('approval') or {}
+            if (queued.get('update_hold') or not queued['daily_enabled'] or not queued['auto_install_enabled']
+                    or planned.get('automatic') is not True or planned.get('status')!='queued' or planned.get('version')!=latest
+                    or planned.get('release_id')!=result.get('release_id')):
+                return 'held'
+        # Download outside the settings lock. Recheck consent before publishing staged state.
+        try:
+            (stage or download_stage)(root,result)
+        except (ValueError,KeyError,TypeError,zipfile.BadZipFile) as error:
+            # A bad checksum or manifest needs review, not a full download every five minutes.
+            with _LOCK:
+                if feedback.read(folder/FILE,{}).get('approval')==planned:
+                    finish(folder,latest,'blocked',str(error))
+            return 'held'
+        require_update_terms(root,folder)
+        with _LOCK:
+            current=feedback.read(folder/FILE,{})
+            if (current.get('approval')!=planned or current.get('result')!=saved.get('result')
+                    or not checks_enabled(current,root)
+                    or not current.get('auto_install_enabled',True) or local_preview_hold(folder,root)):
+                return 'held'
+            current['approval']['download_verified']=True
+            feedback.write(folder/FILE,current)
+            return 'staged'
+
+
 def start_monitor(root,folder):
     if (Path(root)/'.git').exists():
         return
@@ -78,8 +137,9 @@ def start_monitor(root,folder):
     def run():
         while not stop.is_set():
             try:
-                poll_release(root,folder)
-            except (ValueError, OSError, RuntimeError, TypeError):
+                if poll_release(root,folder)=='checked':
+                    stage_discovered(root,folder)
+            except (ValueError, OSError, RuntimeError, TypeError, KeyError):
                 pass
             stop.wait(300)
     threading.Thread(target=run,name='workbench-release-hint',daemon=True).start()
@@ -94,7 +154,8 @@ def state(folder, *, force=False, now=None, fetch=None, installed=None, root=Non
     folder=Path(folder);now=_now(now)
     with _LOCK:
         saved=feedback.read(folder/FILE,{'daily_enabled':True})
-        if force or (checks_enabled(saved,root) and _due(saved.get('checked_at'),now)):
+        changed=installed and (saved.get('result') or {}).get('installed')!=installed
+        if force or (checks_enabled(saved,root) and (changed or _due(saved.get('checked_at'),now))):
             result=feedback.release_status(installed=installed,fetch=fetch)
             saved.update(result=result,checked_at=now.isoformat())
             feedback.write(folder/FILE,saved)
@@ -110,7 +171,7 @@ def checks_enabled(saved,root=None):
 
 def public(saved,root=None):
     result=dict(saved.get('result') or {'status':'not_checked','available':False,'url':feedback.LATEST})
-    return {**result,'checked_at':saved.get('checked_at'),'daily_enabled':checks_enabled(saved,root),'auto_install_enabled':saved.get('auto_install_enabled',True),'approval':saved.get('approval'),'automatic_policy':saved.get('automatic_policy'),'requires_manual_approval':False,'update_hold':saved.get('maintenance_hold')}
+    return {**result,'checked_at':saved.get('checked_at'),'daily_enabled':checks_enabled(saved,root),'auto_install_enabled':saved.get('auto_install_enabled',True),'install_at_launch':saved.get('install_at_launch') is True,'approval':saved.get('approval'),'automatic_policy':saved.get('automatic_policy'),'requires_manual_approval':False,'update_hold':saved.get('maintenance_hold')}
 
 def update(folder,body,*,now=None,fetch=None,installed=None):
     if not isinstance(body,dict):raise ValueError('Expected update action')
@@ -118,11 +179,11 @@ def update(folder,body,*,now=None,fetch=None,installed=None):
     with _LOCK:
         if action=='check':return state(folder,force=True,now=now,fetch=fetch,installed=installed)
         saved=feedback.read(folder/FILE,{'daily_enabled':True});result=saved.get('result',{})
-        if action in {'daily_enabled','auto_install_enabled'}:
+        if action in {'daily_enabled','auto_install_enabled','install_at_launch'}:
             if not isinstance(body.get('enabled'),bool):raise ValueError('Expected enabled true or false')
             saved[action]=body['enabled']
             if action=='auto_install_enabled':saved['auto_install_choice']='explicit'
-            if not body['enabled'] and (saved.get('approval') or {}).get('automatic') and saved['approval']['status']!='running':saved['approval']=None
+            if action!='install_at_launch' and not body['enabled'] and (saved.get('approval') or {}).get('automatic') and saved['approval']['status']!='running':saved['approval']=None
         elif action=='approve':
             if result.get('status')!='checked' or not result.get('available') or result.get('latest')!=body.get('version'):raise ValueError('That release is no longer available. Check for updates first.')
             feedback.version_tuple(result['latest'])
@@ -194,6 +255,12 @@ def queue_automatic(folder, *, now=None,root=None):
                 or result.get('status')!='checked' or not result.get('available')):return result
         approval=saved.get('approval') or {}
         if approval.get('status') in {'running','blocked'}:return result
+        if approval.get('status')=='queued' and (not approval.get('automatic') or
+                approval.get('version')==result['latest']):
+            return result
+        if not approval and any(entry.get('status')=='cancelled' and entry.get('version')==result['latest']
+            and entry.get('release_id')==result.get('release_id') for entry in saved.get('history',[])):
+            return result
         update(folder,{'action':'approve','version':result['latest']},now=now)
         saved=feedback.read(folder/FILE,{})
         saved['approval']['automatic']=True

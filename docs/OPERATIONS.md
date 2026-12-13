@@ -10,6 +10,13 @@ successful attempts; unknown coverage stays unknown. Polling adds no attempts.
 
 ## Existing approved review runner
 
+Open **My profile → Workbench Usage** for [review timing, completion and cost](RUN-METRICS.md).
+Use **Review health** in Settings for the latest daily check, including
+sign-in or permission issues and safe recovery of unfinished reads. A retry
+opens a separate bounded attempt. Keep the earlier attempt in the history.
+The [ten-minute audit](REVIEW-TIMEOUTS.md) stops optional work and protects the
+final delta. [Offline quality checks](ADAPTIVE-READS.md) exercise both editions.
+
 At the actual beginning of an approved Slack review, use the local CLI below.
 Use the actual release from VERSION, a stable run ID and a distinct attempt ID
 for each actual phase/retry. Do not include messages or names in command arguments.

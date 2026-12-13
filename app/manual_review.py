@@ -10,6 +10,7 @@ import sys
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
+import review_audit
 from codex_usage import DB_NAME
 from dfy_runner import AppServer, cli_binary, profile_matches
 from usage_reporting import edit_lock, read, save
@@ -17,7 +18,7 @@ from usage_reporting import edit_lock, read, save
 RECEIPT = 'manual-review-latest.json'
 LOCK = '.manual-review.lock'
 START_GRACE = timedelta(seconds=60)
-REVIEW_LIMIT = 1800
+REVIEW_LIMIT = 3600
 FINAL = {'completed', 'partial', 'failed', 'blocked', 'cancelled', 'expired'}
 OUTCOME_ALIASES = {
     'complete':'completed', 'success':'completed', 'succeeded':'completed', 'verified_complete':'completed',
@@ -51,7 +52,7 @@ def active_daily(folder, schedule_ids=(), *, observed=None, native_db=None):
         return bound[0][0]
     if schedule_ids:
         path = native_db or Path.home()/'.codex/sqlite/codex.db'
-        lower = int((at-timedelta(minutes=30)).timestamp()*1000)
+        lower = int((at-timedelta(seconds=REVIEW_LIMIT)).timestamp()*1000)
         positions = ','.join('?' for _ in schedule_ids)
         rows = query(path, f"""SELECT created_at FROM automation_runs WHERE automation_id IN ({positions})
             AND status='IN_PROGRESS' AND created_at>=? AND updated_at>=created_at
@@ -122,7 +123,19 @@ class ManualReview:
         except (KeyError,TypeError,ValueError):
             return False
 
-    def request(self):
+    def _record(self, receipt):
+        save(self.path,receipt)
+        # Include attempted starts that never obtained a daily usage binding.
+        run=receipt['run_id']
+        if re.fullmatch(r'manual-daily-[a-f0-9]{32}',run):
+            try:
+                save(self.folder/'manual-run-timing'/(run+'.json'),
+                     {k:receipt[k] for k in ('run_id','state','started_at','finished_at','recovery')
+                      if k in receipt})
+            except OSError:
+                pass
+
+    def request(self, *, recover=None):
         problem = self.availability()
         if problem:
             return {'state':'unavailable','message':problem}
@@ -132,7 +145,15 @@ class ManualReview:
                     return {'state':'active','message':'A daily review is already running.'}
                 run = 'manual-daily-'+uuid4().hex
                 start = {'run_id':run,'state':'starting','started_at':now().isoformat()}
-                save(self.path,start)
+                if recover is not None:
+                    last=review_audit.health(self.folder)
+                    lanes={row['lane']:row['tickets'] for row in last['lanes'] if row.get('retryable')}
+                    if (not recover or recover!=last.get('run') or not lanes
+                            or last['state'] not in ('partial','failed','timed_out','usage_lease_expired','deadline_expired')):
+                        raise ValueError('Review changed or no incomplete reads are safe to retry.')
+                    start['recovery']=True
+                    start['retry_scope']={'run':recover,'lanes':lanes}
+                self._record(start)
                 try:
                     subprocess.Popen([sys.executable,str(Path(__file__).resolve()),str(self.root),str(self.folder),
                                       self.email,self.script,self.runbook,run,*self.schedule_ids], cwd=self.root,
@@ -141,15 +162,26 @@ class ManualReview:
                 except OSError:
                     final = {**start,'state':'failed','finished_at':now().isoformat(),
                              'message':'The Codex review worker could not start.'}
-                    save(self.path,final)
+                    self._record(final)
                     return {'state':'failed','message':final['message']}
                 return {'state':'starting','message':'Starting the daily review…'}
         except FileExistsError:
             return {'state':'active','message':'A daily review is already running.'}
 
-    def prompt(self,run):
+    def prompt(self,run,scope=None):
         command = shlex.join([sys.executable,self.script])
-        return f'''Run the actual Workbench daily review in this worktree. The user has clicked Run daily review. Stable run ID: {run}.
+        if scope:
+            return f'''Repair only incomplete source reads of the previous Workbench review. No external writes,
+messages, bookings, schedule changes or replays of uncertain side effects. The usual accepted usage reporting on daily-finish still applies. Use AGENTS.md,
+docs/REVIEW-TIMEOUTS.md and the current verified profile. Check source grants and identity again.
+Check the prior receipt and exact outstanding windows before attempting any read. If unavailable,
+stop and record the gap. Preserve completed work. Do not repeat an entire review. Use the new ID
+for admission, trace and usage only. Close partial if any prior gap remains or normal final coverage
+cannot be proved. Reconcile before declaring any decision. Terminal receipts must be read back locally.
+Use {command} daily-start --run {run} before reads, daily-heartbeat on genuine progress,
+daily-finish --run {run} --state partial (or the actual verified outcome) on every exit.
+Original run {scope['run']}. Recover these exact lane and ticket pairs only {scope['lanes']}.'''
+        return f'''Run the actual Workbench daily review in this worktree. The user has clicked Run daily review. Use the stable run ID below. At the ten-minute audit recover only safe unfinished reads and close blocked lanes promptly.
 Read AGENTS.md and {self.runbook} for the normal personal daily workflow, local profile and source scope. This is the user-requested manual backstop. Reuse completed phases and verify only new or changed evidence since the last review. Follow the normal review time limits, source and final delta checks, task reconciliation, checkpoint, and saved review/recap paths. Use manual closeout provenance where the runbook expects it.
 Before source reads or business work, run {command} daily-start --run {run}. If it reports an active workspace daily review, stop without starting a second audit. After genuine progress use daily-heartbeat with that same ID. Always save the actual daily-finish outcome with that ID, even on partial or blocked exits. Run usage-send as specified by the existing runbook under the user's saved reporting terms. A usage measurement gap does not prove review failure or completion. Only call a review complete after saving and verifying actual workflow coverage and its normal readback.
 For an individual-contributor review with Slack approved and enabled, start the native slack_daily_scan.py intake described in the runbook while the other sources are being checked. Use the verified mapped channel IDs and known unresolved thread roots for the initial window. Reuse the saved result, then verify exact uncovered scopes and the final delta. If the helper cannot run, record the invocation failure and continue on the approved connector path with the same coverage requirements.
@@ -172,20 +204,41 @@ Use verified native Work connectors and approved local capture. In this backgrou
                     if not profile_matches(client.tool(thread,'gmail.get_profile',{}),self.email):
                         self._finish(receipt,'blocked','The signed-in Gmail account did not match this Workbench.')
                         return
-                    save(self.path,{**receipt,'state':'running'})
-                    turn_state = client.turn(thread,self.prompt(run),effort='high',timeout=REVIEW_LIMIT)
-            except (OSError,RuntimeError,TimeoutError,ValueError,KeyError,TypeError,sqlite3.Error,subprocess.SubprocessError):
+                    self._record({**receipt,'state':'running'})
+                    scope=receipt.get('retry_scope')
+                    if scope:
+                        prior=review_audit.health(self.folder)
+                        safe={r['lane']:r['tickets'] for r in prior['lanes'] if r.get('retryable')}
+                        if (prior.get('run')!=scope.get('run') or prior.get('state')=='running'
+                                or not safe or safe!=scope.get('lanes')):
+                            self._finish(receipt,'blocked','The previous review changed. Recheck review health.')
+                            return
+                    remaining=REVIEW_LIMIT-(now()-datetime.fromisoformat(receipt['started_at'])).total_seconds()
+                    if remaining<=0:
+                        raise TimeoutError()
+                    turn_state = client.turn(thread,self.prompt(run,scope),effort='high',
+                                             timeout=min(remaining,REVIEW_LIMIT),
+                                             audit=lambda minute:review_audit.steer(self.folder,run,minute))
+            except TimeoutError:
+                turn_state='timed_out'
+            except (OSError,RuntimeError,ValueError,KeyError,TypeError,sqlite3.Error,subprocess.SubprocessError):
                 pass
             try:
                 outcome = self._observed_outcome(run,thread,turn_state)
             except (OSError,ValueError,sqlite3.Error,subprocess.TimeoutExpired):
                 outcome = None
+            if turn_state=='timed_out' and outcome not in ('completed','partial'):
+                outcome='expired'
             if outcome in FINAL:
                 messages={'completed':'Daily review complete.','partial':'Daily review ended with gaps.','expired':'Daily review timed out. Check the saved progress.',
                           'blocked':'Daily review blocked. Check the saved review for details.',
                           'failed':'Daily review stopped. Check the saved progress.',
                           'cancelled':'Daily review cancelled.'}
-                self._finish(receipt,outcome,messages[outcome])
+                message=messages[outcome]
+                report=review_audit.health(self.folder)
+                if report.get('run')==run and report['actions']:
+                    message+=' '+' '.join(item['remedy']+' for '+item['source']+'.' for item in report['actions'])
+                self._finish(receipt,outcome,message)
             else:
                 self._finish(receipt,'failed','Codex stopped without a verified review outcome. Check the saved progress before retrying.')
 
@@ -202,11 +255,15 @@ Use verified native Work connectors and approved local capture. In this backgrou
             # Finalize only a real review that this exact thread started. A model
             # marking its turn complete is not a successful business closeout.
             import os
-            state = saved or ('partial' if turn_state=='completed' else 'failed')
+            state = saved or ('partial' if turn_state in ('completed','timed_out') else 'failed')
             subprocess.run([sys.executable,self.script,'daily-finish','--run',run,'--state',state],cwd=self.root,
                            env={**os.environ,'CODEX_THREAD_ID':thread},capture_output=True,timeout=45,check=False)
             recorded = query(self.folder/DB_NAME,'SELECT state FROM daily_runs WHERE run_id=? AND thread_id=?',(run,thread))
         state = recorded[0][0] if recorded else None
+        if saved=='completed' and state in ('expired','failed','partial','blocked','cancelled'):
+            return state
+        if saved=='completed' and turn_state=='timed_out' and state!='completed':
+            return 'partial'
         if saved:
             return saved
         return 'partial' if state=='completed' else state
@@ -214,9 +271,16 @@ Use verified native Work connectors and approved local capture. In this backgrou
     def _saved_outcome(self,run):
         from review_recovery_adapter import verified_daily_runs
         at = now()
+        def bounded(state,finish):
+            local=read(self.path,{})
+            if state=='completed' and local.get('run_id')==run and local.get('started_at'):
+                duration=(datetime.fromisoformat(finish)-datetime.fromisoformat(local['started_at'])).total_seconds()
+                if not 0<=duration<REVIEW_LIMIT:
+                    return 'partial'
+            return state
         sealed = verified_daily_runs(self.folder,at).get(run)
         if sealed:
-            return sealed['state']
+            return bounded(sealed['state'],sealed['finished_at'])
         profile = read(self.root/'workspace/profile.json', {})
         settings = profile.get('schedules', {})
         key = settings.get('timezone') if settings.get('timezone_verified') is True else None
@@ -224,7 +288,7 @@ Use verified native Work connectors and approved local capture. In this backgrou
             zone = ZoneInfo(key or profile.get('organization', {}).get('timezone') or 'America/New_York')
         except (KeyError, ValueError, TypeError):
             return None
-        for day in {at.astimezone(zone).date(),(at-timedelta(minutes=32)).astimezone(zone).date()}:
+        for day in {at.astimezone(zone).date(),(at-timedelta(seconds=REVIEW_LIMIT+120)).astimezone(zone).date()}:
             prefix = self.folder/'daily-reviews'/day.isoformat()
             review = read(prefix.with_suffix('.json'),{})
             marker = read(prefix.with_suffix('.run.json'),{})
@@ -235,11 +299,11 @@ Use verified native Work connectors and approved local capture. In this backgrou
             finish = review.get('finished_at')
             if (outcomes[0]==outcomes[1] and outcomes[0] in FINAL and finish
                     and finish==marker.get('finished_at') and datetime.fromisoformat(finish)<=at):
-                return outcomes[0]
+                return bounded(outcomes[0],finish)
         return None
 
     def _finish(self,receipt,state,message):
-        save(self.path,{**receipt,'state':state,'finished_at':now().isoformat(),'message':message})
+        self._record({**receipt,'state':state,'finished_at':now().isoformat(),'message':message})
 
 
 def live_status(activity, manual):

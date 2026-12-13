@@ -296,7 +296,28 @@ def _sync_operations(folder, candidates, registry):
         operations.record_warning(folder)
 
 
-def verified_daily_runs(folder, observed):
+def _complete_timing_evidence(review, run, candidate):
+    """A narrower success cannot erase an outstanding or contradictory stage."""
+    if any(row.get('remaining_gaps') or row.get('gaps') or row.get('source_coverage_complete') is False
+           or any(k in row and row[k] not in SUCCESS for k in ('state', 'status'))
+           for row in (review, run)):
+        return False
+    for field in ('stage_outcomes', 'source_coverage'):
+        stages = review.get(field, {})
+        if not isinstance(stages, dict):
+            return False
+        for row in stages.values():
+            if not isinstance(row, dict):
+                return False
+            if _state(row) in ('disabled','out_of_scope','not_requested','not_applicable'):
+                continue
+            if (_state(row) not in SUCCESS or row.get('verified') is not True
+                    or row.get('status',_state(row)) not in SUCCESS):
+                return False
+    return bool(candidate['outcomes'])
+
+
+def verified_daily_runs(folder, observed, *, include_evidence=False):
     """Read sealed daily receipts even when no Codex usage window bound."""
     folder = Path(folder)
     processed = folder/'review-executions'/'processed'
@@ -327,6 +348,12 @@ def verified_daily_runs(folder, observed):
                     'blocked' if state == 'blocked' else 'partial')
                 runs[ident] = {'run_id':ident,'state':status,'start_at':candidate['started_at'],
                                'finished_at':candidate['completed_at']}
+                if include_evidence:
+                    # A terminal label can disagree with a narrower source result.
+                    # Keep this stricter timing denominator separate from legacy readers.
+                    runs[ident]['verified'] = (
+                        payload.get('schema_version') == 1 and status == 'completed'
+                        and _complete_timing_evidence(review, run, candidate))
         except (AttributeError,KeyError,OSError,TypeError,ValueError):
             continue
     return runs

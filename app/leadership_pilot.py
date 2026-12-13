@@ -27,6 +27,9 @@ CAPACITY_RATES = ('work_rate_t30', 'attached_work_rate_t30', 'capacity_t30')
 COACHING_SCOPES = {'self', 'all'}
 HEADER_FIELDS = ('team_imrr', 'team_attainment_pct', 'led_assisted_wins', 'team_capacity_pct')
 LEADERSHIP_ASSETS = {
+    **{'/'+name+'.'+ext: (name+'.'+ext,kind)
+       for name in ('deal-signals','review-health','run-metrics')
+       for ext,kind in [('js','text/javascript'),('css','text/css')]},
     '/leadership.css': ('style.css', 'text/css'),
     '/leadership.js': ('app.js', 'text/javascript'),
     '/leadership-shell.css': ('index.html', 'text/css'),

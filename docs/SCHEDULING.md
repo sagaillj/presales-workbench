@@ -10,6 +10,10 @@ For a new user, the default agreed upkeep is **one main review**, weekdays at
 17:30 in the verified user's IANA time zone, using
 `automations/daily-closeout.md`.
 
+The [review audit](REVIEW-TIMEOUTS.md) runs locally within that attempt.
+It creates no additional recurring job. [Release polling](UPGRADING.md)
+is independent of source schedules and does not wake a model.
+
 **Optional daytime communication checks are OFF by default** to reduce token
 use. `schedules.light.enabled` is false. Their saved 09:00, 12:00 and 15:00 times
 are inactive suggestions only. Do not create a light native job from routine

@@ -1,4 +1,5 @@
 import hashlib,io,json,sys,tempfile,unittest,zipfile
+from datetime import datetime,timezone,timedelta
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'app'))
@@ -34,6 +35,114 @@ class AutomaticUpdateTest(unittest.TestCase):
   self.calls.append(url)
   return (self.sha+'  '+auto.ARCHIVE+'\n').encode() if url.endswith('.sha256') else self.archive
  def run_daily(self,**kwargs):return auto.daily(self.root,self.folder,fetch=self.metadata,fetch_bytes=self.download,**kwargs)
+ def discover(self,now=None):
+  return updates.poll_release(self.root,self.folder,now=now,probe=lambda etag:(self.latest,'tag'),fetch=self.metadata)
+ def stage(self,fetch_bytes=None):
+  return updates.stage_discovered(self.root,self.folder,stage=lambda root,row:auto.stage(root,row,fetch_bytes or self.download))
+ def launch(self,**options):
+  result=feedback.release_status(installed='1.0.0',fetch=self.metadata)
+  with patch.object(auto.feedback,'release_status',return_value={**result,**options}),patch.object(auto,'download',side_effect=self.download):
+   return auto.install_on_launch(self.root,self.folder)
+ def opt_in(self):
+  self.assertEqual(self.discover(),'checked')
+  self.assertEqual(self.stage(),'staged')
+  updates.update(self.folder,{'action':'install_at_launch','enabled':True})
+ def test_monitor_stages_once_at_five_minutes_and_waits_by_default(self):
+  at=datetime.now(timezone.utc)
+  self.latest='1.0.0'
+  self.assertEqual(self.discover(at),'checked')
+  self.assertEqual(self.stage(),'inactive')
+  self.latest='1.1.0'
+  self.assertEqual(self.discover(at+timedelta(minutes=4)),'cached')
+  self.assertEqual(self.discover(at+timedelta(minutes=5)),'checked')
+  self.assertEqual(self.stage(),'staged')
+  self.assertEqual(self.discover(at+timedelta(minutes=10)),'checked')
+  self.assertEqual(self.stage(),'held')
+  self.assertEqual(self.hits,1)
+  self.assertFalse(self.launch())
+  self.assertEqual(len(self.calls),2)
+  self.assertEqual((self.root/'VERSION').read_text(),'1.0.0')
+ def test_withdrawn_hint_refreshes_earlier_availability(self):
+  at=datetime.now(timezone.utc)
+  self.assertEqual(self.discover(at),'checked')
+  self.latest='1.0.0'
+  self.assertEqual(self.discover(at+timedelta(minutes=5)),'checked')
+  self.assertEqual(self.stage(),'inactive')
+  self.assertFalse(self.calls)
+ def test_manually_upgraded_workspace_invalidates_cached_release(self):
+  self.opt_in()
+  (self.root/'VERSION').write_text('1.2.0')
+  self.assertFalse(self.run_daily(install_now=True)['available'])
+  self.assertFalse(self.launch())
+  self.assertEqual((self.root/'VERSION').read_text(),'1.2.0')
+ def test_cancelled_release_stays_cancelled_for_monitor_daily_and_launch(self):
+  self.opt_in()
+  updates.update(self.folder,{'action':'cancel'})
+  self.assertEqual(self.stage(),'held')
+  self.assertIsNone(self.run_daily()['approval'])
+  self.assertFalse(self.launch())
+  self.assertEqual(len(self.calls),2)
+ def test_monitor_does_not_upgrade_a_manual_approval_to_automatic(self):
+  self.discover()
+  updates.update(self.folder,{'action':'approve','version':self.latest})
+  self.assertEqual(self.stage(),'held')
+  self.assertFalse(self.calls)
+  self.assertFalse(self.run_daily()['approval'].get('automatic'))
+ def test_opted_in_clean_launch_preserves_workspace_and_rechecks_checksum(self):
+  before=self.progress.read_bytes()
+  self.opt_in()
+  self.assertTrue(self.launch())
+  self.assertEqual(len(self.calls),3)
+  self.assertTrue(self.calls[-1].endswith(auto.CHECKSUM))
+  self.assertEqual((self.root/'VERSION').read_text(),self.latest)
+  self.assertEqual(self.progress.read_bytes(),before)
+  self.assertFalse(self.launch())
+ def test_launch_holds_active_review_server_and_background_work(self):
+  self.opt_in()
+  with patch('manual_review.active_daily',return_value='running'):
+   self.assertFalse(self.launch())
+  with patch('live_activity.status',return_value={'active':True}):
+   self.assertFalse(self.launch())
+  with exclusive(self.root/'workspace/.app-runtime.lock'),self.assertRaisesRegex(ValueError,'still running'):
+   self.launch()
+  self.assertEqual(len(self.calls),2)
+  self.assertEqual((self.root/'VERSION').read_text(),'1.0.0')
+ def test_launch_rechecks_work_and_terms_after_network(self):
+  self.opt_in()
+  with patch('live_activity.status',side_effect=[{'active':False},{'active':True}]):
+   self.assertFalse(self.launch())
+  with patch('usage_reporting.configured',return_value=True),patch('usage_reporting.require_acceptance',side_effect=[None,ValueError('revoked')]):
+   with self.assertRaisesRegex(ValueError,'revoked'):self.launch()
+  self.assertEqual((self.root/'VERSION').read_text(),'1.0.0')
+ def test_launch_rejects_changed_checksum_identity_and_withdrawn_release(self):
+  self.opt_in()
+  self.assertFalse(self.launch(release_id=124))
+  self.assertFalse(self.launch(available=False))
+  self.assertEqual(len(self.calls),2)
+  self.sha='0'*64
+  self.assertFalse(self.launch())
+  self.assertEqual((self.root/'VERSION').read_text(),'1.0.0')
+ def test_monitor_checksum_failure_stops_repeated_archive_downloads(self):
+  self.sha='0'*64
+  self.discover()
+  for _ in range(2):self.assertEqual(self.stage(),'held')
+  self.assertEqual(len(self.calls),2)
+  self.assertEqual(feedback.read(self.folder/updates.FILE,{})['approval']['status'],'blocked')
+ def test_monitor_rechecks_terms_and_preserves_cancellation_during_download(self):
+  self.discover()
+  with patch('usage_reporting.configured',return_value=True),patch('usage_reporting.require_acceptance',side_effect=[None,ValueError('revoked')]):
+   with self.assertRaisesRegex(ValueError,'revoked'):self.stage()
+  self.assertFalse(feedback.read(self.folder/updates.FILE,{})['approval'].get('download_verified'))
+  def cancel(*_):updates.update(self.folder,{'action':'cancel'})
+  self.assertEqual(updates.stage_discovered(self.root,self.folder,stage=cancel),'held')
+  self.assertIsNone(feedback.read(self.folder/updates.FILE,{})['approval'])
+ def test_daily_opt_out_mid_download_prevents_installer(self):
+  def disable(url,limit):
+   if url.endswith(auto.ARCHIVE):updates.update(self.folder,{'action':'auto_install_enabled','enabled':False})
+   return self.download(url,limit)
+  result=auto.daily(self.root,self.folder,fetch=self.metadata,fetch_bytes=disable,install_now=True)
+  self.assertIsNone(result['approval'])
+  self.assertEqual((self.root/'VERSION').read_text(),'1.0.0')
  def test_required_usage_terms_hold_updates_then_adopt_accepted_automatic_policy(self):
   import usage_reporting as usage
   config={'schema_version':1,'endpoint':'https://script.google.com/macros/s/SYNTHETIC_TEST_ENDPOINT_NOT_REAL/exec','deployment_verified':True}

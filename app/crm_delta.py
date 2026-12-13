@@ -7,6 +7,7 @@ from pathlib import Path
 from time import monotonic
 from zoneinfo import ZoneInfo
 
+from adaptive_reads import Capacity
 from manager_policy import crm_matches, source_enabled, team_access
 from manager_sources import crm_filter, native, signed_in
 from orientation import local_polling
@@ -236,11 +237,20 @@ def poll(root,folder,profile,now,authorized,connect=signed_in):
         receipt['change_files']=prior.get('change_files',[])
         save_slot(slot,receipt)
 
+        health=Capacity(folder,access['email'],portal=access['portal'])
+        def retry_window():
+            delay=health.cooldown('hubspot')
+            if delay and receipt.get('retry_after'):
+                receipt['retry_after']=(end+max(RETRY,timedelta(seconds=delay))).isoformat()
+
         def partial(reason):
             receipt['gap']=reason
+            retry_window()
             save_slot(slot,receipt)
             return receipt
 
+        if not health.width('hubspot'):
+            return partial('HubSpot read cooldown. Reconcile the pending window.')
         if role=='manager':
             from manager_team_review import hourly
             from leadership_pilot import Leadership
@@ -248,7 +258,7 @@ def poll(root,folder,profile,now,authorized,connect=signed_in):
             active=lambda: authorized() and pilot.scope()==scope
             inventory=hourly(root,scope,connect=connect,authorized=active)
             if inventory.get('state')!='checked' or str(inventory.get('portal_id'))!=access['portal']:
-                return receipt
+                return partial('Team membership is incomplete. Reconcile the pending window.')
             ids=inventory['deal_ids']
         else:
             from deal_assignment_fast import verified_ids
@@ -259,6 +269,7 @@ def poll(root,folder,profile,now,authorized,connect=signed_in):
 
         deadline=monotonic()+75
         with connect(root) as (client,thread):
+            client=health.bound(client,deadline,active)
             def call(name,args):
                 if monotonic()>=deadline or not active():
                     return {}
@@ -270,6 +281,7 @@ def poll(root,folder,profile,now,authorized,connect=signed_in):
         if not active():
             raise ValueError('CRM scope changed')
         receipt.update(result)
+        retry_window()
         receipt['change_files']=sorted(set(prior.get('change_files',[]))|set(result['change_files']))
         if result['state']=='checked':
             receipt.pop('retry_after',None)

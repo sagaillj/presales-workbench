@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import re
 from threading import Lock, Event
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from adaptive_reads import Capacity, bounded
 from manager_policy import crm_matches, slack_matches
 import hashlib
 from time import monotonic
@@ -318,8 +318,13 @@ def _read_prep(root,scope,config,packet,now,zone,connect):
     deadline=monotonic()+BUDGET
     valid=config['valid_scope']
     policy=config['policy']
+    health=Capacity(Path(root)/'workspace/personal' if root else None,scope['email'],
+                    portal=policy.get('crm',{}).get('portal_id'),workspace=policy.get('workspace'))
+    if not health.width('google_calendar'):
+        return result
     try:
         with connect(root) as (client,thread):
+            client=health.bound(client,deadline-6,valid)
             def call(name,args):
                 return native(client,thread,name,args,deadline-6) if valid() else {}
             profile = call('google_calendar.get_profile',{})
@@ -340,6 +345,14 @@ def _read_prep(root,scope,config,packet,now,zone,connect):
         return result
 
     due={row['member'] for row in all_meetings}
+    sources=[provider for key,provider in [('crm','hubspot'),('slack','slack')] if key in policy['allowed']]
+    def width():
+        if not valid():
+            return 0
+        # An unavailable provider must not prevent independent authorized reads.
+        capacities=[health.width(source) for source in sources]
+        return min((n for n in capacities if n),default=0 if sources else 1)
+
     def prepare(member):
         brief={}
         coverage={'crm':'unavailable','slack':'unavailable'}
@@ -357,8 +370,10 @@ def _read_prep(root,scope,config,packet,now,zone,connect):
             topics=[]
         if not {'crm','slack'}.intersection(policy['allowed']) or not valid() or monotonic()>=deadline-1:
             return {**brief,'coverage':coverage}
-        limit=min(deadline-1,monotonic()+max(2, BUDGET/max(2,(len(due)+2)//3)))
+        readers=max(1,width())
+        limit=min(deadline-1,monotonic()+max(2, BUDGET/max(2,(len(due)+readers-1)//readers)))
         with connect(root) as (client,thread):
+            client=health.bound(client,limit,valid)
             def call(name,args):
                 return native(client,thread,name,args,limit) if valid() else {}
             if 'crm' in policy['allowed']:
@@ -375,13 +390,13 @@ def _read_prep(root,scope,config,packet,now,zone,connect):
                                              config.get('public_deal_channels',{}),now,topics))
         return {**brief,'coverage':coverage}
 
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        jobs={pool.submit(prepare,member):member['id'] for member in scope['members'] if member['id'] in due}
-        for future in as_completed(jobs):
-            try:
-                result['people'][jobs[future]]=future.result()
-            except (RuntimeError,TimeoutError,ValueError,OSError,KeyError,TypeError):
-                result['people'][jobs[future]]={'coverage':{'crm':'partial','slack':'unavailable'}}
+    people=[member for member in scope['members'] if member['id'] in due]
+    for member,task in bounded(people,prepare,width,3,deadline-1):
+        try:
+            result['people'][member['id']]=task.result() if task else {'coverage':{
+                'crm':'unavailable','slack':'unavailable'}}
+        except (RuntimeError,TimeoutError,ValueError,OSError,KeyError,TypeError):
+            result['people'][member['id']]={'coverage':{'crm':'partial','slack':'unavailable'}}
     return result
 
 

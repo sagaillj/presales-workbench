@@ -19,6 +19,8 @@ function render(state,doc=root.document){
  const blocked=Boolean(state.update_hold)||state.approval?.status==='blocked';
  if(!diagnostics&&blocked&&target){diagnostics=doc.createElement('details');diagnostics.id='release-update-diagnostics';const heading=doc.createElement('summary');heading.textContent='Update diagnostics';const detail=doc.createElement('p');detail.id='release-update-detail';diagnostics.append(heading,detail);target.after(diagnostics);}
  if(diagnostics){diagnostics.hidden=!blocked;const detail=doc.getElementById('release-update-detail');if(detail)detail.textContent=blocked?(state.update_hold?.reason||state.approval?.detail||'The updater stopped before replacing local changes. The assistant should diagnose the saved blocker during the existing review.'):'';}
+ const launch=doc.getElementById('release-launch');
+ if(launch){launch.checked=state.install_at_launch===true;launch.disabled=state.daily_enabled===false||state.auto_install_enabled===false;}
  const checkbox=doc.getElementById('release-auto');if(checkbox)checkbox.checked=state.daily_enabled;
  const gear=doc.getElementById('settings-toggle');if(gear){gear.dataset.updateAvailable='false';gear.title='Settings';}
 }
@@ -28,6 +30,7 @@ async function install(doc){
  async function act(body){if(busy)return;busy=true;try{render(await request(body),doc);}catch(error){const target=doc.getElementById('release-result');if(target)target.textContent=error.message;}finally{busy=false;}}
  await act();
  doc.getElementById('release-check')?.addEventListener('click',()=>act({action:'check'}));
+ doc.getElementById('release-launch')?.addEventListener('change',event=>act({action:'install_at_launch',enabled:event.target.checked}));
  doc.getElementById('release-auto')?.addEventListener('change',event=>act({action:'daily_enabled',enabled:event.target.checked}));
  root.setInterval(()=>{if(doc.visibilityState==='visible')void act();},3600000);
 }

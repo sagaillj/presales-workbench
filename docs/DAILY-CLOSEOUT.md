@@ -220,7 +220,7 @@ A footer must distinguish verified terminal execution with retained source limit
 Hourly comparison receipts: reconcile a stale ready/pending occurrence against the saved call-audit source result using the exact meeting, source fingerprint and Calendar occurrence. A reasoned matching exclusion clears that stale flag without logging a CALL. Changed evidence, missing reasons and unmatched occurrences remain pending. Use `scripts/workbench-hourly-week.py`; counts and source coverage remain separate.
 ### Individual-contributor Slack intake
 
-Use `python3 app/slack_daily_scan.py --email EMAIL --start FROM --end TO --scope SCOPE.json --output reports/RUN/slack-native.json`
+Use `python3 app/slack_daily_scan.py --run RUN_ID --email EMAIL --start FROM --end TO --scope SCOPE.json --output reports/RUN/slack-native.json`
 with the cutoff and verified current `channels` and unresolved `roots` as
 `[channel_id, message_ts]` pairs. Start it alongside independent source reads.
 Use the indexed shards, stitched thread evidence and exact per-channel history

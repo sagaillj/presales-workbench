@@ -38,6 +38,9 @@ import runtime_lock
 import failure_reporting
 import review_recovery_adapter
 import operations
+import review_audit
+import deal_signals
+import run_metrics
 import review_evals
 import usage_reporting
 import backend_metrics
@@ -148,6 +151,7 @@ class Store:
             derived=preset_from_verified_profile(profile,catalog_payload(self.root/'workspace/compensation-role-catalog.json'))
             if derived:profile=deepcopy(profile);profile['compensation']=derived
             state['profile']=deepcopy(profile)
+            state['deal_signals']=deal_signals.public(self.root) if self.mode=='personal' else None
             if self.mode=='personal' and isinstance(state.get('snapshot'),dict):
                 state['snapshot']=self.workspace_schedule(state['snapshot'],profile)
             state['automation_features']=automation_preferences.state(profile)
@@ -550,6 +554,7 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
                     identity=read_json(store.profile_path,store.profile).get('identity') or {}
                     state['profile']={'name':identity.get('display_name') or identity.get('name'),
                                       **workspace_identity(store.folder,identity)}
+                state['deal_signals']=deal_signals.public(root) if state['mode']=='verified' else None
                 state['team_calendar_enabled']=state['mode']=='verified'
                 state['commitment_actions_enabled']=state['mode']=='verified'
                 return self.send(200,state)
@@ -636,11 +641,15 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             asset=weekly_recap.image_asset(self.selected_store().folder,route.removeprefix('/workbench-recap/'))
             if asset:return self.send(200,asset.read_bytes(),'image/webp' if asset.suffix=='.webp' else 'image/png')
             return self.send(404,{'error':'Recap image unavailable'})
-        if route in {'/api/live-activity','/api/manual-review'}:
+        if route in {'/api/live-activity','/api/manual-review','/api/run-metrics','/api/review-health'}:
             store=self.selected_store()
             port=self.server.server_address[1]
             if self.headers.get('Host') not in {f'127.0.0.1:{port}',f'localhost:{port}'}:
                 return self.send(403,{'error':'Local host required'})
+            if route=='/api/run-metrics':
+                return self.send(200,run_metrics.dashboard(store.folder) if store.mode=='personal' else {})
+            if route=='/api/review-health':
+                return self.send(200,review_audit.health(store.folder) if store.mode=='personal' else {})
             if route=='/api/manual-review' and store.mode!='personal':
                 return self.send(404,{'error':'Personal Workbench required'})
             activity=live_activity.status(store.folder) if route=='/api/live-activity' else None
@@ -697,7 +706,7 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             if derived:profile=deepcopy(profile);profile['compensation']=derived
             return self.send(200,{'profile':profile,'compensation_catalog':catalog,'handoff':onboarding.handoff(profile),'orientation_status':orientation.orientation_status(profile),'schedule_status':orientation.schedule_status(profile),'edition':self.edition()})
         files={'/cadence-settings.js':('app/cadence-settings.js','text/javascript'),'/cadence-settings.css':('app/cadence-settings.css','text/css'),'/demo-prep-settings.js':('app/demo-prep-settings.js','text/javascript'),'/demo-prep-settings.css':('app/demo-prep-settings.css','text/css'),'/reply-links.js':('app/reply-links.js','text/javascript'),'/reply-cards.css':('app/reply-cards.css','text/css'),'/branding/slack-icon.svg':('app/branding/slack-icon.svg','image/svg+xml'),'/branding/gmail-icon.svg':('app/branding/gmail-icon.svg','image/svg+xml'),'/card-order.js':('app/card-order.js','text/javascript'),'/':('app/index.html','text/html; charset=utf-8'),'/completion.js':('app/completion.js','text/javascript'),'/favicon.svg':('app/favicon.svg','image/svg+xml'),'/favicon.ico':('app/favicon.svg','image/svg+xml'),'/branding/hubspot-sprocket.svg':('app/branding/hubspot-sprocket.svg','image/svg+xml'),'/branding/workbench-hammock.png':('app/branding/workbench-hammock.png','image/png')}
-        for asset in ['ooo.css','ooo.js','workbench-edition.css','workbench-edition.js','manual-review.js','manual-review.css','sprocket-spin.js','task-card-actions.js','task-card-actions.css','intro-cards.js','intro-cards.css','weekly-recap.js','weekly-recap.css','daily-recap.js','daily-recap.css','coaching-profile.js','coaching-profile.css','delegation.js','delegation.css','compact-work.css','compact-work.js','live-activity.js','live-activity.css','adoption-reporting.js','demo-preparation.js','demo-preparation.css','task-archive.js','task-archive.css','metrics-focus.js','metrics-focus.css','coaching-focus.js','coaching-focus.css','header-details.js','workbench-updates.js','insight-views.js','insight-views.css','header-variants.css','appearance.js','product-feedback.js','product-feedback.css','presentation.js','automation-settings.js','automation-settings.css','local-changes.js','review-recovery.js','review-recovery.css','operations.js','operations.css','usage-reporting.js','career-opportunities.js','workbench-navigation.js','workbench-navigation.css','header-month.js','header-month.css','codex-usage.js']:
+        for asset in ['review-health.js','review-health.css','deal-signals.css','deal-signals.js','run-metrics.css','run-metrics.js','ooo.css','ooo.js','workbench-edition.css','workbench-edition.js','manual-review.js','manual-review.css','sprocket-spin.js','task-card-actions.js','task-card-actions.css','intro-cards.js','intro-cards.css','weekly-recap.js','weekly-recap.css','daily-recap.js','daily-recap.css','coaching-profile.js','coaching-profile.css','delegation.js','delegation.css','compact-work.css','compact-work.js','live-activity.js','live-activity.css','adoption-reporting.js','demo-preparation.js','demo-preparation.css','task-archive.js','task-archive.css','metrics-focus.js','metrics-focus.css','coaching-focus.js','coaching-focus.css','header-details.js','workbench-updates.js','insight-views.js','insight-views.css','header-variants.css','appearance.js','product-feedback.js','product-feedback.css','presentation.js','automation-settings.js','automation-settings.css','local-changes.js','review-recovery.js','review-recovery.css','operations.js','operations.css','usage-reporting.js','career-opportunities.js','workbench-navigation.js','workbench-navigation.css','header-month.js','header-month.css','codex-usage.js']:
             files['/'+asset]=('app/'+asset,'text/javascript; charset=utf-8' if asset.endswith('.js') else 'text/css; charset=utf-8')
         files['/branding/openai-blossom-white.svg']=('app/branding/openai-blossom-white.svg','image/svg+xml')
         files['/branding/gong-icon.png']=('app/branding/gong-icon.png','image/png')
@@ -749,8 +758,12 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
                 origin=self.headers.get('Origin')
                 if store.mode!='personal' or origin not in allowed or self.headers.get('Host')!=origin.removeprefix('http://'):
                     return self.send(403,{'error':'Personal Workbench origin required'})
-                if body!={'action':'run_now'}:raise ValueError('Unknown daily review action')
-                try:result=store.manual_daily_review().request()
+                retry=isinstance(body,dict) and set(body)=={'action','run'} and body['action']=='retry_reads'
+                if not retry and body!={'action':'run_now'}:raise ValueError('Unknown daily review action')
+                if retry and (not isinstance(body['run'],str) or not body['run']):raise ValueError('Choose a saved review')
+                try:
+                    service=store.manual_daily_review()
+                    result=service.request(recover=body['run']) if retry else service.request()
                 except (OSError,sqlite3.Error):return self.send(503,{'error':'Daily review could not start.'})
                 return self.send(202 if result['state']=='starting' else 200,result)
             if route=='/api/do-for-me':
@@ -974,6 +987,20 @@ def main():
     if args.command=='doctor':
         profile=read_json(ROOT/'workspace/profile.json',read_json(ROOT/'profile.example.json'))
         print(json.dumps({'python_supported':sys.version_info>=(3,10),'mode':profile.get('mode'),'identity_verified':profile.get('identity',{}).get('verified',False),'sources':profile.get('sources',{}),'schedules':orientation.schedule_status(profile),'orientation':orientation.orientation_status(profile),'external_transport':'No CRM/message transport. Accepted aggregate usage reports automatically; ratings submit only on your click. Body-free technical failure email reports need explicit opt-in and a verified configured relay; public GitHub metadata checks can be disabled.'},indent=2));return
+    if args.command in ('serve',None) and (getattr(args,'mode',None) or
+            read_json(ROOT/'workspace/profile.json',{}).get('mode','personal'))=='personal':
+        import automatic_updates, subprocess
+        installed=(ROOT/'VERSION').read_bytes()
+        try:
+            changed=automatic_updates.install_on_launch(ROOT,ROOT/'workspace/personal')
+        except subprocess.TimeoutExpired:
+            raise SystemExit('Installer timed out. Check the saved update backup and version before relaunching.')
+        except (ValueError,KeyError,TypeError,RuntimeError,sqlite3.Error,OSError):
+            changed=(ROOT/'VERSION').read_bytes()!=installed
+            print('Check update diagnostics in Settings.',file=sys.stderr)
+        if changed:
+            # Never continue executing old modules against a replaced installation.
+            os.execv(sys.executable,[sys.executable,*sys.argv])
     store=Store(mode=getattr(args,'mode',None))
     usage_config=read_json(ROOT/'app/usage-collector.json',{})
     if usage_reporting.configured(usage_config) and args.command in {'configure','import','record-orientation','record-schedule'}:

@@ -1,3 +1,18 @@
+# Workbench v0.17.5
+
+## Reviews for ICs and managers
+
+- See daily and hourly review timing in **My profile → Workbench Usage**. Compare completion, average, shortest, longest, median and 95th percentile over six weeks. Missing durations and unavailable cost stay unknown. Local summaries can be shared voluntarily. The private team dialog requires separate integration and existing detailed reporting consent for individual timings.
+- Workbench checks unfinished daily reads after ten minutes. It can retry transient reads up to twice, respects provider delays and keeps successful work. A sign-in or access issue belongs in the recap. **Review health** in Settings shows the latest gaps. New ordinary reads stop at 27 minutes and the review budget ends at one hour. An external tool may still have to return control.
+- Independent reads can run together. Slow responses and provider limits reduce concurrency. Existing source choices, polling schedules, models and reporting permissions stay in place.
+- **Where you can help** surfaces up to three evidence-backed technical actions, including forecast contradictions and potential Build Before You Buy migration proofs using Codex and SwitchSpot. An authorized pod scan can find open deals above 2,000 without SE coverage. No assignments, migrations or messages are performed.
+
+## Updates
+
+Eligible installations check GitHub release metadata in code every five minutes while open. They can stage a verified release quietly. Installation remains part of the daily workflow, with an optional earlier install on a clean launch. Keep the current session open to finish work. Existing versions need a normal upgrade to receive this behavior.
+
+See [review measurements](docs/RUN-METRICS.md), [recovery](docs/REVIEW-TIMEOUTS.md), [adaptive reads](docs/ADAPTIVE-READS.md), [deal signals](docs/DEAL-SIGNALS.md) and [upgrade instructions](docs/UPGRADING.md).
+
 # Workbench v0.17.4
 
 ## Changes for ICs and managers

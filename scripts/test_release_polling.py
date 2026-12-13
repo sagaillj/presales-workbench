@@ -119,7 +119,7 @@ class ReleasePolling(unittest.TestCase):
             info = dict(lane='calendar',kind='page',route='connector')
             trace('start',1)
             ticket = trace('open',2,**info)['ticket']
-            trace('finish',3,ticket=ticket,state='blocked')
+            trace('finish',3,ticket=ticket,state='failed',reason='transient')
             other = trace('open',4,**info,retry_of=ticket if repair else None)['ticket']
             trace('finish',5,ticket=other,state='completed')
             if repair:

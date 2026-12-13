@@ -15,8 +15,8 @@ where needed. Check actual authorization, writer, source window, prior cursor
 and native evidence before continuing. Never infer source coverage, advance a
 cursor or retry an uncertain action from the index.
 
-For one safe retry of an incomplete read, repeat `open` with the same lane,
-read type and exact scope plus `--retry-of ORIGINAL_TICKET`. Use the ticket
+For each safe retry of an incomplete read (two at most), repeat `open` with the same lane,
+read type and exact scope plus `--retry-of LAST_FAILED_TICKET`. Use the ticket
 returned by this new admission for `finish`. A different successful page cannot
 resolve the prior gap. Never replay a send or a write under a read ticket.
 An interrupted run keeps all observed timings and source receipts.
@@ -27,10 +27,28 @@ An interrupted run keeps all observed timings and source receipts.
   and Gmail final deltas in the critical path.
 - Allow at most **5 minutes per read** and **15 minutes per lane**, including
   retries. The budget returns the earlier read, lane, or review cutoff.
-  Ordinary intake stops admitting reads at minute 27 to leave three minutes
-  for narrowly scoped final Slack/Gmail checks and local closeout. By **30
-  minutes**, admit no additional reads in this run. Record unverified lanes as
-  partial with their exact unfinished range, and keep their previous cursor.
+  Stop ordinary intake at minute 27 and aim to finish final checks by
+  minute 30. Only bounded recovery of existing reads, final deltas and
+  closeout may continue. At minute 57 stop non-final reads. At minute 60
+  close any remaining gaps as partial or timed out. No clock reset.
+- `daily-start` arms a local, model-free watchdog. The ten-minute audit
+  expires overdue tickets, identifies stalled lanes and records a private
+  summary. It cannot renew the usage lease. Keep making genuine progress
+  and record it before the separate ten-minute lease expires. Never create
+  heartbeats solely to keep a stalled run alive.
+- Read any `audit` object returned by `daily-heartbeat`. At minute ten
+  and on a stall use `python3 app/review_budget.py audit --run RUN_ID`.
+  Protect healthy reads. Resume only the exact failed read and its original
+  bounds after the indicated delay. Revalidate authorization and account.
+  Reopen a connector session only for a confirmed transient connection
+  failure, rechecking identity. Never replay an unresolved effect.
+- A sign-in or permission gap ends that lane right away. Complete other
+  work, retain its receipts and state exactly which account the user can
+  reconnect or which access to check. Suppress developer diagnostics from
+  routine user messages. A person's action is unnecessary for a service outage.
+- Recovery has a single owner. Do not wrap an already retrying helper like
+  `slack_daily_scan.py --run RUN_ID` in another retry loop. Its private
+  pages reuse the saved query, cutoff and cursor. Check the final coverage.
 - Report a tool timeout as an unsuccessful read, even if the provider later
   responds. A coordinator may stop waiting without being able to cancel the
   provider request. The native chat or a suspended computer can outlast the
@@ -49,11 +67,11 @@ page or source read using an independent call like the following inside the
 same `functions.exec` that awaits that tool. Pass the reviewed source IDs or
 query only to the connector, never to the trace. The timeout callback starts
 before waiting for the read. Use `Promise.allSettled` for independent lanes.
-Do not pass writes, reactions or final submits to this wrapper.
+Use only idempotent reads with immutable arguments and revalidate the approved scope inside the callback before each request. Enforce semantic coverage on the response separately. Do not pass writes, reactions or final submits to this wrapper.
 
 ```js
 async function boundedRead(run, lane, route, kind, read) {
-  if (!/^[a-zA-Z0-9_-]{1,80}$/.test(run)
+  if (!/^[a-zA-Z0-9_-]{1,140}$/.test(run)
       || !/^(slack|gmail|calendar|drive|hubspot|wispr|hex|assignments|calls|final-slack|final-gmail|closeout)$/.test(lane)
       || !/^(connector|local|computer|reused)$/.test(route)
       || !/^(search|page|read|reconcile)$/.test(kind)) throw Error("Invalid review trace arguments");
@@ -62,26 +80,55 @@ async function boundedRead(run, lane, route, kind, read) {
     if (result.exit_code !== 0) throw Error("Review trace command failed");
     return JSON.parse(result.output);
   };
-  const permit = await cli(`open --lane ${lane} --route ${route} --kind ${kind}`);
-  if (!permit.admitted) return {state: "timed_out", reason: permit.reason};
-  const millis = Math.max(0, Math.min(permit.timeout_ms, permit.deadline_epoch * 1000 - Date.now()));
-  let timer;
-  let outcome = {state: "timed_out"};
-  try {
-    if (millis > 0) {
-      const alarm = new Promise(resolve => { timer = setTimeout(() => resolve({state: "timed_out"}), millis); });
-      const reading = Promise.resolve().then(read).then(
-        value => value?.isError ? {state: "blocked"} : {state: "completed", value},
-        () => ({state: "failed"})
-      );
-      outcome = await Promise.race([alarm, reading]);
-    }
-  } finally {
-    clearTimeout(timer);
-    const stamped = await cli(`finish --ticket ${permit.ticket} --state ${outcome.state}`);
-    if (stamped.state === "timed_out") outcome = {state: "timed_out"};
+  let retry = "";
+  for (let attempt=0; attempt<3; attempt++) {
+    const permit = await cli(`open --lane ${lane} --route ${route} --kind ${kind}${retry}`);
+    if (!permit.admitted) return {state:"blocked", reason:permit.reason};
+    const millis = Math.max(0, Math.min(permit.timeout_ms, permit.deadline_epoch*1000-Date.now()));
+    let timer, outcome, delay=0;
+    const failure = e => {
+      const status = Number(e?.statusCode ?? e?.status ?? e?.error?.status);
+      const code = e?.error?.code ?? e?.code ?? e?.error;
+      if (status===401 || ["invalid_auth","unauthenticated","not_authed","token_expired","token_revoked"].includes(code))
+        return {state:"blocked",reason:"sign_in"};
+      if (status===403 || ["permission_denied","missing_scope","forbidden","access_denied"].includes(code))
+        return {state:"blocked",reason:"permission"};
+      const header=e?.retry_after ?? e?.headers?.["retry-after"] ?? e?.headers?.["Retry-After"]
+        ?? e?.headers?.get?.("Retry-After");
+      if (status===429 || ["ratelimited","rate_limited"].includes(code) || (status===503 && header!=null)) {
+        const raw=header ?? 30;
+        const hint=Number.isFinite(Number(raw)) ? Number(raw) : (Date.parse(raw)-Date.now())/1000;
+        delay=Number.isFinite(hint)&&hint>=0 ? Math.min(86400,Math.ceil(hint)) : 30;
+        return {state:"failed",reason:"throttled"};
+      }
+      if ([408,500,502,503,504].includes(status) || ["ETIMEDOUT","ECONNRESET"].includes(code))
+        return {state:"failed",reason:"transient"};
+      return {state:"blocked",reason:"unverified"};
+    };
+    try {
+      const expired={state:"timed_out",reason:"timeout"};
+      outcome = !millis ? expired : await Promise.race([
+        new Promise(resolve=>{timer=setTimeout(()=>resolve(expired),millis)}),
+        Promise.resolve().then(read).then(value=>{
+          const detail=value?.structuredContent;
+          const failed=item=>item?.error||item?.ok===false||item?.status>=400||item?.statusCode>=400;
+          if (!value || failed(value)) return failure(value);
+          if (failed(detail)) return failure(detail);
+          return value.isError ? failure(value) : {state:"completed",value};
+        }, failure)
+      ]);
+    } finally { clearTimeout(timer); }
+    const issue = outcome.reason ? ` --reason ${outcome.reason} --retry-after ${delay}` : "";
+    const saved=await cli(`finish --ticket ${permit.ticket} --state ${outcome.state}${issue}`);
+    if (saved.state==="timed_out") {
+      if (outcome.state!=="blocked") outcome={state:"timed_out",reason:"timeout"};
+    } else if (saved.state!==outcome.state) return {state:"blocked",reason:"unverified"};
+    if (outcome.state==="completed" || outcome.state==="blocked" || attempt===2) return outcome;
+    const wait=Math.max(delay*1000, (500+Math.random()*500)*2**attempt);
+    if (wait>45000) return {...outcome,deferred_seconds:delay};
+    await new Promise(resolve=>setTimeout(resolve,wait));
+    retry=` --retry-of ${permit.ticket}`;
   }
-  return outcome;
 }
 ```
 
