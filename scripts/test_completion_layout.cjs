@@ -33,3 +33,60 @@ test('an empty lane retains Completed and Reopen without overriding responsive d
  assert.match(drawerCSS,/\.workspace\[data-sidebar=closed\]>\.feed\{display:none\}/);
  assert.match(drawerCSS,/@media\(max-width:850px\)[^{]*\{[^]*?\.workspace\{grid-template-columns:minmax\(0,1fr\)\}/);
 });
+
+test('Your day reveals on explicit browser open without jumping on restore or close',()=>{
+ const workspace={dataset:{}},listeners={},attrs={},reveals=[];
+ let stored='open';
+ const nodes={
+  'sidebar-toggle':{setAttribute(k,v){attrs[k]=v},addEventListener(event,fn){listeners.toggle=fn}},
+  'sidebar-close':{addEventListener(event,fn){listeners.close=fn}},
+  'day-sidebar':{scrollIntoView(options){reveals.push(options.block)}}
+ };
+ const c=vm.createContext({document:{querySelector:()=>workspace,getElementById:id=>nodes[id],body:{classList:{contains:()=>false}},documentElement:{dataset:{}}},localStorage:{getItem:()=>stored,setItem(k,v){stored=v}}});
+ const restore="setSidebar(localStorage.getItem('workbench-sidebar')==='open');";
+ vm.runInContext(html.slice(html.indexOf('function setSidebar('),html.indexOf(restore)+restore.length),c);
+ assert.equal(attrs['aria-expanded'],'true');
+ assert.equal(nodes['day-sidebar'].hidden,false);
+ assert.deepEqual(reveals,[],'restoring a saved open state must preserve reading position');
+ listeners.close();
+ assert.equal(stored,'closed');
+ assert.equal(nodes['day-sidebar'].hidden,true);
+ listeners.toggle();
+ assert.deepEqual(reveals,['nearest']);
+ listeners.toggle();
+ assert.equal(attrs['aria-expanded'],'false');
+ assert.deepEqual(reveals,['nearest'],'closing must not jump');
+});
+
+test('desktop IC and manager share one tray row and reveal inline chat without moving a fixed tray',()=>{
+ const preload=fs.readFileSync(path.join(__dirname,'../desktop/preload.cjs'),'utf8');
+ const navigation=fs.readFileSync(path.join(__dirname,'../app/workbench-navigation.css'),'utf8');
+ const chat=fs.readFileSync(path.join(__dirname,'../desktop/ask.css'),'utf8');
+ for(const role of ['ic','manager']){
+  const element=()=>({value:'',children:[],append(...nodes){this.children.push(...nodes)},classList:{add(){}},
+   dataset:{},style:{setProperty(){}},setAttribute(){},addEventListener(){},toggleAttribute(){}});
+  const utility=element(),day=element(),header={after(row){this.row=row},getBoundingClientRect:()=>({left:90})};
+  const nodes={'sidebar-toggle':{closest:()=>utility},[role==='ic'?'day-sidebar':'manager-schedule']:day};
+  const document={body:element(),createElement:element,getElementById:id=>nodes[id],
+   querySelector:selector=>selector==='.compact-header'?header:role==='ic'?element():null};
+  const Observer=class{observe(){}};
+  const context=vm.createContext({document,window:element(),require:()=>({}),MutationObserver:Observer,
+   ResizeObserver:Observer,matchMedia:()=>({matches:false,addEventListener(){}}),getComputedStyle:node=>node.style});
+  vm.runInContext(preload+'\nmountSidebarControls()',context);
+  const [sheet,schedule]=header.row.children;
+  assert.equal(header.row.className,'wb-desktop-trays');
+  assert.equal(schedule,day);
+  assert.equal(sheet.id,'workbench-ask-sidebar');
+  const reveals=[];
+  sheet.show=()=>{sheet.open=true};
+  sheet.scrollIntoView=options=>reveals.push(options.block);
+  sheet.style.position='static';
+  context.showPanel();
+  sheet.style.position='fixed';
+  context.showPanel();
+  assert.deepEqual(reveals,['nearest']);
+ }
+ assert.match(navigation,/\.wb-desktop-trays\{[^}]*display:flex/);
+ assert.match(navigation,/\.wb-desktop-dock dialog\.wb-ask-sheet\{[^}]*height:min\(460px,calc\(100dvh/);
+ assert.match(chat,/\.wb-ask-composer\{[^}]*grid-template-columns:minmax\(0,1fr\)/);
+});

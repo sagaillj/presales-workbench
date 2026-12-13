@@ -59,9 +59,9 @@ body.wb-desktop-dock{
 .wb-desktop-dock nav.wb-sidebar-controls .sidebar-toggle[aria-expanded=true]{color:var(--teal);border-color:var(--teal)}
 .workspace[data-sidebar=open]{grid-template-columns:minmax(0,1fr)}
 body:not(.wb-desktop-dock) .workspace>#day-sidebar{
-  grid-row:1;position:static;justify-self:end;width:min(100%,326px);max-height:min(60dvh,420px)
+  grid-row:1;position:static;scroll-margin-top:56px;justify-self:end;width:min(100%,326px);max-height:min(60dvh,420px)
 }
-.wb-desktop-dock .workspace>#day-sidebar,
+.wb-desktop-dock #day-sidebar,
 .wb-desktop-dock dialog.manager-schedule{
   position:fixed;inset:var(--wb-toolbar-height) var(--wb-utility-rail) auto auto;
   width:var(--wb-day-width);max-width:none;max-height:calc(100dvh - var(--wb-toolbar-height) - var(--wb-tray-gap));
@@ -96,23 +96,29 @@ body:not(.wb-desktop-dock) .workspace>#day-sidebar{
 }
 /* Below this width the centered column leaves too little room for fixed trays. */
 @media(width < 2000px){
-  .wb-desktop-dock .workspace>#day-sidebar,
+  .wb-desktop-trays{display:flex;align-items:flex-start;gap:var(--wb-tray-gap)}
+  .wb-desktop-trays>*{scroll-margin-top:var(--wb-toolbar-height)}
+  .wb-desktop-dock #day-sidebar,
   .wb-desktop-dock dialog.manager-schedule{
     position:static;inset:auto;
     width:min(100%,var(--wb-day-width));max-height:min(60dvh,420px);
-    margin-inline-start:auto;box-shadow:none
+    margin:0 0 14px auto;box-shadow:none
   }
-  .wb-desktop-dock dialog.manager-schedule[open]{margin-block-end:14px}
   .wb-desktop-dock dialog.wb-ask-sheet{
     position:static;inset:auto;
-    width:min(100%,var(--wb-ask-width));max-width:none;height:min(60dvh,460px);
+    width:min(100%,var(--wb-ask-width));min-width:0;max-width:none;
+    height:min(460px,calc(100dvh - var(--wb-toolbar-height) - var(--wb-tray-gap)));
     margin:0 auto 14px 0;border:1px solid var(--line);border-radius:12px;box-shadow:none
   }
   .wb-desktop-dock .feed-tabs{flex-wrap:wrap}
 }
+@media(max-width:600px){
+  .wb-desktop-dock dialog.wb-ask-sheet{width:100%}
+}
 @media(max-width:650px){
   .wb-desktop-dock .shell{padding:var(--wb-toolbar-height) 19px 30px}
-  .wb-desktop-dock .wb-desktop-utility{top:8px;right:54px;flex-direction:row}
+  .wb-desktop-dock .wb-desktop-utility,
+  .manager.wb-desktop-dock .wb-desktop-utility{top:8px;right:54px;flex-direction:row}
   .wb-desktop-dock .wb-desktop-utility .ooo-utility-stack{flex-direction:row}
   .manager.wb-desktop-dock[data-manager-preview] .manager-preview-switch{
     top:8px;left:54px;flex-direction:row

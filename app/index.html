@@ -263,9 +263,16 @@ function metricChange(value,label,title,money=false){if(value==null)return '';co
 function roadblocksThisMonth(ledger,now=new Date()){if(!ledger||!Array.isArray(ledger.roadblocks))return null;const month=new Intl.DateTimeFormat('en-CA',{timeZone:(data?.profile?.organization?.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone),year:'numeric',month:'2-digit'}).format(now);const ids=new Set();for(const row of ledger.roadblocks){if(!['submitted','submitted_verified','submission_verified','verified_submitted','native_verified'].includes(row.status))continue;const at=row.submitted_at||row.submission_at||row.intent_at;if(!row.id||!at||!/(Z|[+-]\d{2}:\d{2})$/.test(at))continue;const date=new Date(at);if(Number.isNaN(date.valueOf()))continue;const period=new Intl.DateTimeFormat('en-CA',{timeZone:(data?.profile?.organization?.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone),year:'numeric',month:'2-digit'}).format(date);if(period===month&&date<=now)ids.add(row.id)}return ids.size}
 let coachingPeriod=['half','year'].includes(localStorage.getItem('workbench-coaching-period'))?localStorage.getItem('workbench-coaching-period'):'quarter';
 function renderMetricOverview(){const projection=headerProjection();$('#metrics-overview').innerHTML=WorkbenchInsightViews.metrics(projection.data,projection.revenue,projection.month)}
-function setSidebar(open){document.querySelector('.workspace').dataset.sidebar=open?'open':'closed';localStorage.setItem('workbench-sidebar',open?'open':'closed');document.getElementById('sidebar-toggle').setAttribute('aria-expanded',String(open));document.getElementById('sidebar-toggle').setAttribute('aria-label',(open?'Close':'Open')+' schedule, activity and completed work')}
+function setSidebar(open){document.getElementById('day-sidebar').hidden=!open;document.querySelector('.workspace').dataset.sidebar=open?'open':'closed';localStorage.setItem('workbench-sidebar',open?'open':'closed');document.getElementById('sidebar-toggle').setAttribute('aria-expanded',String(open));document.getElementById('sidebar-toggle').setAttribute('aria-label',(open?'Close':'Open')+' schedule, activity and completed work')}
 document.documentElement.dataset.headerVariant='combined';document.documentElement.dataset.headerFamily='blend';
-document.getElementById('sidebar-toggle').addEventListener('click',()=>setSidebar(document.querySelector('.workspace').dataset.sidebar!=='open'));document.getElementById('sidebar-close').addEventListener('click',()=>setSidebar(false));setSidebar(localStorage.getItem('workbench-sidebar')==='open');
+document.getElementById('sidebar-toggle').addEventListener('click',()=>{
+ const open=document.querySelector('.workspace').dataset.sidebar!=='open';
+ setSidebar(open);
+ // The desktop preload reveals its tray after resolving narrow-window conflicts.
+ if(open&&!document.body.classList.contains('wb-desktop-dock'))document.getElementById('day-sidebar').scrollIntoView({block:'nearest'});
+});
+document.getElementById('sidebar-close').addEventListener('click',()=>setSidebar(false));
+setSidebar(localStorage.getItem('workbench-sidebar')==='open');
 document.addEventListener('click',e=>{const option=e.target.closest('[data-design-step]');if(option){WorkbenchInsightViews.cycle(option.dataset.designKind,+option.dataset.designStep);if(option.dataset.designKind==='coaching')renderCoaching();else renderMetricOverview();return}const b=e.target.closest('[data-coaching-period]');if(b){coachingPeriod=['half','year'].includes(b.dataset.coachingPeriod)?b.dataset.coachingPeriod:'quarter';localStorage.setItem('workbench-coaching-period',coachingPeriod);renderCoaching()}});
 
 let selectedHeaderMonth=null;

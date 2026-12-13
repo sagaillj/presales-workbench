@@ -40,11 +40,17 @@ if [ ! -x "$executable" ] || [ "$(cat "$cache/stamp" 2>/dev/null || true)" != "$
   fi
   if ! /bin/mv "$candidate" "$bundle"; then
     if [ -d "$staging/previous.app" ]; then
-      /bin/mv "$staging/previous.app" "$bundle"
+      if ! /bin/mv "$staging/previous.app" "$bundle"; then
+        trap - EXIT
+        echo "Workbench could not restore its previous bundle. Kept it at $staging/previous.app" >&2
+      fi
     fi
     exit 1
   fi
   printf '%s\n' "$fingerprint" > "$cache/stamp"
+  # A successful exec replaces this shell without running its EXIT trap.
+  rm -rf -- "$staging"
+  trap - EXIT
 fi
 
 if [ "${1:-}" = "--prepare-bundle" ]; then

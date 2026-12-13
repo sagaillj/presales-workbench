@@ -25,7 +25,7 @@ The browser version needs Python 3.10+. Workbench Desktop on macOS also uses Nod
 - Windows: open `Start Workbench.cmd` with Python installed. Workbench opens in your browser without Electron.
 - Any supported computer: run `python3 workbench.py serve --open` from this folder. On Windows, `py -3` can replace `python3`.
 
-A fresh launch opens the normal personal Workbench. The legacy `/setup` URL redirects there. To explore fictional examples explicitly, use `python3 workbench.py serve --mode demo --open`. The default address is `http://127.0.0.1:8781`. Stop the process with Ctrl+C. Use `--port` for a different local port. The app binds only to this computer.
+A fresh launch opens the normal personal Workbench. The legacy `/setup` URL redirects there. To explore fictional examples explicitly, use `python3 workbench.py serve --mode demo --open`. The default address is `http://127.0.0.1:8781`. When the same workspace and mode are already running, `serve --open` reuses the local server. If Workbench cannot verify the server, it leaves it alone. Use `python3 workbench.py serve --open --port 8782` to choose another port for a different workspace. Stop a server you started in the terminal with Ctrl+C. The app binds only to this computer.
 
 ## What is included
 

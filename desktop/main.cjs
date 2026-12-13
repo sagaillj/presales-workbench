@@ -5,6 +5,7 @@ const {existsSync, mkdirSync} = require('node:fs');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const {spawn} = require('node:child_process');
+const {createHmac, randomBytes} = require('node:crypto');
 const {DealChat} = require('./chat.cjs');
 
 const root = path.resolve(__dirname, '../../..');
@@ -94,9 +95,19 @@ function configureContents(contents) {
 }
 async function ready() {
   try {
-    const response = await fetch(origin + '/api/edition', {redirect: 'error', signal: AbortSignal.timeout(1500)});
+    const challenge = randomBytes(16).toString('hex');
+    const response = await fetch(origin + '/api/edition', {
+      headers: packagedStarter ? {'X-Workbench-Probe': challenge} : {},
+      redirect: 'error', signal: AbortSignal.timeout(1500),
+    });
     if (!response.ok) return false;
     const edition = await response.json();
+    if (packagedStarter) {
+      const key = JSON.parse(await fs.readFile(path.join(data, '.app-instance.json'), 'utf8'));
+      if (typeof key !== 'string' || !/^[0-9a-f]{64}$/.test(key)) return false;
+      const message = [challenge, new URL(origin).port, mode, await fs.realpath(workspace)].join(':');
+      if (createHmac('sha256', key).update(message).digest('hex') !== edition.launch_proof) return false;
+    }
     return typeof edition.verified === 'boolean' && Object.hasOwn(edition, 'edition');
   } catch { return false; }
 }

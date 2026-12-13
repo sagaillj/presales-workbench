@@ -176,6 +176,7 @@ function working(busy) {
 function showPanel(){
   dismissNarrowDay?.();
   if(!view.sheet.open)view.sheet.show();
+  if (getComputedStyle(view.sheet).position === 'static') view.sheet.scrollIntoView({block:'nearest'});
   document.body.dataset.workbenchAskOpen='true';
   syncDockToggle();
 }
@@ -224,9 +225,11 @@ function mountSidebarControls() {
   left.append(dockToggle);
   right.append(dayToggle);
   document.body.append(left, right);
-  if (daySidebar) workspace?.prepend(daySidebar);
-  header.after(view.sheet);
-  if (managerSchedule) view.sheet.after(managerSchedule);
+  const trays = element('div', null, 'wb-desktop-trays');
+  trays.append(view.sheet);
+  if (daySidebar) trays.append(daySidebar);
+  if (managerSchedule) trays.append(managerSchedule);
+  header.after(trays);
   const fitLeft = () => document.body.style.setProperty('--wb-workbench-left', header.getBoundingClientRect().left + 'px');
   fitLeft();
   new ResizeObserver(fitLeft).observe(header);

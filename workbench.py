@@ -3,13 +3,17 @@
 import argparse
 from copy import deepcopy
 from datetime import date, datetime, timedelta, timezone
+import errno
 import hashlib
+import hmac
+from http.client import HTTPConnection, HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import importlib.util
 import json
 import os
 from pathlib import Path
 import re
+import secrets
 import sqlite3
 import sys
 import tempfile
@@ -437,6 +441,37 @@ class Store:
                     if not any(x['id']==item['id'] for x in practices):practices.append(item);atomic_json(self.folder/'adopted-practices.json',practices)
             return state['weekly_suggestions']
 
+def publish_launcher(server):
+    # Rotate under the runtime lock. Keep the private key out of HTTP and exports.
+    server.launch_key=secrets.token_hex(32)
+    try:
+        atomic_json(server.store.root/'workspace/.app-instance.json',server.launch_key)
+    except OSError:
+        server.launch_key=None
+        print('Workbench is running, but automatic window reuse is unavailable.',file=sys.stderr)
+
+def launcher_proof(key,challenge,root,port,mode):
+    message=f'{challenge}:{port}:{mode}:{Path(root).resolve()}'.encode()
+    return hmac.digest(key.encode(),message,'sha256').hex()
+
+def same_server(root,port,mode):
+    # Use loopback directly, without proxy or redirects. Read the marker after the
+    # response so another launcher can finish startup while we wait on the socket.
+    challenge=secrets.token_hex(16)
+    conn=HTTPConnection('127.0.0.1',port,timeout=2)
+    try:
+        conn.request('GET','/api/edition',headers={'X-Workbench-Probe':challenge})
+        with conn.getresponse() as response:
+            if response.status!=200:return False
+            body=json.loads(response.read(1024))
+        key=read_json(root/'workspace/.app-instance.json')
+        return (isinstance(key,str) and bool(re.fullmatch('[0-9a-f]{64}',key))
+                and isinstance(body,dict) and body.get('launch_proof')==launcher_proof(key,challenge,root,port,mode))
+    except (OSError,HTTPException,ValueError):
+        return False
+    finally:
+        conn.close()
+
 class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
     def metrics_folder(self):
         store=self.selected_store()
@@ -530,8 +565,13 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
                 result['metrics']=own_profile_metrics(snapshot)
             return self.send(200,result)
         if route=='/api/edition':
-            return self.send(200,self.edition() if self.selected_store().mode=='personal' else
-                             workbench_edition.public({}))
+            edition=self.edition() if self.selected_store().mode=='personal' else workbench_edition.public({})
+            challenge=self.headers.get('X-Workbench-Probe','')
+            key=getattr(self.server,'launch_key',None)
+            if key and re.fullmatch('[0-9a-f]{32}',challenge):
+                store=self.server.store
+                edition['launch_proof']=launcher_proof(key,challenge,store.root,port,store.mode)
+            return self.send(200,edition)
         manager_settings=(route=='/' and self.selected_store().mode=='personal' and
                           self.edition()['edition']=='manager' and query.get('settings')==['1'])
         if route=='/' and self.selected_store().mode=='personal' and self.edition()['edition']=='manager' and not manager_settings:
@@ -1009,11 +1049,22 @@ def main():
     if args.command=='record-orientation':print(json.dumps(store.record_orientation(read_json(Path(args.receipt)))));return
     if args.command=='record-schedule':print(json.dumps(store.record_schedule(read_json(Path(args.receipt)))));return
     if args.command=='import':print(json.dumps(store.import_packet(read_json(Path(args.packet)))));return
-    server=ThreadingHTTPServer(('127.0.0.1',getattr(args,'port',8781)),Handler);server.store=store
-    url=f'http://127.0.0.1:{server.server_address[1]}' ;print('Workbench '+url,flush=True)
-    if getattr(args,'open',False):webbrowser.open(url+'/?mode='+store.mode)
+    port=getattr(args,'port',8781)
+    try:
+        server=ThreadingHTTPServer(('127.0.0.1',port),Handler)
+    except OSError as error:
+        if error.errno!=errno.EADDRINUSE or not getattr(args,'open',False):raise
+        if not same_server(ROOT,port,store.mode):
+            raise SystemExit(f'Port {port} is in use. Check the running Workbench folder and mode or choose another --port.')
+        webbrowser.open(f'http://127.0.0.1:{port}/?mode={store.mode}')
+        return
+    server.store=store
+    url=f'http://127.0.0.1:{server.server_port}'
     try:
         with runtime_lock.exclusive(ROOT/'workspace/.app-runtime.lock'):
+            publish_launcher(server)
+            print('Workbench '+url,flush=True)
+            if getattr(args,'open',False):webbrowser.open(url+'/?mode='+store.mode)
             if store.mode=='personal':
                 import local_checks
                 from manager_hourly import start as start_manager_hourly
