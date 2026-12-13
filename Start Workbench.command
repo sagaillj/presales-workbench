@@ -2,15 +2,14 @@
 cd -- "$(dirname -- "$0")" || exit 1
 if command -v python3 >/dev/null 2>&1; then
   if [ -f desktop/main.cjs ] && [ "${1:-}" != "--browser" ]; then
-    if [ -x desktop/node_modules/.bin/electron ] && [ -f desktop/node_modules/electron/path.txt ]; then
-      exec desktop/node_modules/.bin/electron desktop
+    if [ ! -x desktop/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron ] &&
+       command -v npm >/dev/null 2>&1; then
+      npm ci --prefix desktop && desktop/node_modules/.bin/install-electron
     fi
-    if command -v npm >/dev/null 2>&1; then
-      if npm ci --prefix desktop && desktop/node_modules/.bin/install-electron; then
-        exec desktop/node_modules/.bin/electron desktop
-      fi
+    if [ -f desktop/launch-macos.sh ] && /bin/sh desktop/launch-macos.sh; then
+      exit 0
     fi
-    echo "Workbench Desktop needs Node.js and Electron. Opening the browser version."
+    echo "Workbench Desktop couldn't start. Opening Workbench in your browser."
   fi
   exec python3 workbench.py serve --open
 fi

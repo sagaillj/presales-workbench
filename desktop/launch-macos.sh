@@ -1,0 +1,54 @@
+#!/bin/sh
+set -eu
+cd -- "$(dirname -- "$0")"
+desktop="$(pwd -P)"
+runtime="$desktop/node_modules/electron/dist/Electron.app"
+cache="$desktop/node_modules/.workbench"
+bundle="$cache/Workbench.app"
+executable="$bundle/Contents/MacOS/Workbench"
+fingerprint="$(shasum launch-macos.sh Workbench.icns package-lock.json | shasum | cut -d ' ' -f 1)"
+
+if [ ! -x "$runtime/Contents/MacOS/Electron" ]; then
+  echo "Workbench Desktop needs the app-local Electron runtime." >&2
+  exit 1
+fi
+
+if [ ! -x "$executable" ] || [ "$(cat "$cache/stamp" 2>/dev/null || true)" != "$fingerprint" ]; then
+  mkdir -p "$cache"
+  staging="$(mktemp -d "$cache/build.XXXXXXXX")"
+  trap 'rm -rf -- "$staging"' EXIT
+  candidate="$staging/Workbench.app"
+  /usr/bin/ditto "$runtime" "$candidate"
+  contents="$candidate/Contents"
+  /bin/mv "$contents/MacOS/Electron" "$contents/MacOS/Workbench"
+  /bin/cp Workbench.icns "$contents/Resources/Workbench.icns"
+  /usr/libexec/PlistBuddy -c 'Set :CFBundleName Workbench' \
+    -c 'Set :CFBundleDisplayName Workbench' -c 'Set :CFBundleExecutable Workbench' \
+    -c 'Set :CFBundleIdentifier com.presales-workbench.desktop' \
+    -c 'Set :CFBundleIconFile Workbench.icns' "$contents/Info.plist"
+
+  # The bundle starts the maintained desktop entry point even when opened from Finder.
+  app_dir="$contents/Resources/app"
+  mkdir "$app_dir"
+  printf '%s\n' '{"name":"workbench","productName":"Workbench","main":"main.cjs"}' > "$app_dir/package.json"
+  printf '%s\n' "require(require('node:path').resolve(__dirname, '../../../../../../main.cjs'));" > "$app_dir/main.cjs"
+
+  /usr/bin/codesign --force --sign - "$candidate"
+  /usr/bin/codesign --verify "$candidate"
+  if [ -d "$bundle" ]; then
+    /bin/mv "$bundle" "$staging/previous.app"
+  fi
+  if ! /bin/mv "$candidate" "$bundle"; then
+    if [ -d "$staging/previous.app" ]; then
+      /bin/mv "$staging/previous.app" "$bundle"
+    fi
+    exit 1
+  fi
+  printf '%s\n' "$fingerprint" > "$cache/stamp"
+fi
+
+if [ "${1:-}" = "--prepare-bundle" ]; then
+  printf '%s\n' "$bundle"
+  exit 0
+fi
+exec "$executable" "$@"

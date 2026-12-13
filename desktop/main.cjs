@@ -223,7 +223,7 @@ else {
     if (luther) {
       await openStandaloneLuther().catch(error => dialog.showErrorBox('Luther', error.message));
     }
-  }).catch(error => {dialog.showErrorBox('Workbench', error.message);app.quit();});
+  }).catch(error => {dialog.showErrorBox('Workbench', error.message);app.exit(1);});
   app.on('activate', () => {
     if (chat) void focusWindow().catch(error => dialog.showErrorBox('Workbench', error.message));
   });

@@ -1,7 +1,7 @@
 {
-  "version": "0.17.5",
-  "built_at": "2026-12-13T02:07:59.027227+00:00",
-  "input_fingerprint": "5c1a59adca5c05f8fdbbb62e2be95aaab07495e015163812b07f19978e1cb240",
+  "version": "0.17.6",
+  "built_at": "2026-12-13T17:10:27.822201+00:00",
+  "input_fingerprint": "8b9c53b46de0a4d41e40cf7acb40270f72f3533c79e18602006c4cd894bc2261",
   "source_files": {
     ".agents/skills/presales-daily-closeout/SKILL.md": "b95b19429da1f8d69d7cb6e1b66f493e372d665d8afe284cb1eee2e7d4171af9",
     ".agents/skills/presales-demo-prep/SKILL.md": "3a5a241749a451e79554f388054cd98f8aac39c0def75810d1ecbe5162281fd3",
@@ -16,12 +16,12 @@
     ".gitignore": "29d82fec85473480dafa128f4a0f2a431eb6e5b0d8c46fda9c4f04f6697f2c8b",
     "AGENTS.md": "11620d6015008eb530745bf059d4e96753eb59fc6de884bb56fec79942100398",
     "CLAUDE.md": "123e9c4df18ddf4224bbb7d692e6064cf524317bf3bd799970e9768222d463d7",
-    "README.md": "c26e83e85fe8876fe6033b4ea39124dd130270f5c8ce7adec892bcb669d352d8",
+    "README.md": "e56be37decf6696362e1d64c54507cc086905f1663ed28ee2fbceb81b3b4f03b",
     "SETUP-PROMPT.txt": "0d6692043fb448e74b5ede40da50b3b8af4027ea2c9c35fab2dc66c1032ffb7d",
     "START-HERE.html": "3b3bef48ab86c0fe15c44d318da2c86c8f8f249306bad8b555b0aae990a9f8b6",
     "START-HERE.txt": "112a518e050083bdb10a3c1c7ad21a20592f1027514eccfc8c5728f76d2a4aa9",
     "Start Workbench.cmd": "e248a99d6ece27e5b620b5e621044e469cb00fc2d7c16d60574bc98aa846b71f",
-    "Start Workbench.command": "327b3c2c53b149b01fcfc4c6af5674c2d3b56cfe3e4c78e7021c2a87ca8e0678",
+    "Start Workbench.command": "0fff7523dcaf412334c928c5f2b12541fa972d5ea81f35d4c0b6a3732edbb3e0",
     "USAGE-TERMS.md": "310b56d8482d99e35339f2b57ebeb4cd1e6f99bd5d08ba18ef0022fb17bfcd0a",
     "app/THIRD-PARTY-NOTICES.txt": "f37ba8bc54eab113b3c3b6ab57a339f42d0c8f0edf5039de5f7e9f7a082806d2",
     "app/WorkbenchSlackDraft.swift": "e130a83ad1b004447d6224e83fbbd146ee0f5ef933b200909835b9a54d8fb8f6",
@@ -215,12 +215,14 @@
     "automations/daytime-check.md": "3cda3fd3a658eea808e59eea3227b98338838d34d040fe7bf92488bb83b277aa",
     "automations/do-for-me.md": "1d47cb6240de47e960424f6bd0f7f8e91457cc83adf02bce2eb769dde7c9a7a9",
     "automations/weekly-qci.md": "b719e6bbafdb6083ea3646e497824f9331921734e3dc80656a63da060490280a",
+    "desktop/Workbench.icns": "d694d65ed2ece0d75288cd9ba21322390a1f3d2e7c002449a6777f7b5a091790",
     "desktop/ask.css": "08db233e50cb1933c07087163a85f25d665a05fb4b948edaea7caf4b9ef5b290",
     "desktop/chat.cjs": "052c6d438621ef071dca1ff396fb6ab632affd38504d05ceb57f5d8793b50d64",
     "desktop/claude.cjs": "a1e6644ecd11c2918d142564e83f515bad08e549cb869cf9909f625104639b17",
     "desktop/codex.cjs": "f7dda67a0261df4f9017fcf21027158e8cad7b124863c9f65934b64d010ee1be",
     "desktop/evidence.cjs": "b64d2c482563b02861d683cc8ad9941d0ed6231a8ed203ab2980cb19f06e71f1",
-    "desktop/main.cjs": "3acb46af688f4f2c377b09b64ca9c6049dc0cedcd2358c7a1e2ecb0e967e83d0",
+    "desktop/launch-macos.sh": "07db422b51a5eef22bcc92160710dbc376910e4c5cf556a24b9cadb5e0d16a82",
+    "desktop/main.cjs": "275523610d0e9c25cdc1b4151af64c9b83a132ac6df8495de398f910775aa972",
     "desktop/package-lock.json": "10a1b7b3c2ed1bd0f6156b9d3785f023230ea72a9d65e693ab7c6dc1661272d8",
     "desktop/package.json": "b796dc9698d44e358563cdcc901a6ee0aa9faca62ea91e9ebaf18120e9d1f5d6",
     "desktop/preload.cjs": "cddc20f6760ee24f0c5a5262b4a1e6e1bf5df26f2fc133ac27f2d83ac97da080",
@@ -393,14 +395,15 @@
     "scripts/workbench-hourly-week.py": "d7e0479026a756a2794cd59b7bf58aa23fd54c45ee0d5c72532abec0b99b3768",
     "scripts/workbench-recovery.py": "4cdd90d2380fd55bb25c0e422e17b15c503c97bce2b870b3d20b9060571ba5a8",
     "scripts/workbench_ops.py": "a533f18faa3b6f7784a3e6bda7e66761fc2ec99a18043afb497231b91ab396ea",
-    "workbench.py": "63a8856a3c9b51aded609da1a766209de65f9d0fdf7e865e1d372137fafbb596"
+    "workbench.py": "63a8856a3c9b51aded609da1a766209de65f9d0fdf7e865e1d372137fafbb596",
+    "@release-builder": "107fa63511c4ae1ae0fd9abe961c419af27859d99d8fcd7ec67c9ce4340169af",
+    "@shared-ui-review": "f7e970f9c6c4d0ec18e06a1e28e9f37838ffd38f48ae9055837be9271a1b2ee3"
   },
   "checks": "passed",
-  "scope": "Portable stable release. Offline tests and synthetic decision evaluation. Private intake tests unavailable.",
   "transport": "No accounts, credentials, personal source data, write grants or active schedules bundled.",
   "privacy": {
-    "files_checked": 395,
-    "scope": "Bundle paths checked against the Git index. Added source and documentation lines scanned with Gitleaks.",
+    "files_checked": 397,
+    "personalization_terms": 98,
     "scan_hits": 0
   }
 }

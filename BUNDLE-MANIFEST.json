@@ -1,5 +1,5 @@
 {
-  "release": "0.17.5",
+  "release": "0.17.6",
   "files": {
     ".agents/skills/presales-daily-closeout/SKILL.md": {
       "sha256": "b95b19429da1f8d69d7cb6e1b66f493e372d665d8afe284cb1eee2e7d4171af9",
@@ -54,16 +54,16 @@
       "bytes": 1070
     },
     "PACKAGE-REPORT.json": {
-      "sha256": "52caaa5bffcb7d5d498e4af0904011b4c8e8832eaedc17eea53f9bcebb2aa2a2",
-      "bytes": 40189
+      "sha256": "aeb263ad31343ee4a9a4117b26c18a183ab06d29ffe2d5e9d99aad5cb0726f3b",
+      "bytes": 40362
     },
     "README.md": {
-      "sha256": "c26e83e85fe8876fe6033b4ea39124dd130270f5c8ce7adec892bcb669d352d8",
-      "bytes": 10182
+      "sha256": "e56be37decf6696362e1d64c54507cc086905f1663ed28ee2fbceb81b3b4f03b",
+      "bytes": 10243
     },
     "RELEASE-NOTES.md": {
-      "sha256": "b60dad24524b01a86567a9a0afae24f4dabb883d90e481db9a91ed933ce1f877",
-      "bytes": 5405
+      "sha256": "f1b47ad185977155f32a758ff34137700197061134904195a16deee0addbd6ad",
+      "bytes": 448
     },
     "SETUP-PROMPT.txt": {
       "sha256": "0d6692043fb448e74b5ede40da50b3b8af4027ea2c9c35fab2dc66c1032ffb7d",
@@ -82,15 +82,15 @@
       "bytes": 78
     },
     "Start Workbench.command": {
-      "sha256": "327b3c2c53b149b01fcfc4c6af5674c2d3b56cfe3e4c78e7021c2a87ca8e0678",
-      "bytes": 774
+      "sha256": "0fff7523dcaf412334c928c5f2b12541fa972d5ea81f35d4c0b6a3732edbb3e0",
+      "bytes": 719
     },
     "USAGE-TERMS.md": {
       "sha256": "310b56d8482d99e35339f2b57ebeb4cd1e6f99bd5d08ba18ef0022fb17bfcd0a",
       "bytes": 8747
     },
     "VERSION": {
-      "sha256": "c023a1fcb3128ceec3c14ea262c66aabd075b94b2424a5c14bef8bc90c69e8f3",
+      "sha256": "3d4577b652bdb655f29a98530c52d2ff7d5c5d799e17d06602c4be73ebdaabb9",
       "bytes": 7
     },
     "app/THIRD-PARTY-NOTICES.txt": {
@@ -861,6 +861,10 @@
       "sha256": "b719e6bbafdb6083ea3646e497824f9331921734e3dc80656a63da060490280a",
       "bytes": 2296
     },
+    "desktop/Workbench.icns": {
+      "sha256": "d694d65ed2ece0d75288cd9ba21322390a1f3d2e7c002449a6777f7b5a091790",
+      "bytes": 204293
+    },
     "desktop/ask.css": {
       "sha256": "08db233e50cb1933c07087163a85f25d665a05fb4b948edaea7caf4b9ef5b290",
       "bytes": 4253
@@ -881,9 +885,13 @@
       "sha256": "b64d2c482563b02861d683cc8ad9941d0ed6231a8ed203ab2980cb19f06e71f1",
       "bytes": 8276
     },
+    "desktop/launch-macos.sh": {
+      "sha256": "07db422b51a5eef22bcc92160710dbc376910e4c5cf556a24b9cadb5e0d16a82",
+      "bytes": 2061
+    },
     "desktop/main.cjs": {
-      "sha256": "3acb46af688f4f2c377b09b64ca9c6049dc0cedcd2358c7a1e2ecb0e967e83d0",
-      "bytes": 11241
+      "sha256": "275523610d0e9c25cdc1b4151af64c9b83a132ac6df8495de398f910775aa972",
+      "bytes": 11242
     },
     "desktop/package-lock.json": {
       "sha256": "10a1b7b3c2ed1bd0f6156b9d3785f023230ea72a9d65e693ab7c6dc1661272d8",
