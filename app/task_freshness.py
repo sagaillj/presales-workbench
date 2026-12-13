@@ -46,19 +46,29 @@ def record(folder, rows, now=None):
     return staged
 
 
+def as_object(value):
+    # Older packets may have persisted null history entries. Ignore them on
+    # read without rewriting the source record or treating it as verification.
+    return value if isinstance(value, dict) else {}
+
+
 def project(folder, state, now=None):
-    from hourly_calendar_cards import FILE as OCCURRENCES, retirement_reason
+    from hourly_calendar_cards import FILE as OCCURRENCES, retirement_reason, project_schedule
     now = now or datetime.now(timezone.utc)
     plan = state['morning_plan']
-    saved = read(Path(folder) / FILE, {'items': {}})['items']
-    history = state.get('task_history', {}).get('items', {})
-    occurrences = read(Path(folder) / OCCURRENCES, {})
+    saved = as_object(as_object(read(Path(folder) / FILE, {})).get('items'))
+    history = as_object(as_object(state.get('task_history')).get('items'))
+    occurrences = as_object(read(Path(folder) / OCCURRENCES, {}))
+    project_schedule(state.get('snapshot'), occurrences, now)
     due = []
     retired = set()
     for lane in ('priorities', 'internal'):
         current = []
         for item in plan.get(lane, []):
-            ident = item.get('task_id') or item['id']
+            ident = (item.get('task_id') or item.get('id')) if isinstance(item, dict) else None
+            if not isinstance(ident, str) or not ident.strip():
+                # Keep damaged legacy records on disk, never treat them as actionable.
+                continue
             progress = state.get('progress', {}).get('tasks', {}).get(ident, {})
             if any(progress.get(key) for key in ('done', 'archived', 'deleted')):
                 current.append(item)
@@ -68,14 +78,14 @@ def project(folder, state, now=None):
                 retired.add(ident)
                 plan.setdefault('not_on_today', []).append({**item, 'task_id': ident, 'filter_reason': reason})
                 continue
-            review = saved.get(ident, {})
+            review = as_object(saved.get(ident))
             if review.get('decision') == 'obsolete':
                 retired.add(ident)
                 plan.setdefault('not_on_today', []).append(
                     {**item, 'task_id': ident, 'filter_reason': review['reason'], 'freshness_source': review['source']})
                 continue
             current.append(item)
-            created = stamp(item.get('created_at')) or stamp(item.get('added_at')) or stamp(history.get(ident, {}).get('added_at'))
+            created = stamp(item.get('created_at')) or stamp(item.get('added_at')) or stamp(as_object(history.get(ident)).get('added_at'))
             # A source outage does not reset the last successful recheck.
             checked = stamp(review.get('checked_at')) if review.get('decision') == 'current' else None
             baseline = max(filter(None, (created, checked)), default=None)
@@ -85,5 +95,5 @@ def project(folder, state, now=None):
         plan[lane] = current
     for lane in ('deal_work', 'first_touchpoints'):
         if lane in plan:
-            plan[lane] = [item for item in plan[lane] if (item.get('task_id') or item.get('id')) not in retired]
+            plan[lane] = [item for item in plan[lane] if isinstance(item, dict) and (item.get('task_id') or item.get('id')) not in retired]
     state['task_rechecks_due'] = due

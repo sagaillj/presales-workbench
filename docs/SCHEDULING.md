@@ -66,6 +66,86 @@ their history and any independent follow-through. Refresh overdue availability
 on open booking cards with a bounded batched free/busy read. Connector errors
 never become available slots. A calendar refresh makes no booking or model turn.
 
+## Quiet local polling for either edition
+
+This is an optional alternative to native daytime jobs. Keep the native main
+review. Do not add a second scheduler. New installs still default to daytime
+checks off. Preserve any existing job and preference. A recorded native light
+job, including one in history, prevents this switch. Never discard its receipt
+to get around that check. Leave those installations on the native path.
+
+1. Verify the current owner, edition, roster if applicable, time zone and
+   source selections. Save the two daytime checkboxes in Routine checks or use
+   the equivalent preference edit. This sets `schedules.light.enabled` and
+   `schedules.light.local_polling`. No source can run from these choices alone.
+2. Use the owner's explicit recurring authorization for this cadence and the
+   selected sources. For a new local consent record add `"local_polling": true`
+   and the exact `recurring_sources` list to the schedule receipt. Keep the real
+   authorization time and the verified daily native job and readback only.
+   Run `python3 workbench.py record-schedule RECEIPT.json` and check
+   `python3 workbench.py doctor`. A daily-only grant cannot activate polling.
+3. Keep the installed app open. Restart it after setup or changing identity,
+   role or roster. The weekday schedule follows the verified time zone. Slack
+   has five-minute slots from 09:00 through 16:55. The other local lanes have
+   one slot per hour from 09:00 through 16:00, with bounded recovery. The first
+   check in the hour includes Slack. No push server or extra notifications.
+   No guarantee of delivery during sleep, a sign-out or an outage.
+4. Check [local receipts](LOCAL-POLLING.md) at closeout. Stage only approved
+   sources. For ICs, new assignment preparation uses read-only local drafts.
+   For managers, the hourly roster and meeting lanes retain their own checks.
+   Hex, deeper research and final verification remain in their approved workflows.
+   Local polling does not authorize posting, sending, booking or editing CRM.
+
+### CRM changes
+
+During authorized daily reconciliation use
+`python3 scripts/crm_changes.py --day YYYY-MM-DD` with the schedule-local date.
+Treat returned activity IDs as leads for exact reads. Check the current owner,
+association, event time, modification time and latest outcome. A scheduled
+snapshot covers only its own window. If missing, partial, truncated or
+unavailable, verify the affected scope through the approved source and leave
+any unresolved gap visible. Always check the final delta and current membership.
+
+The inventory reads associated calls, meetings and notes by modification time,
+overlaps the last complete partition by 15 minutes and widens to at least
+72 hours on the first successful scan per local day. It checks the linked deal
+and retains only changed versions in the private workspace. It cannot prove
+a meeting occurred, restore deleted events, or establish all CRM coverage.
+
+## Manager hourly checks
+
+For a verified manager with a verified roster, check
+`schedule_status.light.runner`. When it is `workbench`, the running app owns
+the opted-in weekday checks from 09:00 through 16:00 in the verified local time
+zone. Record only the native daily job. Any current or previous native light
+job ID keeps the local dispatcher off. Preserve those receipts and verify
+the handoff before switching runners. A cadence edit cannot retire a native job.
+
+When recording the schedule, include the optional `recurring_sources` array
+in the assistant-only receipt to identify the exact selected sources covered
+by the user's ongoing approval. For example, `["email", "slack"]` covers only
+those two sources. Include `calendar` and `meeting_notes` only when approved.
+An empty list authorizes no hourly sources. If omitted on a new grant,
+Workbench uses selected requests dated by `authorized_at` and legacy requests
+without timestamps. Supply the explicit list if the user approved a narrower
+scope or the request was recorded after consent. Retain the original consent
+time. A readback refresh with that same time cannot add scope.
+
+Check `schedule_status.light.sources_pending_approval` and the schedule note
+after changes. A new or reselected source needs current recurring approval.
+A one-time orientation alone cannot extend an earlier grant. Use the actual
+approval, source coverage and matching schedule readback to record the new
+scope. The owner’s automatic capture switches also apply. For local Wispr
+1:1 intake, verify the actual provider and authorized transcript access before
+recording `preferences.call_capture.state` as `verified`. Provider text alone
+leaves intake pending.
+
+Turning off recurring upkeep archives the active local authorization.
+A later request needs a fresh approval after that opt-out. Check native jobs
+separately before reporting that any external job has stopped.
+
+## Daily review model and usage
+
 For a newly authorized Workbench review, set the newest visible stable GPT Sol
 model that supports High reasoning. Use `python3 scripts/workbench-frontier.py`
 to read the signed-in catalog with GPT-6.2 Sol High as the current fallback.

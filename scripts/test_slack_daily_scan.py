@@ -37,6 +37,70 @@ def native_thread(*timestamps):
 
 
 class SlackDailyScanTest(unittest.TestCase):
+    def test_saved_query_resumes_ninth_page_after_process_restart(self):
+        from tempfile import TemporaryDirectory
+        calls = []
+
+        def call(tool, params):
+            if tool.endswith('search_public_and_private'):
+                return search_result()
+            page = int(params.get('cursor','0'))
+            calls.append(page)
+            if page == 8:
+                return native_thread(REPLY)
+            packet = native_thread(*(f'1796999998.{page*100+j:06d}' for j in range(1,101)))
+            packet['slack_data'].update(has_more=True,response_metadata={'next_cursor':str(page+1)})
+            return packet
+
+        with TemporaryDirectory() as temp:
+            first = scan(call, OWNER, START, START+10, [], [(CHANNEL,ROOT)],checkpoint=temp)
+            self.assertEqual(first['threads'][0]['state'],'continuation')
+            second = scan(call, OWNER, START, START+10, [], [(CHANNEL,ROOT)],checkpoint=temp)
+            self.assertEqual(calls,list(range(9)))
+            self.assertEqual(second['threads'][0]['state'],'terminal')
+            self.assertEqual(len(second['messages']),801)
+            self.assertEqual(second['messages'][-1]['ts'],REPLY)
+
+    def test_conflicting_native_versions_preserve_both_and_block_clearance(self):
+        def call(tool,params):
+            if tool.endswith('search_public_and_private'):
+                return search_result((REPLY,ROOT))
+            packet = native_thread(ROOT,REPLY,REPLY)
+            packet['slack_data']['messages'][-1].update(user='U99',text='')
+            return packet
+        data = scan(call,OWNER,START,START+10,[])
+        self.assertEqual(data['threads'][0]['state'],'evidence_conflict')
+        self.assertEqual(data['messages'][-1]['text'],'Full message body')
+        self.assertGreaterEqual(len(data['messages'][-1]['conflicting_observations']),2)
+        self.assertIn(f'{CHANNEL}:{REPLY}',data['evidence_pending'])
+
+    def test_conflicting_empty_history_cannot_overwrite_visible_text(self):
+        def call(tool,params):
+            if tool.endswith('search_public_and_private'):
+                return search_result((REPLY,None)) if 'to:' in params.get('filters','') else search_result()
+            return {'owner_id':OWNER,'messages':f'Channel: #stage ({CHANNEL})\n\n=== Message from Alex (U99) ===\nMessage TS: {REPLY}\nText:\n',
+                    'pagination_info':'There are no more messages available.'}
+        data = scan(call,OWNER,START,START+10,[CHANNEL])
+        self.assertEqual(data['messages'][0]['text'],'Visible text')
+        self.assertTrue(data['messages'][0]['index_conflict'])
+        self.assertTrue(data['deal_channel_histories'][0]['evidence_pending'])
+
+    def test_hourly_wrong_map_and_contradictory_pagination_remain_open(self):
+        from datetime import datetime,timezone
+        import slack_fast
+        class Client:
+            def call(self,method,params,**kwargs):
+                if 'in:' in params['arguments'].get('filters',''):
+                    return {'structuredContent':search_result((REPLY,None))}
+                data = search_result()
+                data['pagination_info'] = 'End of results. Continue with cursor `more`.'
+                return {'structuredContent':data}
+        start,end=(datetime.fromtimestamp(START+i,timezone.utc) for i in (0,10))
+        rows, coverage = slack_fast.discover(Client(),'fixture',OWNER,start,end,deal_channels=['COTHER'])
+        self.assertEqual(rows,[])
+        self.assertEqual(coverage['mapped_deal_channels'],'wrong_scope')
+        self.assertNotIn('checked',coverage.values())
+
     def test_cap_splits_and_keeps_boundary_once(self):
         mid = '1797000005.000000'
 

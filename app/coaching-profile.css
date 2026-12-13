@@ -50,7 +50,7 @@
  flex:none;display:flex;align-items:center;justify-content:flex-end;gap:4px;margin:0;padding:4px;
  border:1px solid #c4dcc13d;border-radius:10px;background:#0a1914d9
 }
-.workspace-profile-banner .workspace-profile-nav :is(button,a){margin:0;padding:7px 9px;border:1px solid transparent;border-radius:7px;color:#e0ebe0;white-space:nowrap;font:600 12px/1.35 var(--ui-font,system-ui);text-decoration:none}
+.workspace-profile-banner .workspace-profile-nav :is(button,a){background:transparent;margin:0;padding:7px 9px;border:1px solid transparent;border-radius:7px;color:#e0ebe0;white-space:nowrap;font:600 12px/1.35 var(--ui-font,system-ui);text-decoration:none}
 .workspace-profile-banner .workspace-profile-nav :is(button,a)[aria-pressed=true]{background:#e2eddf;color:#163227;border-color:transparent}
 .workspace-profile-banner .workspace-profile-nav :is(button,a):focus-visible{outline-color:#bde2b7}
 .workspace-profile-banner .workspace-profile-nav{flex-wrap:wrap;max-width:100%}

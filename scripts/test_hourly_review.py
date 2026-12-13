@@ -83,7 +83,9 @@ class WorkbenchHourlyTest(unittest.TestCase):
             save(path, {'run_id': 'older-run'})
             self.assertEqual(worker.run('exact-run', self.friday, self.friday)['state'], 'partial')
             save(path, {'run_id': 'exact-run'})
-            self.assertEqual(worker.run('exact-run', self.friday, self.friday)['state'], 'processed')
+            # Even a matching run ID cannot substitute for a current attempt,
+            # exact candidate dispositions, authorized scope and verified readback.
+            self.assertEqual(worker.run('exact-run', self.friday, self.friday)['state'], 'partial')
 
 
 if __name__ == '__main__':

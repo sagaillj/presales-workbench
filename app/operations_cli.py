@@ -99,12 +99,15 @@ def main(default_folder, suite_path, maintainer=False):
                 observation='unavailable'
             finally:
                 if args.command=='daily-finish':
-                    result=codex_usage.daily_finish(args.folder,args.run,root,state=args.state)
+                    terminal = args.state
+                    if terminal == 'completed' and review_budget.unresolved(args.folder, args.run):
+                        terminal = 'partial'
+                    result=codex_usage.daily_finish(args.folder,args.run,root,state=terminal)
             result={**result,'usage_observation_state':observation}
             if args.command=='daily-finish':
                 try:
                     if review_budget.latest(args.folder) is not None:
-                        terminal=args.state if args.state in review_budget.STATES else 'partial'
+                        terminal=result.get('state') if result.get('state') in review_budget.STATES else 'partial'
                         result['trace']=review_budget.receipt(args.folder,'close',args.run,state=terminal)['state']
                 except (OSError, sqlite3.Error, ValueError):
                     result['trace']='unavailable'

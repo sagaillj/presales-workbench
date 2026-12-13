@@ -26,11 +26,33 @@ def database(folder):
       CREATE TABLE IF NOT EXISTS reads (id INTEGER PRIMARY KEY, run TEXT, lane TEXT, route TEXT,
         kind TEXT, started REAL, deadline REAL, finished REAL, state TEXT);
       CREATE INDEX IF NOT EXISTS reads_run_lane ON reads(run, lane);
+      CREATE TABLE IF NOT EXISTS retries (ticket INTEGER PRIMARY KEY, original INTEGER UNIQUE);
     """)
     return db
 
 
-def receipt(folder, action, run, *, lane=None, route=None, kind=None, ticket=None, state=None, now=None):
+def _unresolved(db, run):
+    return bool(db.execute("""SELECT 1 FROM reads WHERE run=? AND (finished IS NULL OR (state != 'completed'
+                AND NOT EXISTS (SELECT 1 FROM retries JOIN reads AS repair ON retries.ticket=repair.id
+                WHERE retries.original=reads.id AND repair.run=reads.run AND repair.state='completed')))
+                LIMIT 1""", (run,)).fetchone())
+
+
+def unresolved(folder, run):
+    """Do not let unrelated successful reads hide an outstanding gap on closeout."""
+    path = Path(folder).resolve() / 'review-trace.sqlite3'
+    if not path.is_file():
+        return False  # Legacy runs have separate reconciliation evidence.
+    try:
+        with closing(sqlite3.connect(path.as_uri()+'?mode=ro', uri=True, timeout=.5)) as db:
+            row = db.execute('SELECT state FROM runs WHERE id=?', (run,)).fetchone()
+            return bool(row and (row[0] not in ('running','completed') or _unresolved(db, run)))
+    except sqlite3.Error:
+        return True
+
+
+def receipt(folder, action, run, *, lane=None, route=None, kind=None, ticket=None, state=None,
+            retry_of=None, now=None):
     if not re.fullmatch(r'[A-Za-z0-9_-]{1,140}', run):
         raise ValueError('Use the saved review run ID')
     at = time.time() if now is None else now
@@ -50,8 +72,17 @@ def receipt(folder, action, run, *, lane=None, route=None, kind=None, ticket=Non
             expires = min(at + READ_LIMIT, cutoff, (at if anchor is None else anchor) + LANE_LIMIT)
             if saved['state'] != 'running' or expires <= at:
                 return {'admitted': False, 'reason': 'deadline_or_terminal', 'deadline_epoch': deadline}
+            if retry_of is not None:
+                valid = db.execute("""SELECT 1 FROM reads WHERE run=? AND id=? AND lane=? AND kind=?
+                  AND finished<=? AND state!='completed' AND NOT EXISTS
+                  (SELECT 1 FROM retries WHERE original=reads.id OR ticket=reads.id)""",
+                  (run, retry_of, lane, kind, at)).fetchone()
+                if not valid:
+                    raise ValueError('Retry one unresolved ticket in the same lane and read type once')
             key = db.execute("INSERT INTO reads VALUES (NULL, ?, ?, ?, ?, ?, ?, NULL, 'running')",
                              (run, lane, route, kind, at, expires)).lastrowid
+            if retry_of is not None:
+                db.execute('INSERT INTO retries VALUES (?,?)', (key, retry_of))
             return {'admitted': True, 'ticket': key, 'timeout_ms': int((expires-at)*1000),
                     'deadline_epoch': expires}
         if action == 'finish':
@@ -67,8 +98,7 @@ def receipt(folder, action, run, *, lane=None, route=None, kind=None, ticket=Non
         if action == 'close' and saved['state'] == 'running':
             if state not in STATES:
                 raise ValueError('Use an observed review outcome')
-            unresolved = db.execute("SELECT 1 FROM reads WHERE run=? AND finished IS NULL LIMIT 1", (run,)).fetchone()
-            if state == 'completed' and (at >= deadline or unresolved):
+            if state == 'completed' and (at >= deadline or _unresolved(db, run)):
                 state = 'partial'
             db.execute("""UPDATE reads
                        SET finished=MIN(deadline, ?),
@@ -79,17 +109,24 @@ def receipt(folder, action, run, *, lane=None, route=None, kind=None, ticket=Non
 
 
 def expired_usage_at(folder, run, started, observed):
-    path = (Path(folder) / 'codex-usage.sqlite3').resolve()
-    if not path.is_file():
+    path = Path(folder).resolve() / 'codex-usage.sqlite3'
+    if path.is_symlink() or not path.is_file():
         return None
     try:
         with closing(sqlite3.connect(path.as_uri()+'?mode=ro', uri=True, timeout=.5)) as db:
             row = db.execute("SELECT finished_at FROM daily_runs WHERE run_id=? AND state='expired'", (run,)).fetchone()
-        if row and row[0]:
-            stamp = datetime.fromisoformat(row[0])
-            if stamp.tzinfo and started <= stamp.timestamp() <= observed:
-                return stamp.timestamp()
-    except (sqlite3.Error, ValueError, TypeError):
+            if row and row[0]:
+                stamp = datetime.fromisoformat(row[0].replace('Z', '+00:00'))
+                if stamp.tzinfo and started <= stamp.timestamp() <= observed:
+                    return stamp.timestamp()
+            # The collector may not have persisted the expiry yet. Use the
+            # same strict cutoff as the daily heartbeat, without mutating usage.
+            row = db.execute("SELECT expires_at FROM daily_runs WHERE run_id=? AND state='active'", (run,)).fetchone()
+            if row and row[0]:
+                stamp = datetime.fromisoformat(row[0].replace('Z', '+00:00'))
+                if stamp.tzinfo and started <= stamp.timestamp() < observed:
+                    return stamp.timestamp()
+    except (sqlite3.Error, ValueError, TypeError, AttributeError, OverflowError, OSError):
         pass  # Unavailable telemetry is not evidence that this trace stopped.
     return None
 
@@ -139,6 +176,7 @@ def main(folder):
     parser.add_argument('--route', choices=ROUTES)
     parser.add_argument('--kind', choices=('search', 'page', 'read', 'reconcile'))
     parser.add_argument('--ticket', type=int)
+    parser.add_argument('--retry-of', type=int)
     parser.add_argument('--state', choices=STATES)
     args = vars(parser.parse_args())
     print(json.dumps(receipt(folder, **args), separators=(',', ':')))

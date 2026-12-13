@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import manager_continuity
 import manager_review
+from manager_policy import team_access
 import contributor_profile
 import workbench_edition
 
@@ -147,10 +148,13 @@ class Leadership:
             roster = read_object(self.preview_roster)
             email = label(roster.get('manager_email')).casefold()
         else:
-            identity = read_object(self.root/'workspace/profile.json').get('identity')
+            profile=read_object(self.root/'workspace/profile.json')
+            identity=profile.get('identity')
             if not isinstance(identity, dict) or identity.get('verified') is not True:
                 return None
             email = label(identity.get('email')).casefold()
+            if profile.get('edition') and workbench_edition.public(profile['edition'],email)['edition']!='manager':
+                return None
             roster = read_object(self.folder/'roster.json')
         if not WORK_ID.fullmatch(email):
             return None
@@ -175,8 +179,16 @@ class Leadership:
                 profile['slack_dm_url'] = f'slack://user?team={workspace}&id={slack_id}'
             if not self.preview_roster and WORK_ID.fullmatch(work_email) and profile.get('profile_url'):
                 profile['work_email'] = work_email
+                if row.get('hubspot_owner_verified') is True and str(row.get('hubspot_owner_id','')).isdigit():
+                    profile['hubspot_owner_id']=str(row['hubspot_owner_id'])
             members.append({'id':member, 'name':label(row['name']), 'role':label(row.get('role')),**profile})
+        emails=[member.get('work_email') for member in members]
+        for member in members:
+            if member.get('work_email')==email or emails.count(member.get('work_email'))>1:
+                member.pop('work_email',None)
+                member.pop('hubspot_owner_id',None)
         return {
+            'slack_workspace_id':workspace if SLACK_WORKSPACE.fullmatch(workspace) else None,
             'email':email, 'name':label(roster.get('manager_name')), 'team':label(roster.get('team')) or 'Direct reports', 'members':members,
             'observed_at':roster['observed_at'], 'source_url':roster['source_url'],
         }
@@ -416,7 +428,7 @@ class Leadership:
         if not scope or member not in {row['id'] for row in scope['members']}:
             return None
         preview=bool(self.preview_roster)
-        packet=manager_continuity.read(self.profile_path(),max_size=contributor_profile.PACKET_LIMIT)
+        packet=contributor_profile.load_profiles(self.profile_path(),scope,member=member)
         reviews=read_object(self.preview_data_path('manager-review.json') if preview else self.folder/'manager-review.json')
         history=manager_review.highlight_history(scope,reviews,member,preview=preview)
         capacity=self.capacity(scope)
@@ -483,8 +495,16 @@ class Leadership:
         except (ValueError,ZoneInfoNotFoundError):
             config['timezone']='America/New_York'
         # Read authorization lives in setup. The packet is evidence, not a grant.
-        if prefs.get('source_reads_enabled') is True:
-            config['public_deal_channels']=manager_continuity.obj(packet.get('public_deal_channels'))
+        policy=team_access(profile,scope)
+        def current():
+            return self.scope()==scope and team_access(read_object(self.root/'workspace/profile.json'),scope)==policy
+        if 'calendar' in policy.get('allowed',[]):
+            config.update(policy=policy, valid_scope=current)
+            hourly=read_object(self.folder/'hourly-team-pipeline.json')
+            if 'crm' in policy['allowed'] and hourly.get('revision')==policy['revision'] and hourly.get('owner_email')==scope['email']:
+                config['inventories']=hourly.get('inventories',{})
+            if manager_continuity.owned(packet,scope,datetime.now(timezone.utc)):
+                config['public_deal_channels']=manager_continuity.obj(packet.get('public_deal_channels'))
             calendar_id=label(prefs.get('shared_calendar_id'))
             if calendar_id:
                 config['absence_reader']=lambda call,start,end: manager_sources.shared_absences(
@@ -492,6 +512,8 @@ class Leadership:
             live = manager_sources.collect(self.root,scope,config,packet,preview=False)
         else:
             live = {}
+        if not current():
+            return manager_continuity.snapshot(None,{},None)
         result = manager_continuity.snapshot(scope,packet,self.folder/'manager-links.json',live=live,
                                          hex_link=self.metrics(scope).get('source_url'),
                                          show_private=True,zone=config['timezone'],calendar_folder=self.folder)
@@ -506,8 +528,12 @@ class Leadership:
         prefs = manager_continuity.obj(read_object(self.root/'workspace/profile.json').get('leadership'))
         zone = label(prefs.get('timezone')) or 'America/New_York'
         ZoneInfo(zone)
-        week = manager_sources.team_week(self.root,scope,prefs,selected,packet,zone)
-        return week
+        access=team_access(read_object(self.root/'workspace/profile.json'),scope)
+        def current():
+            return self.scope()==scope and team_access(read_object(self.root/'workspace/profile.json'),scope)==access
+        week = manager_sources.team_week(self.root,scope,prefs,selected,packet,zone,
+                       valid_scope=current if 'calendar' in access.get('allowed',[]) else None)
+        return week if current() else None
 
     def recap(self):
         scope = self.scope()

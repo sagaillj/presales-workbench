@@ -10,13 +10,15 @@ ARCHIVE='presales-workbench-starter-latest.zip'
 CHECKSUM='presales-workbench-starter-latest.sha256'
 MAX_ZIP=100*1024*1024
 
+class OfficialRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self,req,fp,code,msg,headers,newurl):
+        parsed=urllib.parse.urlsplit(newurl)
+        if parsed.scheme!='https' or parsed.hostname not in {'github.com','release-assets.githubusercontent.com','objects.githubusercontent.com'}:
+            raise ValueError('Unexpected release download redirect')
+        return super().redirect_request(req,fp,code,msg,headers,newurl)
+
+
 def download(url,limit):
-    class OfficialRedirect(urllib.request.HTTPRedirectHandler):
-        def redirect_request(self,req,fp,code,msg,headers,newurl):
-            parsed=urllib.parse.urlsplit(newurl)
-            if parsed.scheme!='https' or parsed.hostname not in {'github.com','release-assets.githubusercontent.com','objects.githubusercontent.com'}:
-                raise ValueError('Unexpected release download redirect')
-            return super().redirect_request(req,fp,code,msg,headers,newurl)
     request=urllib.request.Request(url,headers={'User-Agent':'Workbench-updater'})
     with urllib.request.build_opener(OfficialRedirect()).open(request,timeout=45) as response:data=response.read(limit+1)
     if len(data)>limit:raise ValueError('Release asset exceeds size limit')

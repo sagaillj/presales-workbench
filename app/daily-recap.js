@@ -196,6 +196,13 @@ window.WorkbenchDailyRecap = (() => {
       }
       logs.append(list);contents.append(logs);
     }
+    if(run.historical?.length){
+      const history=element('details',null,'recap-run-logs');
+      history.append(element('summary','Unverified history'));
+      history.append(element('p','These saved descriptions lack matching evidence. They do not count toward results or time saved.'));
+      for(const item of run.historical)history.append(element('p',item.title+' · '+item.detail));
+      contents.append(history);
+    }
     return contents;
   }
   function highlightTray(){

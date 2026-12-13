@@ -120,6 +120,7 @@ def _db(folder, *, read_only=False):
             event_id TEXT PRIMARY KEY,run_id TEXT,thread_id TEXT,prev_at TEXT,at TEXT,
             input_tokens INTEGER,cached_input_tokens INTEGER,output_tokens INTEGER,
             reasoning_output_tokens INTEGER,total_tokens INTEGER,cache_write_input_tokens INTEGER);
+          CREATE INDEX IF NOT EXISTS token_run_time ON daily_tokens(run_id,at);
           CREATE TABLE IF NOT EXISTS daily_native (
             run_id TEXT,field TEXT,value INTEGER,at TEXT,current INTEGER,PRIMARY KEY(run_id,field));
           CREATE TABLE IF NOT EXISTS daily_native_deltas (
@@ -437,15 +438,17 @@ def _daily_token(db, run, event, observed):
     db.execute('UPDATE daily_cursors SET baseline=?,last_token_at=? WHERE run_id=?', (encoded, at.isoformat(), run['run_id']))
 
 
-def _daily_ingest(db, home, run, observed):
-    cursor = db.execute('SELECT * FROM daily_cursors WHERE run_id=?', (run['run_id'],)).fetchone()
+def _daily_ingest(folder, home, run, observed):
+    with _db(folder,read_only=True) as db:
+        cursor = db.execute('SELECT * FROM daily_cursors WHERE run_id=?', (run['run_id'],)).fetchone()
+    gaps,events=set(),[]
     try:
         path = _rollout(home, run['thread_id'])
         stat = path.stat()
         key = hashlib.sha256(f'{stat.st_dev}:{stat.st_ino}'.encode()).hexdigest()
         offset = cursor['cursor']
         if key != cursor['file_key'] or stat.st_size < offset:
-            _gap(db, run['thread_id'], 'daily_rollout_replaced_or_truncated', observed.isoformat())
+            gaps.add('daily_rollout_replaced_or_truncated')
             offset = 0
         ceiling, waiting = min(stat.st_size, offset+MAX_BYTES), False
         with path.open('rb') as handle:
@@ -464,24 +467,37 @@ def _daily_ingest(db, home, run, observed):
                 offset = handle.tell()
                 if oversized:
                     if not non_token:
-                        _gap(db, run['thread_id'], 'daily_oversized_token_or_unknown_line', observed.isoformat())
+                        gaps.add('daily_oversized_token_or_unknown_line')
                     continue
                 if b'"token_count"' not in line or b'"event_msg"' not in line:
                     continue
                 try:
                     event = json.loads(line)
                     if event.get('type') == 'event_msg' and event.get('payload', {}).get('type') == 'token_count' and event['payload'].get('info') is not None:
-                        _daily_token(db, run, event, observed)
+                        events.append({'timestamp':event.get('timestamp'),'payload':{'info':{
+                            'total_token_usage':event['payload']['info'].get('total_token_usage')}}})
                 except (ValueError, UnicodeError, AttributeError):
-                    _gap(db, run['thread_id'], 'daily_invalid_token_json', observed.isoformat())
+                    gaps.add('daily_invalid_token_json')
         pending = max(0, stat.st_size-offset)
         state = 'awaiting_append' if waiting else 'backlog' if pending else 'current'
+    except (OSError, ValueError, sqlite3.Error, LookupError):
+        with _db(folder) as db:
+            _gap(db, run['thread_id'], 'daily_source_unavailable', observed.isoformat())
+        return
+    # Never hold the writer lock during filesystem reads, JSON parsing or app-server RPC.
+    with _db(folder) as db:
+        current=db.execute('SELECT * FROM daily_cursors WHERE run_id=?',(run['run_id'],)).fetchone()
+        latest=db.execute('SELECT * FROM daily_runs WHERE run_id=?',(run['run_id'],)).fetchone()
+        if (not current or tuple(current)!=tuple(cursor) or not latest
+                or latest['thread_id']!=run['thread_id']):
+            return
+        for code in gaps:
+            _gap(db,run['thread_id'],code,observed.isoformat())
+        for event in events:
+            _daily_token(db,latest,event,observed)
         db.execute('''UPDATE daily_cursors SET cursor=?,file_key=?,last_checked_at=?,
           source_size_bytes=?,pending_bytes=?,state=? WHERE run_id=?''',
                    (offset, key, observed.isoformat(), stat.st_size, pending, state, run['run_id']))
-    except (OSError, ValueError, sqlite3.Error, LookupError):
-        _gap(db, run['thread_id'], 'daily_source_unavailable', observed.isoformat())
-        db.execute("UPDATE daily_cursors SET state='unavailable' WHERE run_id=?", (run['run_id'],))
 
 
 def _daily_native(db, run, result, observed):
@@ -502,7 +518,7 @@ def _daily_native(db, run, result, observed):
         db.execute('INSERT OR REPLACE INTO daily_native VALUES (?,?,?,?,1)', (run['run_id'], field, value, observed.isoformat()))
 
 
-def refresh(folder, *, codex_home=None, rpc=None, observed=None):
+def refresh(folder, *, codex_home=None, rpc=None, observed=None, include_summary=True):
     """Only verified daily-run windows are eligible. No window means no source/RPC reads."""
     observed, owned = _clock(observed), None
     stamp = observed.isoformat()
@@ -516,26 +532,38 @@ def refresh(folder, *, codex_home=None, rpc=None, observed=None):
                               (stamp, stamp, (observed-timedelta(minutes=2)).isoformat())).fetchall()
             active = [r for r in runs if r['state']=='active' and observed<=_end(r)]
             last = db.execute("SELECT value FROM meta WHERE key='daily_local_attempt'").fetchone()
-            if runs and (last is None or observed>=_clock(last[0])+timedelta(minutes=1)):
+            ingest = runs and (last is None or observed>=_clock(last[0])+timedelta(minutes=1))
+            if ingest:
                 db.execute("INSERT OR REPLACE INTO meta VALUES ('daily_local_attempt',?)", (stamp,))
-                for run in runs:
-                    _daily_ingest(db, _home(codex_home), run, observed)
             last = db.execute("SELECT value FROM meta WHERE key='daily_native_attempt'").fetchone()
-            if active and (last is None or observed>=_clock(last[0])+timedelta(minutes=5)):
+            inspect = active and (last is None or observed>=_clock(last[0])+timedelta(minutes=5))
+            if inspect:
                 db.execute("INSERT OR REPLACE INTO meta VALUES ('daily_native_attempt',?)", (stamp,))
-                if rpc is None:
-                    owned = StdioRPC(codex_home=codex_home); rpc = owned
-                for run in active[:4]:
-                    try:
-                        _daily_native(db, run, rpc('account/usage/read', {'threadId':run['thread_id']}), observed)
-                    except Exception:
-                        _gap(db, run['thread_id'], 'daily_native_unavailable', stamp)
+        if ingest:
+            for run in runs:
+                _daily_ingest(folder, _home(codex_home), run, observed)
+        if inspect:
+            if rpc is None:
+                owned = StdioRPC(codex_home=codex_home); rpc = owned
+            for run in active[:4]:
+                try:
+                    value=rpc('account/usage/read', {'threadId':run['thread_id']})
+                except Exception:
+                    value=None
+                with _db(folder) as db:
+                    current=db.execute('SELECT * FROM daily_runs WHERE run_id=?',(run['run_id'],)).fetchone()
+                    if not current or current['thread_id']!=run['thread_id'] or _end(current)<observed:
+                        continue
+                    if value is None:
+                        _gap(db,run['thread_id'],'daily_native_unavailable',stamp)
+                    else:
+                        _daily_native(db,current,value,observed)
     except sqlite3.OperationalError:
         return {'state':'writer_active_or_unavailable','scope':'daily_review_runs'}
     finally:
         if owned:
             owned.close()
-    return summary(folder, observed=observed)
+    return summary(folder, observed=observed) if include_summary else None
 
 
 def summary(folder, *, week=None, zone='America/New_York', observed=None):
@@ -546,14 +574,25 @@ def summary(folder, *, week=None, zone='America/New_York', observed=None):
     end = datetime.combine(day+timedelta(days=7), datetime.min.time(), tzinfo=tz).astimezone(timezone.utc)
     with _db(folder, read_only=True) as db:
         exists = db.execute("SELECT 1 FROM sqlite_master WHERE name='daily_runs'").fetchone()
-        runs = [dict(r) for r in db.execute('SELECT * FROM daily_runs')] if exists else []
+        runs = [dict(r) for r in db.execute(
+            'SELECT * FROM daily_runs WHERE start_at<? AND COALESCE(finished_at,expires_at)>=?',
+            (end.isoformat(),start.isoformat()))] if exists else []
         selected = [r for r in runs if _clock(r['start_at'])<end and _end(r)>=start and _clock(r['start_at'])<=observed]
         ids = {r['run_id'] for r in selected}
-        tokens = [dict(r) for r in db.execute('SELECT * FROM daily_tokens')] if exists else []
+        def for_runs(table):
+            rows=[]
+            keys=sorted(ids)
+            for offset in range(0,len(keys),500):
+                group=keys[offset:offset+500]
+                placeholders=','.join('?' for _ in group)
+                rows.extend(dict(r) for r in db.execute(
+                    f'SELECT * FROM {table} WHERE run_id IN ({placeholders})',group))
+            return rows
+        tokens=for_runs('daily_tokens')
         events = [r for r in tokens if r['run_id'] in ids and start<=_clock(r['prev_at'])<=_clock(r['at'])<end and _clock(r['at'])<=observed]
-        native = [dict(r) for r in db.execute('SELECT * FROM daily_native_deltas')] if exists else []
+        native = for_runs('daily_native_deltas')
         deltas = [r for r in native if r['run_id'] in ids and start<=_clock(r['start_at'])<=_clock(r['at'])<end and _clock(r['at'])<=observed]
-        checks = [dict(r) for r in db.execute('SELECT * FROM daily_cursors') if r['run_id'] in ids] if exists else []
+        checks = for_runs('daily_cursors')
         by_id = {r['run_id']:r for r in selected}
         for check in checks:
             check['thread_id'] = by_id[check['run_id']]['thread_id']
@@ -599,7 +638,7 @@ def start_worker(folder, *, codex_home=None, rpc=None):
         def work():
             while not stop.is_set():
                 try:
-                    refresh(folder, codex_home=codex_home, rpc=rpc)
+                    refresh(folder, codex_home=codex_home, rpc=rpc, include_summary=False)
                 except Exception:
                     pass  # No source bodies or raw exception strings are logged.
                 stop.wait(60)

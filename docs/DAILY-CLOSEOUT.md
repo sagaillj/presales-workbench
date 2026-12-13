@@ -1,5 +1,7 @@
 # Daily closeout
 
+For opted-in local CRM checks, use `python3 scripts/crm_changes.py --day YYYY-MM-DD` with the verified local date and [CRM changes](SCHEDULING.md#crm-changes). Check changed IDs first. Preserve the final delta, membership checks and all gaps.
+
 The **Run daily review** button in the Workbench footer starts the current
 review on demand through the signed-in Codex runner, using the existing
 checkpoints and the user's selected sources and permissions. Run immediately
@@ -13,7 +15,7 @@ Use [Daily-review time limits and trace](REVIEW-TIMEOUTS.md) for the current dai
 Follow ONBOARDING.md for the first bounded orientation. Run this recurring workflow only after the current user explicitly approved its read-only scope and upkeep; a profile flag alone is not authorization. Reuse the light-check receipts and checkpoints instead of repeating unchanged source reads. Run only when the relevant workflow is enabled in workspace/profile.json and its required sources are approved. Report skipped or inaccessible sources without silently expanding scope.
 For actual daily-review execution, begin the current-clock daily-start / real-progress daily-heartbeat / finally-style daily-finish contract in CODEX-USAGE.md, preserving one stable actual run ID. Initial onboarding and setup audits do not register daily windows. Record the real terminal state on all exit paths, then usage-send once under the effective accepted terms. A usage-source gap does not stop the approved business review.
 
-Read the private profile and existing workspace first. Use the current user’s identity, ownership, territory, timezone and permissions. Start with a bounded delta plus an overlap from the last successful source check. Do not re-read all historical transcripts when unchanged evidence and checkpoints are reliable.
+Read the private profile and existing workspace first. Use the current user’s identity, ownership, territory, timezone and permissions. Use [local polling](LOCAL-POLLING.md) for pending IDs, exact daily readback and the Gmail cutoff. Continue Gmail from the last proven cutoff with at most a one-second boundary guard. Use bounded overlap and a fresh final delta for Slack and CRM. See [scheduling](SCHEDULING.md) for CRM polling. Do not re-read all historical transcripts when unchanged evidence and checkpoints are reliable.
 
 For every Slack read, follow SLACK-UNREAD-PRESERVATION.md alongside SLACK-READ-PLAN.md. Prefer verified state-preserving search. Opening a conversation or thread requires the original unread-boundary snapshot; restoring this run’s own proven consumption requires this user’s applicable authorization, uninterrupted ownership and exact original-boundary readback. Do not restore after a newer or uncertain human read. app/slack_unread_state.py evaluates saved evidence only; no transport or automatic restore is supplied. Keep unread preservation separate from source coverage and task completion.
 
@@ -170,7 +172,7 @@ Reuse a prior semantic decision only when verified current source, thread, owner
 
 For a verified manager who authorized the leadership source reads, refresh the
 locally scoped next-day 1:1 and team continuity evidence under
-[Leadership](LEADERSHIP-PILOT.md#prepare-for-a-11). Reuse previously verified
+[Leadership](MANAGER-REVIEW.md). Reuse previously verified
 notes and decisions when their sources have not changed.
 
 Verified local progress must remain reviewable when sources are partial. Use the supported partial import/refresh, retain exact coverage and guard failures, and preserve full-closeout/checkpoint requirements. Never hand-edit generated projections or label a partial import complete.
@@ -224,4 +226,7 @@ with the cutoff and verified current `channels` and unresolved `roots` as
 Use the indexed shards, stitched thread evidence and exact per-channel history
 receipts. Continue unresolved histories, older-root replies and attachments
 through the existing approved recovery path. Indexed search leaves exact
-history gaps open. Keep the existing decision, final-delta and save guards.
+history gaps open. Resume incomplete pages with the original output path and
+unchanged scope and bounds. Reconcile conflicted versions, edits, removals and
+late replies on older threads. Check the fresh final delta independently.
+Keep the existing decision and save guards.

@@ -77,28 +77,80 @@ def history_page(data, channel, owner):
             raise ValueError('Channel history missing a timestamp.')
         rows.append({'channel': channel, 'ts': ts[1], 'user': h[1], 'text': quote(block),
                      'root': root[1] if root else ts[1] if replies and int(replies[1]) else None,
-                     'native_body': False})
+                     'native_body': False, 'clipped': not quote(block) or quote(block).endswith(('...', '…'))})
     return rows
 
 
-def pages(fetch, decode, terminal, *, max_pages, params, accept):
-    rows, seen, cursor = [], set(), None
-    for index in range(1, max_pages+1):
+def pages(fetch, decode, terminal, *, max_pages, params, accept, checkpoint=None):
+    """Save only validated pages. A retry resumes this exact query and fixed cutoff."""
+    path = (checkpoint / (sha256(json.dumps(params, sort_keys=True).encode()).hexdigest()+'.json')
+            if checkpoint else None)
+    prior = read(path, {}) if path else {}
+    rows, seen, cursor = prior.get('rows', []), set(prior.get('seen', [])), prior.get('cursor')
+    count = prior.get('pages', 0)
+    if prior.get('terminal'):
+        return rows, 'terminal', count
+    for _ in range(max_pages):
         try:
             data = fetch({**params, **({'cursor': cursor} if cursor else {})})
+            if cursor and data.get('error') in ('invalid_cursor','expired_cursor'):
+                # Preserve the earlier rows as unconfirmed until a fresh traversal agrees.
+                if path and not prior.get('restarted'):
+                    save(path, {'restarted': True, 'previous_rows': rows})
+                return rows, 'expired_cursor', count
             new_rows = decode(data)
             if not all(accept(row) for row in new_rows):
-                return rows, 'wrong_scope', index
-            rows.extend(new_rows)
-            ended, cursor = terminal(data)
+                return rows, 'wrong_scope', count+1
+            ended, next_cursor = terminal(data)
+            if next_cursor and (not isinstance(next_cursor, str) or next_cursor in seen):
+                return rows, 'capped', count+1
         except (OSError, TimeoutError, RuntimeError, ValueError, TypeError, KeyError, AttributeError):
-            return rows, 'unverified', index
+            return rows, 'unverified', count+1
+        count += 1
+        rows.extend(new_rows)
+        if not ended and not next_cursor:
+            return rows, 'capped', count
+        cursor = next_cursor
+        if cursor:
+            seen.add(cursor)
+        if ended and prior.get('previous_rows'):
+            versions = {(r['channel'], r['ts']): r for r in rows}
+            missing = [r for r in prior['previous_rows'] if versions.get((r['channel'], r['ts'])) != r]
+            if missing:
+                return rows+missing, 'restart_conflict', count
+        if path:
+            save(path, {'rows': rows, 'pages': count, 'cursor': cursor, 'seen': sorted(seen),
+                        'terminal': ended, 'restarted': prior.get('restarted',False),
+                        'previous_rows': prior.get('previous_rows',[])})
         if ended:
-            return rows, 'terminal', index
-        if not cursor or cursor in seen:
-            return rows, 'capped', index
-        seen.add(cursor)
-    return rows, 'capped', max_pages
+            return rows, 'terminal', count
+    return rows, 'continuation' if path and cursor else 'capped', count
+
+
+def combine(old, row):
+    """Keep contradictory observations visible and never erase usable text with an empty body."""
+    if not old:
+        return row
+    native = row.get('native_body') is True
+    duplicate = native and old.get('native_body')
+    conflict = (old.get('index_conflict') or row.get('index_conflict') or
+                old.get('user') != row.get('user') or
+                old.get('root') and row.get('root') and old['root'] != row['root'] or
+                old.get('text') != row.get('text') and not (native and old.get('clipped')
+                                                           and row.get('text') and not duplicate) or
+                duplicate and any(old.get(k) != row.get(k) for k in ('files','edited','attachment_context')))
+    result = {**old, **row, 'root': row.get('root') or old.get('root'),
+              'index_conflict': bool(conflict)}
+    if conflict:
+        evidence = list(old.get('conflicting_observations', []))
+        for item in (old,row):
+            observed = {k:item.get(k) for k in ('root','user','text','edited','files','attachment_context','native_body')}
+            if observed not in evidence:
+                evidence.append(observed)
+        result.update(conflicting_observations=evidence, clipped=True)
+        if not row.get('text') and old.get('text'):
+            result.update(text=old['text'], user=old['user'], native_body=old.get('native_body',False))
+    return result
 
 
 def formatted_end(data, phrase):
@@ -106,19 +158,26 @@ def formatted_end(data, phrase):
     if not isinstance(info, str):
         raise ValueError('Unrecognized pagination.')
     cursor = CURSOR.search(info)
-    return info.strip().startswith(phrase) and not cursor, cursor[1] if cursor else None
+    end = info.strip().startswith(phrase)
+    if end and cursor:
+        raise ValueError('Conflicting Slack continuation and terminal markers.')
+    return end, cursor[1] if cursor else None
 
 
-def search_windows(fetch, start, end, query, *, channels=(), max_pages=8, max_depth=12):
+def search_windows(fetch, start, end, query, *, channels=(), max_pages=8, max_depth=12, checkpoint=None, owner=None):
     """Split nonterminal pages only. The inclusive provider bounds overlap by a second."""
+    def decode(data):
+        if owner and data.get('owner_id', owner) != owner:
+            raise ValueError('Search account mismatch.')
+        return search_page(data)
     rows, receipts = {}, []
     allowed = set(channels)
     todo = [(start, end, 0)]
     while todo:
         left, right, depth = todo.pop()
         observed, state, count = pages(
-            fetch, search_page, lambda d: formatted_end(d, 'End of results'),
-            max_pages=max_pages, accept=lambda r: not allowed or r['channel'] in allowed,
+            fetch, decode, lambda d: formatted_end(d, 'End of results'),
+            max_pages=max_pages, checkpoint=checkpoint, accept=lambda r: not allowed or r['channel'] in allowed,
             params={'after': str(left), 'before': str(right), 'limit': 20, 'include_bots': True,
                     'sort': 'timestamp', 'sort_dir': 'asc', 'response_format': 'detailed',
                     'content_types': 'messages', 'include_context': False, **query})
@@ -126,14 +185,7 @@ def search_windows(fetch, start, end, query, *, channels=(), max_pages=8, max_de
             clock = Decimal(row['ts'])
             if left <= clock < right:
                 key = (row['channel'], row['ts'])
-                # Preserve prior thread pointers if a second search surface omits them.
-                old = rows.get(key)
-                if old and (row['user'], row['text'], row['root'] or old['root']) != (old['user'], old['text'], old['root'] or row['root']):
-                    row = {**row, 'index_conflict': True}
-                if old:
-                    row['root'] = row['root'] or old['root']
-                    row['index_conflict'] = bool(row.get('index_conflict') or old.get('index_conflict'))
-                rows[key] = row
+                rows[key] = combine(rows.get(key), row)
         if state == 'capped' and right-left > 1 and depth < max_depth:
             middle = (left+right)//2
             todo.extend(((middle, right, depth+1), (left, middle, depth+1)))
@@ -153,7 +205,10 @@ def exact_thread(data, channel, root, owner):
         if (not MESSAGE_TS.fullmatch(ts) or ts < root or ref != f'slack:{channel}:{root}:{ts}' or
                 (ts != root and item.get('thread_ts') != root)):
             raise ValueError('Thread result contains a foreign message.')
+        if not isinstance(item.get('text'), str) or not isinstance(item.get('user'), str) or not item['user']:
+            raise ValueError('Incomplete thread entry.')
         rows.append({'channel': channel, 'ts': ts, 'root': root, 'user': item['user'],
+                     'clipped': not item['text'].strip(),
                      'text': item['text'], 'edited': item.get('edited'), 'files': item.get('files'),
                      'attachment_context': item.get('attachment_context'), 'native_body': True})
     return rows
@@ -165,9 +220,14 @@ def thread_end(data):
     return packet.get('has_more') is False and not cursor, cursor
 
 
-def scan(call, owner, left, right, channels, roots=(), *, max_pages=8):
+def scan(call, owner, left, right, channels, roots=(), *, max_pages=8, checkpoint=None):
     inventory, discovered, history = {}, [], []
     channels = tuple(sorted(set(channels)))
+    roots = tuple(sorted(set(roots)))
+    if checkpoint:
+        signature = sha256(json.dumps([owner,left,right,channels,roots]).encode()).hexdigest()
+        checkpoint = Path(checkpoint)/signature
+        save(checkpoint/'scope.json',{'owner_id':owner,'start':left,'end':right,'channels':channels,'roots':roots})
     for label, filters, expected in (
         ('direct_and_group_dms', {'channel_types': 'im,mpim'}, ()),
         ('verified_user_tag', {'filters': f'to:<@{owner}>'}, ()),
@@ -176,53 +236,57 @@ def scan(call, owner, left, right, channels, roots=(), *, max_pages=8):
         if label == 'deal_channel_indexed_replies' and not channels:
             continue
         rows, shards = search_windows(lambda args: call('slack_search_public_and_private', args),
-                                     left, right, filters, channels=expected, max_pages=max_pages)
+                                     left, right, filters, channels=expected, max_pages=max_pages,
+                                     checkpoint=checkpoint, owner=owner)
         discovered.append({'lane': label, 'shards': shards})
         for row in rows:
             key = (row['channel'], row['ts'])
-            prior = inventory.get(key, {})
-            if prior:
-                row['root'] = row['root'] or prior['root']
-                if (prior.get('index_conflict') or prior['user'] != row['user'] or
-                        prior['text'] != row['text'] or (prior['root'] and prior['root'] != row['root'])):
-                    row['index_conflict'] = True
-            inventory[key] = row
+            inventory[key] = combine(inventory.get(key),row)
     for channel in channels:
         rows, state, count = pages(lambda args: call('slack_read_channel', args),
                                    lambda d: history_page(d, channel, owner),
                                    lambda d: formatted_end(d, 'There are no more messages available.'),
-                                   max_pages=max_pages, accept=lambda row: row['channel'] == channel,
+                                   max_pages=max_pages, checkpoint=checkpoint, accept=lambda row: row['channel'] == channel,
                                    params={'channel_id': channel, 'oldest': f'{left}.000000',
                                            'latest': f'{right}.000000', 'limit': 100, 'response_format': 'detailed'})
         history.append({'channel': channel, 'state': state, 'pages': count, 'rows': len(rows)})
         for row in rows:
             if left <= Decimal(row['ts']) < right:
                 key = (channel, row['ts'])
-                indexed = inventory.get(key, {})
-                conflict = bool(indexed.get('root') and row['root'] and indexed['root'] != row['root'])
-                inventory[key] = {**indexed, **row, 'root': row['root'] or indexed.get('root'),
-                                  'index_conflict': conflict or bool(indexed.get('index_conflict'))}
+                inventory[key] = combine(inventory.get(key),row)
+                if inventory[key].get('index_conflict') or inventory[key].get('clipped'):
+                    history[-1]['evidence_pending'] = True
     # Hydrate only verified roots, once per channel, across all search partitions.
     all_roots = set(roots) | {(r['channel'], r['root']) for r in inventory.values() if r['root']}
     threads = []
+    if checkpoint:
+        save(checkpoint/'roots.json',{'roots':sorted(all_roots)})
+    by_root = {}
+    for key, item in inventory.items():
+        if item.get('root'):
+            by_root.setdefault((item['channel'],item['root']),set()).add(key)
     for channel, root in sorted(all_roots):
         rows, state, count = pages(lambda args: call('slack_read_thread', args),
                                    lambda d: exact_thread(d, channel, root, owner), thread_end,
-                                   max_pages=max_pages, accept=lambda row: row['channel'] == channel,
+                                   max_pages=max_pages, checkpoint=checkpoint, accept=lambda row: row['channel'] == channel,
                                    params={'channel_id': channel, 'message_ts': root, 'limit': 100,
                                            'latest': f'{right}.000000', 'include_structured_content': True})
         keys = {(channel, r['ts']) for r in rows}
-        expected = {key for key, item in inventory.items() if key[0] == channel and item.get('root') == root}
+        expected = by_root.get((channel,root),set())
         if state == 'terminal' and ((channel, root) not in keys or not expected <= keys):
             state = 'missing_expected_message'
         threads.append({'channel': channel, 'root': root, 'state': state, 'pages': count, 'rows': len(keys)})
         for row in rows:
             if Decimal(row['ts']) < right:
                 key = (channel, row['ts'])
-                source = inventory.get(key, {})
-                disagreement = bool(source.get('root') and source['root'] != root)
-                inventory[key] = {**source, **row, 'index_conflict': disagreement, 'clipped': False}
+                inventory[key] = combine(inventory.get(key),row)
+                if inventory[key].get('index_conflict') or inventory[key].get('clipped'):
+                    threads[-1]['evidence_pending'] = True
+                    if threads[-1]['state'] == 'terminal':
+                        threads[-1]['state'] = 'evidence_conflict'
     return {
+        'evidence_pending': sorted(f"{r['channel']}:{r['ts']}" for r in inventory.values()
+                                   if r.get('index_conflict') or r.get('clipped')),
         'start': left, 'end_exclusive': right, 'owner_id': owner, 'discovery': discovered,
         'deal_channel_histories': history, 'threads': threads,
         'messages': sorted(inventory.values(), key=lambda row: (row['channel'], row['root'] or row['ts'], row['ts'])),
@@ -272,8 +336,9 @@ def main():
     with AppServer(binary, folder) as client:
         thread = client.start_thread(canary=True)
         owner = slack_identity(client, thread, args.email)
-        if not owner:
-            parser.error('The Slack connector account did not match the requested email.')
+        if (not owner or scope.get('owner_id', owner) != owner or
+                str(scope.get('owner_email', args.email)).casefold() != args.email.casefold()):
+            parser.error('The Slack connector account did not match the requested scope.')
 
         def call(tool, inputs):
             nonlocal calls
@@ -285,12 +350,14 @@ def main():
                            'tool': 'slack.'+tool, 'arguments': inputs}, timeout=min(12, remaining)))
 
         result = scan(call, owner, int(start.timestamp()), int(end.timestamp()), channels,
-                      [tuple(r) for r in roots], max_pages=args.max_pages)
+                      [tuple(r) for r in roots], max_pages=args.max_pages,
+                      checkpoint=args.output.with_suffix('.pages'))
     result.update(elapsed_seconds=round(monotonic()-begun, 3), native_calls=calls+1, model_turns=0)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     save(args.output, result)
     print(json.dumps({'elapsed_seconds': result['elapsed_seconds'], 'native_calls': calls+1, 'model_turns': 0,
-                      'messages': len(result['messages']), 'search_pending': sum(
+                      'messages': len(result['messages']), 'evidence_pending':len(result['evidence_pending']),
+                      'search_pending': sum(
                           row['state'] not in ('terminal', 'split') for group in result['discovery'] for row in group['shards']),
                       'channel_histories_pending': sum(h['state'] != 'terminal' for h in result['deal_channel_histories']),
                       'threads_pending': sum(t['state'] != 'terminal' for t in result['threads']),

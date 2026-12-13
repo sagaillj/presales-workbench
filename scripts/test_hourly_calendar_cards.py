@@ -111,3 +111,63 @@ class HourlyCalendarCardsTest(unittest.TestCase):
         result = cards.refresh_bookings(self.folder,Connector(),'fixture',self.owner,self.now,lambda r:r,calendar_verified=True)
         self.assertEqual(result,{'state':'partial','updated':0,'pending':1})
         self.assertEqual(read(self.folder/'internal-introductions.json',{})['items']['open'],row)
+
+    def test_stale_calendar_cannot_retire_newer_prep(self):
+        task={'calendar_event_id':'exact','type':'demo_build','verified_at':self.now.isoformat()}
+        cards.remember(self.folder,[self.event('exact',-2,-1)],self.now-timedelta(minutes=1))
+        observed=read(self.folder/cards.FILE,{})
+        self.assertIsNone(cards.retirement_reason(task,observed,self.now))
+        observed['exact']['revision']=2
+        self.assertIsNone(cards.retirement_reason({**task,'verified_at':None,'calendar_revision':3},observed,self.now))
+
+    def test_imported_state_rotates_failed_event_lookups(self):
+        class Client:
+            ids=[]
+            def call(self,method,params,timeout):
+                self.ids.append(params['arguments']['event_id'])
+                raise TimeoutError()
+        client=Client()
+        save(self.folder/'state.json',{'tasks':[{'id':str(i),'event_id':str(i),'type':'demo_build'} for i in range(6)]})
+        for hour in range(2):
+            cards.reconcile_occurrences(self.folder,client,'fixture',[],self.now+timedelta(hours=hour),lambda r:r)
+        self.assertEqual(len(set(client.ids)),6)
+
+    def test_guest_rotation_and_pagination(self):
+        class Client:
+            batches=[]
+            def call(self,method,params,timeout):
+                args=params['arguments']
+                if 'calendar_ids' in args:
+                    self.batches.append(args['calendar_ids'][1:])
+                    return {'calendars':[{'calendar_id':item,'busy':[]} for item in args['calendar_ids']]}
+                if args.get('next_page_token')=='second':
+                    return {'events':[{'id':'b'}]}
+                return {'events':[{'id':'a'}],'next_page_token':'second'}
+        client=Client()
+        save(self.folder/'internal-introductions.json',{'items':{
+            str(i):{'status':'open','email':f'guest{i}@hubspot.com'} for i in range(10)}})
+        for hour in range(2):
+            cards.refresh_bookings(self.folder,client,'fixture',self.owner,self.now+timedelta(hours=hour),
+                                   lambda row:row,calendar_verified=True,zone='America/Denver')
+        self.assertEqual(len(set(sum(client.batches,[]))),10)
+        page=cards.search_events(client,'fixture',self.now,self.now+timedelta(hours=2),'UTC',lambda row:row)
+        self.assertEqual([event['id'] for event in page['events']],['a','b'])
+
+    def test_missing_audit_helper_disables_hourly_calls_before_connector(self):
+        import hourly_calls
+        result=hourly_calls.inventory(self.folder,None,'fixture',self.owner,self.now,lambda row:row)
+        self.assertEqual(result['state'],'disabled')
+
+    def test_snapshot_only_overlays_a_newer_verified_occurrence(self):
+        old=(self.now-timedelta(hours=1)).isoformat()
+        row={'id':'calendar:x','source_updated':old, 'at':old}
+        active=self.event('x',1,2)
+        cards.remember(self.folder,[active],self.now)
+        observed=read(self.folder/cards.FILE,{})
+        snapshot={'schedule':[row]}
+        cards.project_schedule(snapshot,observed,self.now)
+        self.assertEqual(snapshot['schedule'][0]['at'],active['start'])
+        self.assertEqual(row['at'],old)
+        observed['x']['status']='cancelled'
+        cards.project_schedule(snapshot,observed,self.now)
+        self.assertEqual(snapshot['schedule'],[])

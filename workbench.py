@@ -46,6 +46,8 @@ import career_opportunities
 import demo_preparation
 import adoption_reporting
 from time_savings import savings_summary
+from task_identity import catalog, project_completion, retire
+from state_import import merge, validate_schedule
 if (ROOT/'VERSION').exists():
     product_feedback.VERSION=(ROOT/'VERSION').read_text().strip()
 from card_order import update_order
@@ -53,8 +55,6 @@ from task_archive import apply_archive, archive_state, project_archive, ArchiveC
 ALLOWED_DIRS={'.agents','.claude','app','automations','desktop','docs','examples','scripts'}
 ALLOWED_FILES={'workbench.py','README.md','START-HERE.html','START-HERE.txt','AGENTS.md','CLAUDE.md','profile.example.json','.gitignore','Start Workbench.command','Start Workbench.cmd','Start Leadership Pilot.command','VERSION','RELEASE-NOTES.md','BUNDLE-MANIFEST.json','PACKAGE-REPORT.json','SETUP-PROMPT.txt','USAGE-TERMS.md'}
 STATE_KEYS={'demo_requests','demo_calendar','task_briefs','date','updated_at','queue','tasks','internal_work','calls','changes','notes','roster','sms_brief','communications','coaching','morning_plan','snapshot','metric_insights','workbench_calendar','weekly_suggestions','source_limits','prep_links','product_roadblocks','email_review','intake','task_history'}
-LIST_KEYS={'demo_requests':'id','items':'id','tasks':'id','internal_work':'id','calls':'call_id','changes':'id','notes':'id','roster':'id','priorities':'task_id','deal_work':'task_id','first_touchpoints':'task_id','internal':'id','feedback':'id','evidence':'id','focus':'id','qci_goals':'id','weekly_reviews':'id','schedule':'id','feed':'id','bundles':'id','roadblocks':'id'}
-
 def utcnow():return datetime.now(timezone.utc).isoformat()
 def read_json(path,default=None):return json.loads(path.read_text()) if path.exists() else deepcopy(default)
 def atomic_json(path,value):
@@ -71,23 +71,6 @@ def shift_demo(value,days):
             except ValueError:return m[0]
         return re.sub(r'\b\d{4}-\d{2}-\d{2}\b',change,value)
     return value
-def merge(old,new,key=''):
-    if isinstance(old,dict) and isinstance(new,dict):
-        result=deepcopy(old)
-        for k,v in new.items():result[k]=merge(result.get(k),v,k)
-        return result
-    identity=LIST_KEYS.get(key)
-    if identity and isinstance(old,list) and isinstance(new,list) and all(isinstance(x,dict) and identity in x for x in old+new):
-        result={str(x[identity]):deepcopy(x) for x in old}
-        for x in new:
-            id=str(x[identity]);result[id]=merge(result.get(id,{}),x)
-        return list(result.values())
-    return deepcopy(new)
-def catalog(state):
-    rows=list(state.get('tasks',[]))+list(state.get('internal_work',[]))
-    plan=state.get('morning_plan',{})
-    rows+=list(plan.get('priorities',[]))+list(plan.get('internal',[]))
-    return {str(x.get('task_id') or x.get('id')):dict(x,id=x.get('task_id') or x.get('id')) for x in rows if isinstance(x,dict) and (x.get('task_id') or x.get('id'))}
 def validate_state(state):
     for k in ['tasks','calls','changes','notes','roster','internal_work']:
         if not isinstance(state.get(k),list):raise ValueError(k+' must be a list')
@@ -98,9 +81,7 @@ def validate_state(state):
         if not isinstance(x,dict) or not isinstance(x.get('id'),str) or not x['id']:raise ValueError('Each task needs a stable string id')
     for x in plan['priorities']:
         if not isinstance(x,dict) or not isinstance(x.get('task_id'),str):raise ValueError('Each priority needs task_id')
-    # Dates used by the live viewer must parse; an unknown date should be absent.
-    for x in state.get('snapshot',{}).get('schedule',[]):
-        datetime.fromisoformat(x['at'].replace('Z','+00:00'))
+    validate_schedule(state.get('snapshot',{}).get('schedule',[]))
     return state
 
 class Store:
@@ -118,6 +99,10 @@ class Store:
                 if self.mode=='personal' and email and verified_settings(self.root,self.folder,email) else None)
         self.dfy=Dispatcher(self.folder,delegation_queue,runner)
         self.state_path=self.folder/'state.json';self.progress_path=self.folder/'progress.json'
+        with usage_reporting.edit_lock(self.folder,'.state-import.lock',wait=True):
+            self._initialize_workspace()
+
+    def _initialize_workspace(self):
         if not self.state_path.exists():
             name='demo-state.json' if self.mode=='demo' else 'empty-state.json'
             state=read_json(self.root/'examples'/name)
@@ -157,6 +142,7 @@ class Store:
         with self.lock:
             state=read_json(self.state_path);state['progress']=read_json(self.progress_path)
             state=project_archive(state,state['progress'])
+            project_completion(state)
             state['card_order']=read_json(self.folder/'card-order.json',{'revision':0,'lanes':{}})
             profile=read_json(self.profile_path,self.profile)
             derived=preset_from_verified_profile(profile,catalog_payload(self.root/'workspace/compensation-role-catalog.json'))
@@ -265,6 +251,8 @@ class Store:
         state['profile']=read_json(self.profile_path,self.profile)
         if self.mode == 'personal':
             workbench_intros.project(self.folder,state)
+            import deal_assignment_fast
+            deal_assignment_fast.project(self.folder,state,include_inactive=True)
         return demo_preparation.project_tasks(self.folder,state)
     def sync_review_recovery(self):
         """Ingest only actual saved review receipts. Reads/polls never send or repair."""
@@ -306,12 +294,12 @@ class Store:
         version=receipt.get('version','unknown')
         if not isinstance(version,str) or not (version=='unknown' or re.fullmatch(r'\d{1,8}\.\d{1,8}\.\d{1,8}(?:-(?:alpha|beta|rc|dev)\.\d{1,8})?',version)):
             raise ValueError('Use the actual numeric release version or unknown')
-        if validate_only:return
         fingerprint=hashlib.sha256(json.dumps(receipt,sort_keys=True).encode()).hexdigest()
         pending=self.folder/'review-executions/pending'/f'{fingerprint}.json'
         processed=self.folder/'review-executions/processed'/pending.name
         if any(path.is_symlink() for path in [pending.parent.parent,pending.parent,processed.parent,pending,processed]):
             raise ValueError('Saved review receipts cannot use symlinks')
+        if validate_only:return
         if not pending.exists() and not processed.exists():atomic_json(pending,receipt)
     @operations.instrument('onboarding', 'setup')
     def setup(self,body):
@@ -369,23 +357,23 @@ class Store:
         if bad:raise ValueError('Unsupported import keys: '+', '.join(sorted(bad)))
         if self.mode=='demo':raise ValueError('Use --mode personal to import source-backed work; demo data stays separate')
         remove=packet.get('remove_task_ids',[])
-        if not isinstance(remove,list) or any(not isinstance(x,str) for x in remove):raise ValueError('remove_task_ids must be strings')
-        with self.lock:
+        if not isinstance(remove,list) or any(not isinstance(x,str) or not x.strip() or x.strip()!=x for x in remove):raise ValueError('remove_task_ids must be nonempty strings')
+        fingerprint=hashlib.sha256(json.dumps(packet,sort_keys=True,allow_nan=False).encode()).hexdigest()
+        with self.lock, usage_reporting.edit_lock(self.folder, '.state-import.lock', wait=True):
             if 'review_execution' in packet:self._queue_review_execution(packet['review_execution'],validate_only=True)
             state=read_json(self.state_path);incoming={k:v for k,v in packet.items() if k in STATE_KEYS}
             state=merge(state,incoming)
-            if remove:
-                for obj,key in [(state,'tasks'),(state,'internal_work'),(state['morning_plan'],'priorities'),(state['morning_plan'],'internal'),(state['morning_plan'],'deal_work'),(state['morning_plan'],'first_touchpoints')]:
-                    obj[key]=[x for x in obj.get(key,[]) if (x.get('task_id') or x.get('id')) not in remove]
+            if remove:retire(state,set(remove))
             state['updated_at']=utcnow();validate_state(state)
             atomic_json(self.state_path,state)
-            fingerprint=hashlib.sha256(json.dumps(packet,sort_keys=True).encode()).hexdigest()
             atomic_json(self.folder/'imports'/f'{fingerprint}.json',packet)
             if 'review_execution' in packet:self._queue_review_execution(packet['review_execution'])
             return {'imported':True,'tasks':len(catalog(state)),'fingerprint':fingerprint,'progress_preserved':True,'review_recovery':self.sync_review_recovery()}
-    def progress(self,body):
+    def progress(self,body,*,receipt=False):
+        if receipt and not ('task_id' in body or 'task_ids' in body):
+            raise ValueError('Task receipts require a task update')
         spec=importlib.util.spec_from_file_location('task_progress',self.root/'app/task_progress.py');module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
-        with self.lock:
+        with self.lock, usage_reporting.edit_lock(self.folder,'.progress-edit.lock',wait=True):
             state=read_json(self.state_path);progress=read_json(self.progress_path);now=utcnow()
             if body.get('delegation_run'):
                 if self.mode != 'personal':
@@ -402,19 +390,21 @@ class Store:
                     if progress['tasks'][ident].get('updated_at') == now:
                         progress['tasks'][ident].update(provenance='verified_delegation', handoff_result=result)
             elif 'task_id' in body or 'task_ids' in body:
+                ids=body.get('task_ids',[body.get('task_id')])
                 tasks=catalog(self.project_demo_tasks(project_archive(state,progress),progress));module.apply_task_progress(progress,body,set(tasks),now,tasks)
             elif isinstance(body.get('note'),str) and 0<len(body['note'].strip())<=4000:
                 progress['updates'].append({'id':os.urandom(8).hex(),'kind':body.get('kind','progress'),'context':body.get('context'),'text':body['note'].strip(),'at':now,'provenance':'user_reported_local_note'})
             else:raise ValueError('Invalid progress update')
             progress['revision']=progress.get('revision',0)+1;atomic_json(self.progress_path,progress)
+            if receipt:
+                saved=read_json(self.progress_path)
+                return {'revision':saved['revision'],'tasks':{key:saved['tasks'][key] for key in ids}}
             return progress
     def archive(self,body):
         if not isinstance(body,dict) or set(body)!={'action','task_ids','revision'}:raise ValueError('Choose the exact archive action, items and revision')
-        with self.lock:
+        with self.lock, usage_reporting.edit_lock(self.folder,'.progress-edit.lock',wait=True):
             raw=read_json(self.state_path);progress=read_json(self.progress_path)
             state=self.project_demo_tasks(project_archive(raw,progress),progress);tasks=catalog(state)
-            originals={row['id']:row for row in state.get('tasks',[]) if row.get('id')}
-            tasks={ident:{**originals.get(ident,{}),**task} for ident,task in tasks.items()}
             apply_archive(progress,body,tasks,state.get('task_briefs',{}).get('items',{}),utcnow(),state)
             if body['action']=='archive':
                 for ident in body['task_ids']:
@@ -426,13 +416,13 @@ class Store:
             atomic_json(self.progress_path,progress)
             return archive_state(progress)
     def order(self,body):
-        with self.lock:
+        with self.lock, usage_reporting.edit_lock(self.folder,'.progress-edit.lock',wait=True):
             path=self.folder/'card-order.json';current=read_json(path,{'revision':0,'lanes':{}});state=read_json(self.state_path)
             progress=read_json(self.progress_path);state=self.project_demo_tasks(project_archive(state,progress),progress)
             task_freshness.project(self.folder,state);outreach_groups.project(state)
             result=update_order(current,body,state.get('morning_plan',{}),progress,utcnow());atomic_json(path,result);return result
     def suggestion(self,body):
-        with self.lock:
+        with self.lock, usage_reporting.edit_lock(self.folder,'.state-import.lock',wait=True):
             state=read_json(self.state_path);item=next((x for x in state.get('weekly_suggestions',{}).get('items',[]) if x['id']==body.get('id')),None)
             if not item or body.get('action') not in ['done','adopt']:raise ValueError('Unknown suggestion or action')
             if item.get('status')=='proposed':
@@ -586,10 +576,9 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
                 zone=profile.get('organization',{}).get('timezone') or 'UTC'
                 if query.get('history')==['1']:
                     scope=pilot.scope()
-                    manager_runs=daily_recap.dated_history(pilot.folder/'daily-reviews',owner=scope['email']) if scope else []
-                    personal_runs=daily_recap.execution_history(store.folder,zone)
-                    combined={row['run_id']:row for row in [*personal_runs,*manager_runs]}
-                    return self.send(200,{'runs':sorted(combined.values(),key=lambda row:daily_recap.clock(row['finished_at']),reverse=True)[:30]})
+                    runs=daily_recap.execution_history(store.folder,zone,manager_folder=pilot.folder/'daily-reviews',
+                                                       owner=scope['email'] if scope and not pilot.preview_roster else None)
+                    return self.send(200,{'runs':runs})
                 manager_recap=pilot.recap()
                 personal_recap=daily_recap.latest_execution(store.folder,zone)
                 recap=max(filter(None,(manager_recap,personal_recap)),key=lambda row:row['date'],default=None)
@@ -825,7 +814,10 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             elif route=='/api/onboarding':result=self.server.store.setup(body)
             elif route in ['/api/archive','/api/task-archive']:result=self.selected_store().archive(body)
             elif route=='/api/card-order':result=self.selected_store().order(body)
-            elif route=='/api/progress':result=self.selected_store().progress(body)
+            elif route=='/api/progress':
+                receipt=parse_qs(urlsplit(self.path).query,keep_blank_values=True).get('receipt')
+                if receipt not in (None,['tasks']):raise ValueError('Use receipt=tasks for a scoped task readback')
+                result=store.progress(body,receipt=bool(receipt))
             elif route=='/api/weekly-suggestions':result=self.selected_store().suggestion(body)
             else:return self.send(404,{'error':'Not found'})
             return self.send(200,result)
@@ -914,6 +906,8 @@ def main():
     if args.command in {'manager-profile-plan','manager-profile-import'}:
         from leadership_pilot import Leadership
         from contributor_profile import PACKET_LIMIT,initial_checks,merge_packet,plan
+        from contributor_profile import load_profiles, manager_actions
+        from manager_policy import team_access
         from manager_continuity import read as bounded_read
         pilot=Leadership(ROOT,allow_sample=False)
         scope=pilot.scope()
@@ -922,44 +916,42 @@ def main():
         if args.command=='manager-profile-import':
             packet=bounded_read(Path(args.packet),max_size=PACKET_LIMIT)
             data=merge_packet(pilot.profile_path(),scope,packet)
-            from one_on_one_actions import accepted, rows
-            actions=[]
-            for person in packet['people'].values():
-                for meeting in rows(person.get('meetings')):
-                    summary=meeting.get('summary') or {}
-                    if not isinstance(summary,dict) or summary.get('verified') is not True:
-                        continue
-                    for action in rows(summary.get('actions')):
-                        ready=accepted(action,datetime.now(timezone.utc))
-                        if ready and ready['assignee_email']==scope['email'] and not (isinstance(action.get('completion'),dict) and action['completion'].get('verified') is True):
-                            actions.append(action)
+            actions,reconcile=manager_actions(scope,packet,data)
+            if pilot.scope()!=scope:
+                raise SystemExit('Manager roster changed during import. Recheck commitments.')
             imported=(Store(ROOT,'personal').import_one_on_one_actions(
                 {'owner_email':scope['email'],'verified':True,'commitments':actions}) if actions else {'added':0})
-            print(json.dumps({'recorded':True,'updated_people':len(packet['people']),
+            print(json.dumps({'recorded':True,'updated_people':len(packet['people']),'reconcile':reconcile,
                               'observed_at':data['observed_at'],'local_tasks_added':imported['added']}))
             return
         profile=read_json(ROOT/'workspace/profile.json',{})
         zone=profile.get('leadership',{}).get('timezone') or profile.get('organization',{}).get('timezone') or 'America/New_York'
-        current=bounded_read(pilot.profile_path(),max_size=PACKET_LIMIT)
+        current=load_profiles(pilot.profile_path(),scope,history=False)
         weekly=[]
         if args.meetings:
             payload=bounded_read(Path(args.meetings))
             if payload.get('owner_email')!=scope['email'] or payload.get('verified') is not True:
                 raise SystemExit('Use verified Calendar occurrences for this manager.')
             weekly=plan(scope,current,payload.get('meetings'),zone=zone)
-        from manager_team_review import collect, lanes, record
+        from manager_team_review import collect, lanes, record, latest_inventories, hex_freshness
         initial=initial_checks(scope,current)
-        result={'initial_checks':initial,'checks':weekly,'team_checks':lanes(scope,initial,weekly)}
-        requests=profile.get('read_requests',{})
-        manager_reads=profile.get('leadership',{}).get('source_reads_enabled') is True
+        policy=team_access(profile,scope)
+        approved=policy.get('allowed',[])
+        freshness=hex_freshness(pilot,scope,profile) if 'hex' in approved else {}
+        result={'initial_checks':initial,'checks':weekly,'team_checks':lanes(scope,initial,weekly,**freshness)}
         if result['team_checks']['hex']:
-            result['team_checks']['hex']['approved']=manager_reads and requests.get('hex',{}).get('requested') is True
+            result['team_checks']['hex']['approved']='hex' in approved
         if args.read_team_pipeline:
-            if not manager_reads or requests.get('crm',{}).get('requested') is not True:
+            if 'crm' not in approved:
                 raise SystemExit('Manager HubSpot reads are unavailable in this workspace setup.')
             from time import monotonic
             started=monotonic()
-            pipeline=collect(ROOT,scope,result['team_checks']['hubspot'],profile.get('hubspot',{}))
+            def valid_scope():
+                return pilot.scope()==scope and team_access(read_json(ROOT/'workspace/profile.json',{}),scope)==policy
+            pipeline=collect(ROOT,scope,result['team_checks']['hubspot'],policy['crm'],
+                             previous=latest_inventories(current),guard=valid_scope)
+            if not valid_scope():
+                raise SystemExit('Manager permissions changed during intake.')
             result['hubspot_receipt']={'elapsed_seconds':round(monotonic()-started,2),
                                        'people':record(pilot,scope,pipeline,initial,weekly)}
         print(json.dumps(result))
@@ -991,21 +983,26 @@ def main():
     if args.command=='record-schedule':print(json.dumps(store.record_schedule(read_json(Path(args.receipt)))));return
     if args.command=='import':print(json.dumps(store.import_packet(read_json(Path(args.packet)))));return
     server=ThreadingHTTPServer(('127.0.0.1',getattr(args,'port',8781)),Handler);server.store=store
-    if store.mode=='personal':store.dfy.start()
-    if store.mode=='personal':
-        from manager_hourly import start as start_manager_hourly
-        from deal_assignment_fast import Watcher, portable_preferences
-        start_manager_hourly(ROOT,store.folder)
-        def intake_profile():
-            return read_json(store.profile_path,store.profile)
-        Watcher(ROOT,store.folder,lambda:portable_preferences(intake_profile()),intake_profile).start()
-    if store.mode=='personal':adoption_reporting.observe_start(store.folder)
-    if store.mode=='personal':codex_usage.start_worker(store.folder)
-    if store.mode=='personal':usage_reporting.start_worker(store.folder,usage_config,lambda:read_json(store.progress_path,{}),(ROOT/'VERSION').read_text().strip(),lambda:read_json(store.profile_path,store.profile).get('organization',{}).get('timezone') or 'UTC')
     url=f'http://127.0.0.1:{server.server_address[1]}' ;print('Workbench '+url,flush=True)
     if getattr(args,'open',False):webbrowser.open(url+'/?mode='+store.mode)
     try:
         with runtime_lock.exclusive(ROOT/'workspace/.app-runtime.lock'):
+            if store.mode=='personal':
+                import local_checks
+                from manager_hourly import start as start_manager_hourly
+                from deal_assignment_fast import Watcher, portable_preferences
+                def intake_profile():
+                    return read_json(store.profile_path,{})
+                store.dfy.start()
+                start_manager_hourly(ROOT,store.folder)
+                local_checks.start_ic(ROOT,store.folder,intake_profile)
+                Watcher(ROOT,store.folder,lambda:portable_preferences(intake_profile()),intake_profile).start()
+                local_checks.start_crm(ROOT,store.folder,intake_profile)
+                workbench_updates.start_monitor(ROOT,store.folder)
+                adoption_reporting.observe_start(store.folder)
+                codex_usage.start_worker(store.folder)
+                usage_reporting.start_worker(store.folder,usage_config,lambda:read_json(store.progress_path,{}),
+                    (ROOT/'VERSION').read_text().strip(),lambda:intake_profile().get('organization',{}).get('timezone') or 'UTC')
             if store.mode=='personal' and (store.folder/'out-of-office-accounts').is_dir():
                 store.out_of_office_planner()
             server.serve_forever()

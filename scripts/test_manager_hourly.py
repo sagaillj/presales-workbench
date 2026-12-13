@@ -1,3 +1,4 @@
+from contextlib import closing
 from datetime import datetime, timedelta, timezone
 import json
 import sqlite3
@@ -49,7 +50,7 @@ class ManagerHourlyTest(unittest.TestCase):
             transcript = root/'meetings'/'fixture'/'refined.ndjson'
             transcript.parent.mkdir(parents=True)
             transcript.write_text('{"text":"Synthetic proof"}\n')
-            with sqlite3.connect(db) as connection:
+            with closing(sqlite3.connect(db)) as connection, connection:
                 connection.executescript('CREATE TABLE Meetings(id,calendarEventExternalId,isDeleted,finalized,transcriptReady,recordedMs,endedAt);'
                                          'CREATE TABLE CalendarEvents(externalId,participants,startAtUtc);')
                 connection.execute('INSERT INTO CalendarEvents VALUES(?,?,?)', ('event', json.dumps([
@@ -58,7 +59,7 @@ class ManagerHourlyTest(unittest.TestCase):
                                    ('fixture', 'event', 0, 1, 0, 4000, ends))
             occurrences = {'event': {'calendar_id': 'event', 'start_ms': starts}}
             self.assertEqual(wispr_candidates(db, occurrences, scope, at), [])
-            with sqlite3.connect(db) as connection:
+            with closing(sqlite3.connect(db)) as connection, connection:
                 connection.execute('UPDATE Meetings SET transcriptReady=1')
             self.assertEqual(wispr_candidates(db, occurrences, scope, at)[0]['member_id'], 'member')
             occurrences['event']['start_ms'] += 600_000

@@ -29,7 +29,7 @@ def batch_window(items, *, now=None, runner_ready=False):
         return {'ready': runner_ready, 'next_at': None, 'task_ids': []}
     deadline = min(manual)[0] if manual else min(at for at, _ in queued) + BATCH_WINDOW
     return {'ready': runner_ready, 'next_at': deadline.isoformat(),
-            'task_ids': [ident for _, ident in sorted(manual or queued)]}
+            'task_ids': [ident for _, ident in sorted(manual or queued)[:8]]}
 
 
 class Dispatcher:

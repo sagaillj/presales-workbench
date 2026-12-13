@@ -195,7 +195,7 @@ def snapshot(scope, packet, links_file, *, live=None, hex_link=None, show_privat
         meeting_rows = rows(live.get('meetings'))
     if calendar_folder and meeting_rows:
         from hourly_calendar_cards import merge_occurrences
-        events = [{'id':row.get('id'), 'at':row.get('starts_at'), 'end_at':row.get('ends_at'),
+        events = [{**row,'id':row.get('id'), 'at':row.get('starts_at'), 'end_at':row.get('ends_at'),
                    'verified_at':row.get('checked_at'), 'status':row.get('status')} for row in meeting_rows]
         events = merge_occurrences(calendar_folder, events, now)
         meeting_rows = [{**row, 'starts_at':event['at'], 'ends_at':event['end_at'],

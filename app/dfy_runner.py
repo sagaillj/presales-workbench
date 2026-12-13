@@ -6,7 +6,8 @@ from queue import Empty, Full, Queue
 import shutil
 import shlex
 import subprocess
-from threading import Thread
+from threading import Thread, RLock
+from functools import wraps
 from time import monotonic
 from uuid import uuid4
 
@@ -27,6 +28,19 @@ def cli_binary():
     return str(BUNDLED_CLI) if BUNDLED_CLI.is_file() else shutil.which('codex')
 
 
+def exclusive_client(method):
+    """The stdio reader has one response queue. Concurrent lanes need independent clients."""
+    @wraps(method)
+    def guarded(self,*args,**kwargs):
+        if not self._reader.acquire(blocking=False):
+            raise RuntimeError("Concurrent requests require separate app-server sessions.")
+        try:
+            return method(self,*args,**kwargs)
+        finally:
+            self._reader.release()
+    return guarded
+
+
 class AppServer:
     def __init__(self, binary, root, *, options=()):
         self.binary = binary
@@ -34,6 +48,7 @@ class AppServer:
         self.options = tuple(options)
         self.inbox = Queue(maxsize=128)
         self.sequence = 0
+        self._reader = RLock()
 
     def __enter__(self):
         self.process = subprocess.Popen(
@@ -84,7 +99,10 @@ class AppServer:
 
     def _next(self, deadline):
         try:
-            event = self.inbox.get(timeout=max(0, deadline - monotonic()))
+            remaining = deadline - monotonic()
+            if remaining <= 0:
+                raise TimeoutError('App-server deadline elapsed.')
+            event = self.inbox.get(timeout=remaining)
         except Empty as error:
             raise TimeoutError('Codex did not respond within the DFY time limit.') from error
         if event is None:
@@ -95,6 +113,7 @@ class AppServer:
             raise RuntimeError('Codex requested approval in its client.')
         return event
 
+    @exclusive_client
     def call(self, method, args, timeout=40):
         self.sequence += 1
         self._send({'method': method, 'id': self.sequence, 'params': args})
@@ -124,13 +143,24 @@ class AppServer:
             raise RuntimeError('A required Work connector call returned an error.')
         return data
 
+    @exclusive_client
     def turn(self, thread, prompt, *, effort, timeout, collect=None, collect_usage=None):
+        deadline=monotonic()+timeout
         out = self.call('turn/start', {
             'threadId': thread, 'input': [{'type': 'text', 'text': prompt, 'text_elements': []}],
             'effort': effort,
-        })
+        }, timeout=min(40,timeout))
         turn = out['turn']['id']
-        deadline = monotonic() + timeout
+        try:
+            return self._wait_turn(thread,turn,deadline,collect,collect_usage)
+        except TimeoutError:
+            try:
+                self.call('turn/interrupt',{'threadId':thread,'turnId':turn},timeout=3)
+            except (TimeoutError,OSError,RuntimeError):
+                pass
+            raise
+
+    def _wait_turn(self,thread,turn,deadline,collect,collect_usage):
         while True:
             event = self._next(deadline)
             details = event.get('params', {})
@@ -148,19 +178,20 @@ class AppServer:
 
 
 def profile_matches(result, email):
-    structured = result.get('structuredContent') or {}
-    if structured.get('email', '').casefold() == email.casefold():
-        return True
-    for item in result.get('content', []):
-        if item.get('type') != 'text':
+    """Require an explicit owner and reject contradictory account evidence."""
+    if not isinstance(result, dict) or result.get('isError') or not isinstance(email, str) or not email.strip():
+        return False
+    records = [result.get('structuredContent')]
+    for item in result.get('content') or []:
+        if not isinstance(item, dict) or item.get('type') != 'text':
             continue
         try:
-            record = json.loads(item['text'])
-        except (ValueError, KeyError):
+            records.append(json.loads(item.get('text')))
+        except (ValueError, TypeError):
             continue
-        if isinstance(record, dict) and str(record.get('email', '')).casefold() == email.casefold():
-            return True
-    return False
+    observed = [record['email'] for record in records if isinstance(record, dict) and 'email' in record]
+    return bool(observed) and all(isinstance(owner, str) and owner.casefold() == email.casefold()
+                                  for owner in observed)
 
 
 def canary(root, email, *, binary=None):
@@ -223,10 +254,14 @@ class Runner:
         self.email, self.script, self.runbook = email, script, runbook
 
     def __call__(self, ids):
-        initial = self.queue.entries(self.folder)['items']
-        initial = {ident:initial.get(ident,{}).get('queued_at') for ident in ids}
-        binary = verified_settings(self.root, self.folder, self.email)
+        if not ids:
+            return
         run = 'dfy-' + uuid4().hex
+        initial = self.queue.reserve(self.folder,ids,run)
+        if not initial:
+            return
+        ids=tuple(initial)
+        binary = verified_settings(self.root, self.folder, self.email)
         started = datetime.now(timezone.utc).isoformat()
         receipt = {'run_id': run, 'started_at': started, 'state': 'running', 'task_count': len(ids)}
         save(self.folder / LATEST, receipt)
@@ -264,25 +299,18 @@ class Runner:
                                   **({'error': issue} if issue else {})})
 
     def prompt(self, run, ids):
-        only = shlex.join(arg for ident in ids for arg in ('--only', ident))
-        return f'''Execute a Workbench DFY batch in {self.root}. Its scoped approval is
-limited to the existing queue rows named below. Read {self.runbook} and applicable
-tool instructions. This is a DFY batch only, with no daily review or usage reporting.
-Coordinator run ID: {run}
-Exact task IDs, oldest first: {json.dumps(ids, ensure_ascii=False)}
-Run python3 {self.script} ready {only} to see only the current
-rows in this dispatch. Skip IDs no longer queued and exclude every other task. Use
-this run ID for each claim and finish or block. Claim successfully before using
-the task prompt, current edited message or authorization. Use the verified
-native Work connectors first. Verify the current target, account, latest state,
-the scope of any authorized write and existing intent/readback receipts. Honor
-all connector and Codex approvals. Do not open or use computer use from this
-unattended run. Do not retry an uncertain external action. Use up to three
-independent Slack submissions only where the saved approvals and target checks
-allow it. For progress writebacks include delegation_run: {run}. Use the normal
-completion and native readback rules, then finish only the exact completed claim.
-Block task-specific access, approval, input or verification gaps promptly with
-the exact reason. Finish the requested batch and summarize compactly.'''
+        if not ids:
+            raise ValueError('A DFY launch requires an exact task list.')
+        command = shlex.join(['python3', str(self.script), 'ready', *('--only=' + ident for ident in ids)])
+        return f'''Unattended Workbench DFY batch in {self.root}. Follow the Execution section of
+{self.runbook} and applicable tool instructions. No Computer Use, daily review or usage reporting.
+Use coordinator run ID {run} for every claim, intent, verification, delegation_run and finish or block.
+Run this exact scoped command once (oldest first). Skip stale rows and exclude every other task.
+{command}
+Claim before using any task content or approval. Verify native account, target, latest state,
+write scope, prior intent and readback. Honor connector and Codex approvals. Never retry uncertain
+actions. Verify every original task before finish. Block specific gaps promptly with the exact
+reason. Summarize compactly.'''
 
 
 def qualify(root, folder, queue, email, *, check=canary):

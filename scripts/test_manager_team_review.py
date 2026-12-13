@@ -63,7 +63,7 @@ class ManagerTeamReviewTest(unittest.TestCase):
                     name = request['searchQuery'].split('@')[0]
                     index = int(name.split('-')[1])
                     return {'structuredContent': {'owners': [
-                        {'ownerId': 100 + index, 'name': f'Report {index}', 'isActive': True}]}}
+                        {'ownerId': 100 + index, 'name': f'Report {index}', 'email': request['searchQuery'], 'isActive': True}]}}
                 owners = request['filterGroups'][0]['filters'][0]['values']
                 if '100' in owners:
                     return {'isError': True}

@@ -278,8 +278,29 @@ def shard_status(plan, ident):
             current_keys={k for leaf in leaves for p in leaf['pages'].values() for k in p['message_keys']}
             versions={k:leaf['messages'][k]['content_fingerprint'] for leaf in leaves for k in current_keys if k in leaf['messages']}
             extra=(set(shard['closing_inventory']['message_keys']) != current_keys or shard['closing_inventory']['content_fingerprints'] != versions)
+        unresolved = set()
+        if shard.get('partition_kind') != 'conversation':
+            # Date shards overlap. Repeated IDs must agree across leaves and
+            # every known parent ID must still have a current child observation.
+            versions = {}
+            for leaf in leaf_shards(plan,ident):
+                for key in {k for page in leaf['pages'].values() for k in page['message_keys']}:
+                    versions.setdefault(key,set()).add(leaf['messages'][key]['content_fingerprint'])
+            unresolved.update(key for key, value in versions.items() if len(value)>1)
+            for key in {k for page in shard['pages'].values() for k in page['message_keys']}:
+                if key not in versions:
+                    unresolved.add(key)
+                elif shard['messages'][key]['content_fingerprint'] not in versions[key]:
+                    # A later exact, fully reviewed revision may supersede parent evidence.
+                    if not any(key in leaf['messages'] and leaf['messages'][key]['reviewed'] and
+                               instant(leaf['messages'][key]['observed_at']) > instant(shard['messages'][key]['observed_at'])
+                               for leaf in leaf_shards(plan,ident)):
+                        unresolved.add(key)
+            extra = bool(unresolved)
         return {'id': ident, 'ready': all(c['ready'] for c in children) and not extra,
-                'action': 'reconcile_parent_conversation_inventory_and_closing_union' if extra else 'resume_children',
+                'pending_message_keys': sorted(unresolved),
+                'action': 'reconcile_date_partition_ids_and_versions' if unresolved else
+                          'reconcile_parent_conversation_inventory_and_closing_union' if extra else 'resume_children',
                 'parent_counter_gap_preserved': extra,
                 'historical_counter_observations': sorted({p['results_total'] for p in shard['pages'].values() if p['results_total'] is not None}),
                 'children': children}

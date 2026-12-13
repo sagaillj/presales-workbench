@@ -43,7 +43,8 @@ def remember(folder, events, now):
             continue
         updates[ident] = {'observed_at': observed, 'at': start.isoformat() if start else None,
                           'end_at': end.isoformat() if end else None, 'status': status,
-                          'rsvp': rsvp}
+                          'rsvp': rsvp, 'revision': event.get('sequence'),
+                          'updated_at': event.get('updated_at') or event.get('updated')}
     for ident in duplicates:
         updates.pop(ident, None)
     if not updates:
@@ -57,10 +58,21 @@ def remember(folder, events, now):
                        ((checked := clock(row.get('observed_at'))) and checked >= now - timedelta(days=8)))}
         for ident, row in updates.items():
             prior = clock(current.get(ident, {}).get('observed_at'))
-            if prior is None or prior <= now:
+            if (prior is None or prior <= now) and compatible_revision(current.get(ident, {}), row):
                 current[ident] = row
         save(path, current)
     return len(updates)
+
+
+def compatible_revision(original, update):
+    prior = original.get('calendar_revision', original.get('sequence', original.get('revision')))
+    current = update.get('revision')
+    if prior is not None and (current is None or
+            (prior != current and not (type(prior) is int and type(current) is int and prior < current))):
+        return False
+    revised = clock(original.get('calendar_updated_at') or original.get('updated_at'))
+    changed = clock(update.get('updated_at'))
+    return not (revised and changed and revised > changed)
 
 
 def merge_occurrences(folder, events, now=None):
@@ -72,10 +84,33 @@ def merge_occurrences(folder, events, now=None):
         update = saved.get(event.get('id'), {})
         observed = clock(update.get('observed_at'))
         original = clock(event.get('verified_at'))
-        if original and observed and original < observed <= now:
+        if original and observed and original < observed <= now and compatible_revision(event, update):
             event = {**event, **{key: update[key] for key in ('at', 'end_at', 'status', 'rsvp') if update.get(key)}}
         merged.append(event)
     return merged
+
+
+def project_schedule(snapshot, observed, now):
+    """Overlay newer exact native observations onto the visible calendar only."""
+    if not isinstance(snapshot, dict) or not isinstance(snapshot.get('schedule'), list):
+        return
+    rows = []
+    for event in snapshot['schedule']:
+        ident = event.get('id') if isinstance(event, dict) else None
+        if not isinstance(ident, str) or not ident.startswith('calendar:'):
+            rows.append(event)
+            continue
+        update = observed.get(ident.removeprefix('calendar:'))
+        seen = clock(update.get('observed_at')) if isinstance(update,dict) else None
+        prior = max((v for v in (clock(event.get('verified_at')),clock(event.get('source_updated'))) if v),
+                    default=None)
+        if seen and prior and prior < seen <= now and compatible_revision(event,update):
+            if update.get('status') in INACTIVE or update.get('rsvp') == 'declined':
+                continue
+            event = {**event, **{k:update[k] for k in ('at','end_at','status','rsvp') if update.get(k)}}
+        rows.append(event)
+    if rows != snapshot['schedule']:
+        snapshot['schedule'] = sorted(rows,key=lambda row: clock(row.get('at')) or now)
 
 
 def retirement_reason(task, observed, now):
@@ -85,8 +120,12 @@ def retirement_reason(task, observed, now):
         return None
     ident = task.get('calendar_event_id') or task.get('event_id')
     row = observed.get(ident, {}) if isinstance(ident, str) else {}
+    if not isinstance(row, dict):
+        return None
     checked = clock(row.get('observed_at'))
-    if not checked or checked > now:
+    newer = any((stamp := clock(task.get(field))) and checked and stamp > checked
+                for field in ('calendar_verified_at', 'verified_at', 'added_at', 'updated_at', 'created_at'))
+    if not checked or checked > now or newer or not compatible_revision(task, row):
         return None
     if row.get('status') in INACTIVE or row.get('rsvp') == 'declined':
         return 'The exact Calendar invitation was canceled or declined.'
@@ -103,20 +142,52 @@ def connector_calendar(client, thread, tool, args, unpack):
     }, timeout=15))
 
 
+def search_events(client, thread, lower, upper, zone, unpack):
+    """A complete interval requires the terminal page. Never loop on a repeated cursor."""
+    args = {'calendar_id': 'primary', 'time_min': lower.isoformat(), 'time_max': upper.isoformat(),
+            'timezone_str': zone, 'max_results': 100}
+    events, seen = [], set()
+    for _ in range(8):
+        page = connector_calendar(client, thread, 'search_events', args.copy(), unpack)
+        if not isinstance(page.get('events'), list):
+            raise ValueError('Calendar returned an incomplete event page.')
+        events.extend(page['events'])
+        cursor = page.get('next_page_token')
+        if not cursor:
+            return {'events': events}
+        if not isinstance(cursor, str) or cursor in seen:
+            raise ValueError('Calendar pagination stalled.')
+        args['next_page_token'] = cursor
+        seen.add(cursor)
+    return {'events': events, 'next_page_token': cursor}
+
+
+def configured_zone(folder):
+    profile = read(Path(folder).parent/'profile.json', {})
+    return profile.get('schedules', {}).get('timezone') or profile.get('organization', {}).get('timezone') or 'UTC'
+
+
 def prep_occurrences(folder):
     rows = [row for name in ('calendar-prep-review.json', 'demo-prep-review.json')
             for row in read(Path(folder) / name, {}).get('events', [])]
     rows += read(Path(folder) / 'manager-continuity.json', {}).get('meetings', [])
+    state = read(Path(folder) / 'state.json', {})
+    events = state.get('demo_calendar', {}).get('events', [])
+    rows.extend(events.values() if isinstance(events, dict) else events)
     return rows
 
 
 def open_calendar_tasks(folder):
     folder = Path(folder)
-    plan = read(folder / 'morning-plan.json', {})
+    state = read(folder / 'state.json', {})
+    plan = state.get('morning_plan') or read(folder / 'morning-plan.json', {})
     progress = read(folder / 'progress.json', {}).get('tasks', {})
-    rows = list(read(folder / 'internal-work.json', {}).get('items', []))
+    rows = list(state.get('internal_work', read(folder / 'internal-work.json', {}).get('items', [])))
+    rows.extend(state.get('tasks', []))
     rows.extend(row for lane in ('priorities', 'deal_work', 'internal') for row in plan.get(lane, []))
     for row in rows:
+        if not isinstance(row, dict):
+            continue
         kind = row.get('calendar_task_kind') or row.get('type')
         if kind not in PREP_KINDS or len(row.get('task_ids') or []) > 1:
             continue
@@ -149,9 +220,30 @@ def nearby_occurrence_ids(folder, now):
         observed, end = clock(prior.get('observed_at')), clock(prior.get('end_at'))
         closed = prior.get('status') in INACTIVE or prior.get('rsvp') == 'declined'
         ended_and_rechecked = observed and end and end <= observed <= now
-        if (due is None or due < upper) and not closed and not ended_and_rechecked:
+        stale = any((stamp := clock(row.get(field))) and observed and stamp > observed
+                    for field in ('verified_at', 'calendar_verified_at', 'updated_at', 'added_at'))
+        if (due is None or due < upper) and (stale or not closed and not ended_and_rechecked):
             direct.append(ident)
     return list(dict.fromkeys(direct + recent))
+
+
+def select_due(folder, lane, keys, limit, now):
+    """Reserve a rotating batch, including failed attempts in the ordering."""
+    keys = list(dict.fromkeys(keys))
+    if not keys:
+        return []
+    path = Path(folder) / ('hourly-calendar-'+lane+'-attempts.json')
+    with edit_lock(folder, '.hourly-calendar-retries.lock', wait=True):
+        history = read(path, {})
+        floor = datetime.min.replace(tzinfo=timezone.utc)
+        last = {key: clock(history.get(key)) or floor for key in keys}
+        chosen = [key for key in sorted(keys, key=last.get)
+                  if last[key] <= now-timedelta(minutes=15)][:limit]
+        history = {key: value for key, value in history.items()
+                   if (clock(value) or floor) > now-timedelta(days=7)}
+        history.update({key: now.isoformat() for key in chosen})
+        save(path, history)
+        return chosen
 
 
 def reconcile_occurrences(folder, client, thread, events, now, unpack):
@@ -159,7 +251,7 @@ def reconcile_occurrences(folder, client, thread, events, now, unpack):
     seen = {event.get('id') for event in events if isinstance(event, dict)}
     missing = [ident for ident in nearby_occurrence_ids(folder, now) if ident not in seen]
     verified = list(events)
-    for ident in missing[:3]:
+    for ident in select_due(folder, 'events', missing, 3, now):
         try:
             result = connector_calendar(client, thread, 'read_event', {
                 'calendar_id': 'primary', 'event_id': ident,
@@ -172,22 +264,22 @@ def reconcile_occurrences(folder, client, thread, events, now, unpack):
     return remember(folder, verified, now)
 
 
-def refresh_occurrences(folder, client, thread, email, now, unpack):
+def refresh_occurrences(folder, client, thread, email, now, unpack, *, zone=None):
     """When call logging is off, still check nearby saved prep occurrences."""
     lower, upper = now - timedelta(hours=26), now + timedelta(hours=3)
     folder = Path(folder)
-    if not nearby_occurrence_ids(folder, now) or not profile_matches(client.tool(thread, 'google_calendar.get_profile', {}), email):
+    if not nearby_occurrence_ids(folder, now):
         return False
-    response = connector_calendar(client, thread, 'search_events', {
-        'calendar_id': 'primary', 'time_min': lower.isoformat(), 'time_max': upper.isoformat(),
-        'timezone_str': 'America/New_York', 'max_results': 100,
-    }, unpack)
-    if isinstance(response.get('events'), list):
-        reconcile_occurrences(folder, client, thread, response['events'], now, unpack)
+    if not profile_matches(client.tool(thread, 'google_calendar.get_profile', {}), email):
+        raise ValueError('Calendar account could not be verified for pending occurrences.')
+    response = search_events(client, thread, lower, upper, zone or configured_zone(folder), unpack)
+    reconcile_occurrences(folder, client, thread, response['events'], now, unpack)
+    if response.get('next_page_token'):
+        raise ValueError('Calendar coverage needs another page.')
     return True
 
 
-def refresh_bookings(folder, client, thread, email, now, unpack, *, calendar_verified=False):
+def refresh_bookings(folder, client, thread, email, now, unpack, *, calendar_verified=False, zone=None):
     """Batch free/busy for open, unclaimed booking cards with stale options."""
     folder = Path(folder)
     path = folder / workbench_intros.FILE
@@ -205,12 +297,16 @@ def refresh_bookings(folder, client, thread, email, now, unpack, *, calendar_ver
                 and not booked.get(ident)
                 and (checked is None or checked <= now - timedelta(minutes=55))):
             pending[ident] = row
-    guests = list(dict.fromkeys(row['email'] for row in pending.values()))[:MAX_GUESTS]
+    pending_by_age = sorted(pending.values(), key=lambda row: clock((row.get('availability') or {}).get('checked_at'))
+                            or datetime.min.replace(tzinfo=timezone.utc))
+    guests = select_due(folder, 'guests', [row['email'] for row in pending_by_age], MAX_GUESTS, now)
     if not guests:
+        if pending:
+            return {'state': 'partial', 'updated': 0, 'pending': len(pending)}
         return {'state': 'unchanged', 'updated': 0}
     if not calendar_verified and not profile_matches(client.tool(thread, 'google_calendar.get_profile', {}), email):
         return {'state': 'partial', 'updated': 0, 'reason': 'Calendar identity unavailable'}
-    local = now.astimezone(ZoneInfo('America/New_York'))
+    local = now.astimezone(ZoneInfo(zone or configured_zone(folder)))
     left = datetime.combine(local.date(), time.min, local.tzinfo)
     right = left + timedelta(days=10)
     response = connector_calendar(client, thread, 'get_availability', {

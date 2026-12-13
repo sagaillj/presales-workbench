@@ -1,6 +1,9 @@
 """Local contributor history and weekly evidence projection."""
 from datetime import date, datetime, timedelta, timezone
 import json
+import copy
+import hashlib
+import os
 from pathlib import Path
 import re
 from tempfile import NamedTemporaryFile
@@ -65,13 +68,19 @@ def plan(scope, packet, forthcoming, at=None, zone='America/New_York'):
         checkpoint=obj(obj(obj(people.get(ident)).get('weeks')).get(week))
         # A portfolio check satisfies the pipeline lane. It never substitutes
         # for the day-before recording lane on an actual 1:1 week.
-        pipeline=checkpoint.get('pipeline') not in {'verified','partial'}
-        calls=bool(meeting and checkpoint.get('calls') not in {'verified','partial'})
+        recovery=obj(checkpoint.get('recovery'))
+        def due(lane):
+            retry=moment(obj(recovery.get(lane)).get('retry_after'))
+            return checkpoint.get(lane)!='verified' and (not retry or retry<=now)
+        pipeline=due('pipeline')
+        calls=bool((meeting or checkpoint.get('calls')=='partial') and due('calls'))
         if pipeline or calls:
             jobs.append({'member':ident,'week':week,'phase':'1:1 prep' if meeting else 'Weekly portfolio',
                          'meeting':meeting['id'] if meeting else None,'pipeline':pipeline,'calls':calls,
                          'start':(end-timedelta(days=7)).isoformat(),'end':end.isoformat(),
-                         'checked_through':now.isoformat()})
+                         'checked_through':now.isoformat(),
+                         'pending_ids':{key:obj(recovery.get(key)).get('pending_ids',[])
+                                        for key in ('calls','pipeline') if checkpoint.get(key)=='partial'}})
     return jobs
 
 
@@ -255,7 +264,9 @@ def pipeline(values, now, preview):
         deals.append({**display,'delta':delta,'events':changes})
     deals.sort(key=lambda row:(row['status']!='Active',not bool(row['delta'] or row['events']),row['name'].casefold()))
     coverage='stale' if now-checked>timedelta(days=8) else 'verified' if complete else 'partial'
-    return {'state':coverage,'observed_at':checked.isoformat(),
+    removed=([{'id':ident,'name':row['name'],'url':row['url'],'change':'Removed from Active or Tracking'}
+              for ident,row in prior[1].items() if ident not in latest] if complete and prior and prior[2] else [])
+    return {'state':coverage,'observed_at':checked.isoformat(),'exits':removed,
             'baseline_at':prior[0].isoformat() if prior else None,'deals':deals}
 
 
@@ -307,6 +318,167 @@ def snapshot(scope, member, packet, scorecards, capacity, review, *, preview=Fal
             'highlight_history':[entry for entry in (backlog or []) if entry.get('highlights')]}
 
 
+def _encode(value):
+    return json.dumps(value, separators=(',', ':'), sort_keys=True, allow_nan=False).encode()
+
+
+def _segment(path, member, owner, *, deals=None, reference=None):
+    """Immutable private inventory, shared by unchanged weeks for one report."""
+    if deals is not None:
+        body = _encode({'member':member,'owner_email':owner,'deals':deals})
+        reference = hashlib.sha256(body).hexdigest()
+        if len(body)>PACKET_LIMIT:
+            raise ValueError('A single contributor inventory exceeds the local size limit.')
+    if not isinstance(reference,str) or not re.fullmatch('[0-9a-f]{64}',reference):
+        raise ValueError('Invalid contributor inventory reference.')
+    folder = path.parent / 'contributor-inventories'
+    target = folder / (reference + '.json')
+    if folder.is_symlink() or target.is_symlink():
+        raise ValueError('Use the local contributor inventory directory.')
+    if deals is not None and not target.exists():
+        folder.mkdir(exist_ok=True, mode=0o700)
+        with NamedTemporaryFile(dir=folder,delete=False) as stream:
+            stream.write(body)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(stream.name,target)
+    if not target.is_file() or target.stat().st_size>PACKET_LIMIT:
+        raise ValueError('A saved contributor inventory is unavailable.')
+    raw=target.read_bytes()
+    if hashlib.sha256(raw).hexdigest()!=reference:
+        raise ValueError('A saved contributor inventory changed.')
+    data=json.loads(raw)
+    if (not isinstance(data,dict) or data.get('member')!=member or data.get('owner_email')!=owner
+            or not isinstance(data.get('deals'),list)):
+        raise ValueError('Contributor inventory belongs to a different report.')
+    return reference,data['deals']
+
+
+def load_profiles(path, scope, *, history=True, member=None, _migrating=False):
+    """An absent file is the only valid empty starting state for a writer."""
+    path=Path(path)
+    if path.is_symlink():
+        raise ValueError('Use the local contributor history.')
+    try:
+        size=path.stat().st_size
+    except FileNotFoundError:
+        return {}
+    if size>(128_000_000 if _migrating else PACKET_LIMIT):
+        raise ValueError('Contributor history exceeds the limit. Preserve it and migrate before retrying.')
+    doc=json.loads(path.read_bytes())
+    if (not isinstance(doc,dict) or not safe_packet(doc,scope,datetime.max.replace(tzinfo=timezone.utc))
+            or not isinstance(doc.get('people'),dict)):
+        raise ValueError('Contributor history is invalid or belongs to another manager.')
+    segments={}
+    for key, person in doc['people'].items():
+        if not isinstance(person,dict):
+            raise ValueError('Invalid contributor history.')
+        for group in ('meetings','pipeline_reviews',*EVIDENCE_GROUPS):
+            if group in person and (not isinstance(person[group],list)
+                                   or any(not isinstance(item,dict) for item in person[group])):
+                raise ValueError('Malformed contributor history.')
+        if history and (member is None or member==key):
+            for receipt in person.get('pipeline_reviews',[]):
+                if 'deals_ref' in receipt:
+                    if 'deals' in receipt:
+                        raise ValueError('Ambiguous contributor inventory.')
+                    reference=receipt.pop('deals_ref')
+                    if not isinstance(reference,str):
+                        raise ValueError('Invalid contributor inventory.')
+                    if (key,reference) not in segments:
+                        _,segments[key,reference]=_segment(path,key,scope['email'],reference=reference)
+                    receipt['deals']=segments[key,reference]
+    return doc
+
+
+def migrate_profiles(path, scope):
+    """Explicitly migrate oversized legacy history, keeping an exact recovery copy."""
+    path=Path(path)
+    with lock,edit_lock(path.parent,'.contributor-profiles.lock',wait=True):
+        original=load_profiles(path,scope,_migrating=True)
+        if not original or not safe_packet(original,scope,now_at()):
+            raise ValueError('A verified contributor history is required.')
+        raw=path.read_bytes()
+        recovery=path.with_name(path.name+'.'+hashlib.sha256(raw).hexdigest()+'.backup')
+        if not recovery.exists():
+            with recovery.open('xb') as copy_file:
+                copy_file.write(raw)
+                copy_file.flush()
+                os.fsync(copy_file.fileno())
+        if recovery.is_symlink() or recovery.read_bytes()!=raw or path.read_bytes()!=raw:
+            raise ValueError('Contributor recovery copy could not be verified.')
+        _store_profiles(path,original)
+        return recovery
+
+
+def _store_profiles(path, result):
+    # Keep the current inventory inline for the assistant. Move older snapshots
+    # out of the hot file, deduplicating by manager, report and content.
+    saved=copy.deepcopy(result)
+    references={}
+    for member, person in saved['people'].items():
+        for row in person.get('pipeline_reviews',[])[1:]:
+            if row.get('deals'):
+                values=row.pop('deals')
+                key=(member,id(values))
+                if key not in references:
+                    references[key],_=_segment(path,member,result['owner_email'],deals=values)
+                row['deals_ref']=references[key]
+    body=_encode(saved)
+    if len(body)>PACKET_LIMIT:
+        raise ValueError('Contributor history too large. Existing file preserved.')
+    with NamedTemporaryFile(dir=path.parent,delete=False) as interim:
+        interim.write(body)
+        interim.flush()
+        os.fsync(interim.fileno())
+    staged=Path(interim.name)
+    try:
+        if staged.read_bytes()!=body:
+            raise ValueError('Contributor history could not be verified.')
+        staged.replace(path)
+    finally:
+        staged.unlink(missing_ok=True)
+
+
+def manager_actions(scope, incoming, stored, *, at=None):
+    """Only an accepted, current, completed meeting can create a follow-up."""
+    from one_on_one_actions import accepted
+    now=now_at(at)
+    actions=[]
+    reconcile=[]
+    for member, update in incoming['people'].items():
+        current={row.get('id'):row for row in rows(stored['people'][member].get('meetings'))}
+        for proposed in rows(obj(update).get('meetings')):
+            row=current.get(proposed.get('id'))
+            if not row or row.get('observed_at')!=proposed.get('observed_at'):
+                continue
+            if row.get('status') in {'cancelled','canceled','deleted','declined'}:
+                reconcile.append({'member':member,'meeting_id':row['id'],'reason':'Check any existing commitments against cancellation.'})
+                continue
+            if row!=proposed:
+                continue
+            verified=meetings([row],now,False)
+            if not verified or not verified[0]['summary']:
+                continue
+            summary=obj(row.get('summary'))
+            for action in rows(summary.get('actions')):
+                ready=accepted(action,now)
+                if (not ready or ready['assignee_email']!=scope['email']
+                        or action.get('member',member)!=member
+                        or obj(action.get('completion')).get('verified') is True):
+                    continue
+                if summary.get('local_source')=='wispr':
+                    if not any(cue['speaker']==ready['speaker'] and cue['offset']==ready['offset']
+                               and ready['quote'] in cue['text'] for cue in verified[0]['summary_proof']):
+                        continue
+                elif (ready['url']!=verified[0]['summary_url']
+                      or ready['speaker'].casefold() not in {str(scope.get('name') or '').casefold(),scope['email']}
+                      and action.get('speaker_verified') is not True):
+                    continue
+                actions.append({**action,'member':member})
+    return actions,reconcile
+
+
 def merge_packet(path, scope, incoming, *, at=None):
     """Merge source receipts by occurrence or checked time without erasing older history."""
     now=now_at(at)
@@ -319,11 +491,18 @@ def merge_packet(path, scope, incoming, *, at=None):
     merged_groups={'meetings':('id',70),'pipeline_reviews':('checked_at',16),
                    **{key:('source_url',24) for key in EVIDENCE_GROUPS}}
     with lock, edit_lock(Path(path).parent, '.contributor-profiles.lock', wait=True):
-        old=read(path,max_size=PACKET_LIMIT)
+        old=load_profiles(path,scope,history=False)
+        if old and not safe_packet(old,scope,now):
+            raise ValueError('The saved manager receipt is inconsistent with the current clock.')
         people=obj(old.get('people')) if old.get('owner_email')==scope['email'] else {}
         for ident,value in updates.items():
             prior=obj(people.get(ident))
-            update=obj(value)
+            for receipt in rows(prior.get('pipeline_reviews')):
+                if 'deals_ref' in receipt:
+                    _segment(path,ident,scope['email'],reference=receipt['deals_ref'])
+            if not isinstance(value,dict) or any('deals_ref' in row for row in rows(value.get('pipeline_reviews'))):
+                raise ValueError('Import full local contributor receipts only.')
+            update=value
             for key,(id_field,limit) in merged_groups.items():
                 indexed={}
                 for row in rows(prior.get(key))+rows(update.get(key)):
@@ -354,12 +533,23 @@ def merge_packet(path, scope, incoming, *, at=None):
                     continue
                 before=obj(saved_weeks.get(week))
                 states={}
+                recovery={}
                 for lane in ('pipeline','calls'):
                     values={before.get(lane),row.get(lane)}
                     if 'verified' in values:
                         states[lane]='verified'
                     elif 'partial' in values:
                         states[lane]='partial'
+                        prior_attempt=obj(obj(before.get('recovery')).get(lane))
+                        if row.get(lane)=='partial':
+                            count=min(5,prior_attempt.get('attempts',0)+1)
+                            pending=obj(row.get('pending_ids')).get(lane,[])
+                            recovery[lane]={'attempts':count,'retry_after':(now+timedelta(minutes=5*2**(count-1))).isoformat(),
+                                            'pending_ids':[item for item in pending if isinstance(item,str) and len(item)<=180][:800]}
+                        elif prior_attempt:
+                            recovery[lane]=prior_attempt
+                if recovery:
+                    states['recovery']=recovery
                 if states:
                     saved_weeks[week]=states
             prior['weeks']=dict(sorted(saved_weeks.items(),reverse=True)[:16])
@@ -382,9 +572,7 @@ def merge_packet(path, scope, incoming, *, at=None):
             if baseline:
                 prior['initial_review']=baseline
             people[ident]=prior
-        result={'owner_email':scope['email'],'verified':True,'observed_at':now.isoformat(),'people':people}
+        result={**old,'owner_email':scope['email'],'verified':True,'observed_at':now.isoformat(),'people':people}
         path.parent.mkdir(parents=True,exist_ok=True)
-        with NamedTemporaryFile(mode='w',dir=path.parent,delete=False) as interim:
-            json.dump(result,interim,separators=(',',':'))
-        Path(interim.name).replace(path)
+        _store_profiles(path,result)
     return result

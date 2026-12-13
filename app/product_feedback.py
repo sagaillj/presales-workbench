@@ -17,6 +17,7 @@ import urllib.error
 import urllib.request
 import uuid
 from time_savings import savings_summary
+from task_identity import eligible_work
 REPOSITORY='sagaillj/presales-workbench'
 LATEST='https://github.com/'+REPOSITORY+'/releases/latest'
 VERSION=(Path(__file__).resolve().parents[1]/'VERSION').read_text().strip() if (Path(__file__).resolve().parents[1]/'VERSION').is_file() else '0.5.1'
@@ -42,11 +43,11 @@ def form_config(contact):
     return {**c,'form_valid':valid,'direct':direct,'configured':valid or direct}
 def counts(folder,progress,now,zone):
     saved=read(Path(folder)/'product-feedback.json',{});week=week_key(now);done=0
-    for row in progress.get('tasks',{}).values():
-        if not isinstance(row,dict) or not row.get('done') or row.get('completion_kind')=='orientation' or not isinstance(row.get('updated_at'),str):continue
+    for ident,row in progress.get('tasks',{}).items():
+        if not eligible_work(row,ident) or not row.get('done') or not isinstance(row.get('updated_at'),str):continue
         try:
             at=datetime.fromisoformat(row['updated_at'].replace('Z','+00:00'))
-            if at.tzinfo and week<=now_at(at,zone).date().isoformat()<=now.date().isoformat():done+=1
+            if at.tzinfo and at<=now and week<=now_at(at,zone).date().isoformat()<=now.date().isoformat():done+=1
         except (ValueError,TypeError):pass
     return {'active_days':sum(1 for day in saved.get('active_dates',[]) if week<=day<=now.date().isoformat()),'tasks_marked_done':done}
 def feedback_eligibility(saved,now):

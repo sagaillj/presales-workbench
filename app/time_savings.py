@@ -1,6 +1,7 @@
 """Prospective completion-based estimates, never measured time or ROI."""
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
+from task_identity import eligible_work
 
 # Assumed net minutes saved after human review. Larger work requires explicit
 # task metadata; titles alone never qualify a task as a demo build.
@@ -10,7 +11,7 @@ VERSION = 1
 
 
 def completion_estimate(task):
-    if not task or task.get('orientation_guide') is True or task.get('completion_kind') in {'accept_recommendation','orientation'}:
+    if not task or not eligible_work(task):
         return None
     category = task.get('time_savings_category', 'context_review')
     if category not in RANGES:
@@ -42,8 +43,8 @@ def savings_summary(progress, now=None, zone='America/New_York', month=None, ret
     result = {}
     for period in ('week', 'month', 'all_time'):
         low = high = estimated = unestimated = 0
-        for row in progress.get('tasks', {}).values():
-            if not isinstance(row, dict) or not row.get('done') or row.get('completion_kind')=='orientation':
+        for ident, row in progress.get('tasks', {}).items():
+            if not eligible_work(row, ident) or not row.get('done'):
                 continue
             try:
                 at = datetime.fromisoformat(row['updated_at'].replace('Z', '+00:00'))
@@ -66,7 +67,9 @@ def savings_summary(progress, now=None, zone='America/New_York', month=None, ret
     months = {}
     if requested_month is None:
         keys = {month}
-        for row in progress.get('tasks', {}).values():
+        for ident, row in progress.get('tasks', {}).items():
+            if not eligible_work(row, ident):
+                continue
             try:
                 at = datetime.fromisoformat(row['updated_at'].replace('Z', '+00:00'))
                 if row.get('done') and at.tzinfo and at <= now:

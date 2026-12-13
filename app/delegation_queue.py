@@ -1,7 +1,6 @@
 """Private handoff queue shared by the hourly check and evening review."""
 from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
-import tomllib
 from zoneinfo import ZoneInfo
 
 from usage_reporting import edit_lock, read, save
@@ -66,11 +65,11 @@ def require_action_readback(folder, ident):
             raise ValueError('Verify the exact Slack send before marking this delegated draft complete.')
 
 
-def public(folder, progress, now=None):
+def public(folder, progress, now=None, *, ledger=None):
     now = now or datetime.now(timezone.utc)
     tasks = progress.get('tasks', {})
     items = []
-    for row in entries(folder)['items'].values():
+    for row in (ledger if ledger is not None else entries(folder))['items'].values():
         state = row['status']
         if state not in ACTIVE or (state != 'running' and all(
                 tasks.get(ident, {}).get('done') for ident in original_tasks(row))):
@@ -136,6 +135,9 @@ def schedule(folder, now=None, automation_root=None, receipt=None):
     if not isinstance(ident, str) or not ident or any(c not in 'abcdefghijklmnopqrstuvwxyz0123456789-_' for c in ident):
         return {}
     try:
+        # Python 3.10 lacks the standard TOML parser. Keep the rest of Workbench
+        # available and leave the next native slot unknown without verification.
+        import tomllib
         root = automation_root or Path.home() / '.codex/automations'
         job = tomllib.loads((root / ident / 'automation.toml').read_text())
         if job.get('status') != 'ACTIVE' or not matches_rule(job.get('rrule')):
@@ -143,7 +145,7 @@ def schedule(folder, now=None, automation_root=None, receipt=None):
         if Path(folder).resolve().parents[1] not in {Path(path).resolve() for path in job.get('cwds', [])}:
             return {}
         zone = ZoneInfo(receipt['timezone'])
-    except (OSError, ValueError, KeyError, TypeError):
+    except (ImportError, OSError, ValueError, KeyError, TypeError):
         return {}
     local = (now or datetime.now(timezone.utc)).astimezone(zone)
     for delta in range(8):
@@ -156,11 +158,12 @@ def schedule(folder, now=None, automation_root=None, receipt=None):
 
 
 def dashboard(folder, progress):
-    batch=public(folder,progress)
+    ledger=entries(folder)
+    batch=public(folder,progress,ledger=ledger)
     current={row['task_id']:row for row in batch['items']}
     earliest=datetime.now(timezone.utc)-timedelta(days=1)
     activity=[]
-    for row in entries(folder)['items'].values():
+    for row in ledger['items'].values():
         ident=row['task_id']
         visible=current.get(ident,row)
         state='blocked' if visible.get('return_pending') else row['status']
@@ -218,13 +221,72 @@ def enqueue(folder, packet, *, dispatch_now=False):
         return 'queued'
 
 
+def reserve(folder, ids, run, now=None):
+    """Reserve only disjoint, fresh work. The executor must still claim each exact task."""
+    import delegation_slack
+    import task_freshness
+    now=now or datetime.now(timezone.utc)
+    with edit_lock(folder,'.do-for-me-edit.lock',wait=True):
+        data=entries(folder)
+        rows=data['items']
+        progress=read(Path(folder)/'progress.json',{}).get('tasks',{})
+        reviews=read(Path(folder)/task_freshness.FILE,{}).get('items',{})
+        intents=read(Path(folder)/delegation_slack.FILE,{})
+        occupied=set()
+        for key,row in rows.items():
+            if row['status'] in ('running','blocked') or row.get('reserved_run') or key in intents:
+                occupied.update([key,*original_tasks(row)])
+        ready={}
+        for ident in dict.fromkeys(ids):
+            row=rows.get(ident)
+            if not row or row.get('status')!='queued':
+                continue
+            keys={ident,*original_tasks(row)}
+            stamp=task_freshness.stamp
+            queued=stamp(row.get('queued_at'))
+            card=row.get('return_card') or {}
+            created=stamp(card.get('created_at')) or stamp(card.get('added_at'))
+            reason=None
+            if row.get('reserved_run'):
+                since = stamp(row.get('reserved_at'))
+                if since and timedelta(0) <= now - since < timedelta(minutes=25):
+                    continue  # Leave another live launch intact.
+                reason='Reconcile the previous launch before retrying.'
+            elif keys & occupied:
+                reason='Check the earlier claim or linked action before retrying.'
+            elif not queued or queued>now or not row.get('prompt'):
+                reason='This queue entry needs review.'
+            elif any(any(progress.get(k,{}).get(f) for f in ('done','archived','deleted','deleted_at')) for k in keys):
+                reason='Task progress changed. Check the current work before retrying.'
+            else:
+                for key in keys:
+                    review=reviews.get(key,{})
+                    baseline=(created if len(keys)==1 else None) or queued
+                    checked=stamp(review.get('checked_at'))
+                    if (review.get('decision') in ('obsolete','source_unavailable') or baseline>now
+                            or now-max(baseline,checked if checked and checked<=now and review.get('decision')=='current'
+                                       else baseline)>=task_freshness.MAX_AGE):
+                        reason='Verify the latest request before retrying this task.'
+                        break
+            if reason:
+                row.update(status='blocked',reason=reason,finished_at=now.isoformat())
+                continue
+            row.update(reserved_run=run,reserved_at=now.isoformat())
+            ready[ident]=row['queued_at']
+            occupied.update(keys)
+            if len(ready)==8:
+                break
+        save(Path(folder)/FILE,data)
+        return ready
+
+
 def transition(folder, ident, action, *, run=None, reason=None):
     with edit_lock(folder, '.do-for-me-edit.lock'):
         data = entries(folder)
         row = data['items'].get(ident)
         if not row:
             raise ValueError('This task is no longer in the batch.')
-        if action == 'claim' and row['status'] == 'queued' and run and not all(
+        if action == 'claim' and row['status'] == 'queued' and run and row.get('reserved_run',run)==run and not any(
                 completed(folder, key) for key in original_tasks(row)):
             row.update(status='running', run=run, started_at=clock())
         elif action == 'reconcile' and row['status'] == 'queued' and run and recorded_outcome(folder, row):
@@ -248,6 +310,8 @@ def transition(folder, ident, action, *, run=None, reason=None):
                 raise ValueError('Record verified Workbench completion or a specific blocker before closing the claim.')
         else:
             raise ValueError('This task has changed or is already claimed. Check its status before retrying.')
+        row.pop('reserved_run', None)
+        row.pop('reserved_at', None)
         if action in {'finish', 'cancel', 'reconcile'}:
             row.pop('prompt', None)
         save(Path(folder) / FILE, data)

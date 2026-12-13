@@ -191,6 +191,10 @@ Use verified native Work connectors and approved local capture. In this backgrou
 
     def _observed_outcome(self,run,thread,turn_state):
         saved = self._saved_outcome(run)
+        if saved == 'completed':
+            from review_budget import unresolved
+            if unresolved(self.folder, run):
+                saved = 'partial'
         if not thread:
             return saved
         recorded = query(self.folder/DB_NAME,'SELECT state FROM daily_runs WHERE run_id=? AND thread_id=?',(run,thread))
@@ -213,7 +217,13 @@ Use verified native Work connectors and approved local capture. In this backgrou
         sealed = verified_daily_runs(self.folder,at).get(run)
         if sealed:
             return sealed['state']
-        zone = ZoneInfo('America/New_York')
+        profile = read(self.root/'workspace/profile.json', {})
+        settings = profile.get('schedules', {})
+        key = settings.get('timezone') if settings.get('timezone_verified') is True else None
+        try:
+            zone = ZoneInfo(key or profile.get('organization', {}).get('timezone') or 'America/New_York')
+        except (KeyError, ValueError, TypeError):
+            return None
         for day in {at.astimezone(zone).date(),(at-timedelta(minutes=32)).astimezone(zone).date()}:
             prefix = self.folder/'daily-reviews'/day.isoformat()
             review = read(prefix.with_suffix('.json'),{})

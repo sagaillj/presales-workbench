@@ -19,15 +19,35 @@ function unpack(reply){
  return payload?.result??payload;
 }
 function exactAccount(profile,email){
- if(typeof profile==='string')return profile.match(/^Email:\s*(\S+)\s*$/mi)?.[1]?.toLowerCase()===email;
- return (profile?.email_address||profile?.email||profile?.emailAddress||'').toLowerCase()===email;
+ const ids=typeof profile==='string'
+  ? [...profile.matchAll(/^Email:\s*(\S+)\s*$/gmi)].map(match=>match[1])
+  : [profile?.email_address,profile?.email,profile?.emailAddress].filter(id=>id!==undefined);
+ return ids.length>0&&ids.every(id=>typeof id==='string'&&id.toLowerCase()===email.toLowerCase());
 }
-function portalMatch(result,portal){
- if(!result||typeof result!=='object')return false;
- return Object.entries(result).some(([key,value])=>{
-  if(/^(?:hub|portal|account)_?id$/i.test(key)&&String(value)===portal)return true;
-  return portalMatch(value,portal);
- });
+function portalMatch(result,portal,required=true){
+ const values=Object.entries(result||{}).filter(([key])=>/^(?:hub|portal|account)_?id$/i.test(key));
+ return (!required||values.length>0)&&values.every(([,value])=>String(value)===portal);
+}
+function exactDeal(result,card){
+ const rows=Array.isArray(result)?result:result?.results;
+ const row=Array.isArray(rows)&&rows.length===1?rows[0]:null;
+ if(!row||String(row.id)!==card.deal||row.archived===true||!row.properties||
+    typeof row.properties!=='object'||Array.isArray(row.properties)||
+    !portalMatch(result,card.portal,false)||!portalMatch(row,card.portal,false)||
+    !portalMatch(row.properties,card.portal,false)||
+    [row.objectId,row.properties.hs_object_id].some(id=>id!==undefined&&String(id)!==card.deal)){
+  throw Error('Linked deal was not returned.');
+ }
+ return row;
+}
+function verifiedCalendars(calendars,email,attendee){
+ if(!Array.isArray(calendars)||calendars.length!==2||email===attendee)return null;
+ const id=row=>typeof row?.calendar_id==='string'?row.calendar_id.toLowerCase():'';
+ const organizer=calendars.find(row=>['primary',email].includes(id(row)));
+ const guest=calendars.find(row=>id(row)===attendee);
+ if(!organizer||!guest||organizer===guest||[organizer,guest].some(row=>
+    !Array.isArray(row.busy)||(row.errors!=null&&(!Array.isArray(row.errors)||row.errors.length))))return null;
+ return {organizer,guest};
 }
 function boundedOptions(card,now){
  return card.calendarOptions.slice(0,3).map(row=>[Date.parse(row.start||row.starts_at),Date.parse(row.end||row.ends_at)])
@@ -37,12 +57,12 @@ function linkedReads(card,email,now=Date.now()){
  const work=[];
  if(/^\d+$/.test(card.portal)&&Number.isSafeInteger(Number(card.deal))&&Number(card.deal)>0){
   work.push(['HubSpot',async call=>{
-   const org=await call('hubspot.get_organization_details',{include:['ACCOUNT_INFORMATION']});
-   if(!portalMatch(org,card.portal))throw Error('Portal binding not confirmed.');
+   const identity=await call('hubspot.get_user_details',{include:['USER_INFORMATION']});
+   if(!portalMatch(identity,card.portal)||!portalMatch(identity.userInformation,card.portal,false)||
+      !exactAccount(identity.userInformation,email))throw Error('Account binding not confirmed.');
    const result=await call('hubspot.get_crm_objects',{objectType:'deals',objectIds:[Number(card.deal)],
     properties:['dealname','dealstage','closedate','hubspot_owner_id','hs_lastmodifieddate','description']});
-   const excerpt=typeof result==='string'?result:JSON.stringify(result);
-   if(!excerpt.includes(card.deal))throw Error('Linked deal was not returned.');
+   const excerpt=JSON.stringify(exactDeal(result,card));
    return [{url:`https://app.hubspot.com/contacts/${card.portal}/record/0-3/${card.deal}`,label:'Live HubSpot deal',excerpt:transient(excerpt)}];
   }]);
  }
@@ -76,9 +96,9 @@ function linkedReads(card,email,now=Date.now()){
    const checks=await Promise.all(options.map(async ([start,end])=>{
     const time_min=new Date(start).toISOString(),time_max=new Date(end).toISOString();
     const result=await call('google_calendar.get_availability',{calendar_ids:['primary',card.calendarAttendee],time_min,time_max,response_timezone_str:'UTC'});
-    const calendars=result.calendars||[];
-    const scope=calendars.length===2&&calendars.every(row=>Array.isArray(row.busy)&&!row.errors?.length);
-    return `${time_min} to ${time_max} · ${scope?(calendars.some(row=>row.busy.length)?'A calendar is busy':'Both calendars are free'):'Availability unverified'}`;
+    const calendars=result.calendars;
+    if(!verifiedCalendars(calendars,email.toLowerCase(),card.calendarAttendee.toLowerCase()))throw Error('Availability unverified');
+    return `${time_min} to ${time_max} · ${calendars.some(row=>row.busy.length)?'A calendar is busy':'Both calendars are free'}`;
    }));
    return [{url:'https://calendar.google.com/calendar/',label:'Live Calendar free/busy',excerpt:checks.join('\n')}];
   }]);
@@ -119,13 +139,11 @@ async function refreshIntroduction(card,email,cwd,{factory=startCodex,now=Date.n
   const result=await call('google_calendar.get_availability',{
    calendar_ids:['primary',attendee],time_min:start,time_max:end,response_timezone_str:'UTC'
   });
-  const calendars=result.calendars;
-  const calendarId=row=>row?.calendar_id?.toLowerCase();
-  const organizer=calendars?.find(row=>['primary',email].includes(calendarId(row)));
-  const guest=calendars?.find(row=>calendarId(row)===attendee);
-  if(calendars?.length!==2||[organizer,guest].some(row=>!Array.isArray(row?.busy)||row.errors?.length)){
+  const pair=verifiedCalendars(result.calendars,email.toLowerCase(),attendee);
+  if(!pair){
    throw Error('Google Calendar did not return verified availability for both people. Existing times were kept.');
   }
+  const {organizer,guest}=pair;
   return {organizer:email,attendee,start,end,checked_at:new Date(now()).toISOString(),
    organizer_busy:organizer.busy,attendee_busy:guest.busy};
  }finally{client.close();}

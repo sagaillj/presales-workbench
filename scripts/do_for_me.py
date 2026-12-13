@@ -25,9 +25,12 @@ def main():
     parser.add_argument('--run')
     parser.add_argument('--task')
     parser.add_argument('--only', action='append', help='Limit ready output to an exact dispatched task ID')
+    parser.add_argument('--receipt', action='store_true', help='Return only the finish or block receipt')
     parser.add_argument('--reason')
     parser.add_argument('--evidence', type=Path)
     args = parser.parse_args()
+    if args.receipt and args.action not in {'finish', 'block'}:
+        parser.error('--receipt applies only to finish and block')
     if args.only and args.action != 'ready':
         parser.error('--only applies to ready')
     folder = ROOT / 'workspace/personal'
@@ -73,7 +76,12 @@ def main():
                                 json.loads(args.evidence.read_text()) if args.evidence else None)
     else:
         output = transition(folder, args.task, args.action, run=args.run, reason=args.reason)
-    print(json.dumps(output, ensure_ascii=False))
+    if args.receipt:
+        receipt = {key: output[key] for key in ('task_id', 'run', 'status', 'finished_at')}
+        receipt['reason'] = output['reason'] if output['status'] == 'blocked' else None
+        print(json.dumps(receipt, ensure_ascii=False, separators=(',', ':')))
+    else:
+        print(json.dumps(output, ensure_ascii=False))
 
 
 if __name__ == '__main__':

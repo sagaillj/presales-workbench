@@ -4,7 +4,10 @@ from datetime import datetime, time, timedelta, timezone
 import json
 from pathlib import Path
 import re
-from threading import Lock
+from threading import Lock, Event
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from manager_policy import crm_matches, slack_matches
+import hashlib
 from time import monotonic
 from zoneinfo import ZoneInfo
 
@@ -12,6 +15,7 @@ from dfy_runner import AppServer, cli_binary, profile_matches
 import manager_continuity as continuity
 
 _cache = {}
+_inflight = {}
 _lock = Lock()
 TTL = 300
 BUDGET = 28
@@ -114,10 +118,12 @@ def calendar_matches(call, scope, begin, end, manager_name, now, *, preview):
         response = call('google_calendar.batch_read_event',
                         {'calendar_id':scope['email'],'event_ids':keys[index:index+10]})
         actual=continuity.rows(response.get('responses'))
-        if len(actual)!=len(keys[index:index+10]):
+        expected=set(keys[index:index+10])
+        ids=[event.get('id') for event in actual]
+        if len(actual)!=len(expected) or set(ids)!=expected:
             complete=False
         for event in actual:
-            if event.get('error'):
+            if event.get('error') or event.get('id') not in expected or ids.count(event.get('id'))!=1:
                 complete=False
                 continue
             starts = continuity.moment(event.get('start'))
@@ -133,6 +139,7 @@ def calendar_matches(call, scope, begin, end, manager_name, now, *, preview):
             matches=[member for member in candidates if people=={scope['email'],member['work_email']}]
             if len(matches)==1:
                 output.append({'id':event['id'],'member':matches[0]['id'],'starts_at':starts.isoformat(),
+                               'calendar_revision':event.get('sequence'),'calendar_updated_at':event.get('updated'),
                                'ends_at':ends.isoformat() if ends else None,'source_url':link,'checked_at':now.isoformat(),'visibility':'shared',
                                'verified':True,'status':'confirmed'})
     return output,complete
@@ -146,20 +153,32 @@ def crm_filter(name, operator, value):
     return {'propertyName':name,'operator':operator,'value':value,'highValue':None,'values':[]}
 
 
-def deals(call, member, floor, now, portal):
-    identity=call('hubspot.search_owners',{'searchQuery':member['work_email'],'ownerIds':None,
-                                             'limit':4,'offset':None})
-    matches=[row for row in continuity.rows(identity.get('owners')) if row.get('isActive') is True
-             and normalized(row.get('name'))==normalized(member['name'])]
-    if len(matches)!=1 or not str(matches[0].get('ownerId','')).isdigit():
+def deals(call, member, floor, now, portal, *, config=None,saved=None):
+    from manager_team_review import OWNER,STATUS,owner_id
+    config=config or {}
+    owner_field=config.get('se_owner_property') or OWNER
+    status_field=config.get('se_status_property') or STATUS
+    owner=owner_id(call,member)
+    if not owner:
         return {},'owner_unverified',set()
-    owner=str(matches[0]['ownerId'])
     result={'worth_discussing':[]}
     ids=set()
     observed=True
+    # Hourly membership excludes other open statuses. Keep checking those and
+    # recently closed deals even when the Active/Tracking snapshot is current.
+    saved=saved or {}
+    checked=continuity.moment(saved.get('checked_at'))
+    reusable=(checked and timedelta(0)<=now-checked<timedelta(hours=1)
+              and saved.get('owner_id')==owner and saved.get('verified') is True
+              and saved.get('inventory_complete') is True
+              and saved.get('expected_count')==len(continuity.rows(saved.get('deals')))
+              and all(row.get('portal_id')==portal and row.get('owner_verified') is True
+                      for row in continuity.rows(saved.get('deals'))))
     for key,closed in [('current_deals',False),('recent_closed',True)]:
-        filters=[crm_filter('solutions_engineer_owner','EQ',owner),
+        filters=[crm_filter(owner_field,'EQ',owner),
                  crm_filter('hs_is_closed','EQ',str(closed).lower())]
+        if not closed and reusable:
+            filters.append({**crm_filter(status_field,'NOT_IN',None),'values':['Active','Tracking']})
         if closed:
             filters.append(crm_filter('closedate','GTE',str(int(floor.timestamp()*1000))))
         response=call('hubspot.search_crm_objects',{
@@ -168,20 +187,29 @@ def deals(call, member, floor, now, portal):
                       'direction':'DESCENDING'}],
             'filterGroups':[{'associatedWith':[],'filters':filters}],
             'properties':['dealname','closedate','hs_is_closed','hs_is_closed_won',
-                          'solutions_engineer_owner','solutions_engineer_status_53','hs_lastmodifieddate']})
-        observed=observed and isinstance(response.get('results'),list)
+                          owner_field,status_field,'hs_lastmodifieddate']})
+        observed=(observed and isinstance(response.get('results'),list)
+                  and len(response['results'])==response.get('total',len(response['results']))
+                  and not response.get('hasMore') and not response.get('has_more'))
         result[key]=[]
+        if reusable and not closed:
+            for row in saved['deals']:
+                if continuity.source(row.get('deal_url'),('hubspot.com',)):
+                    ids.add(row['deal_id'])
+                    result[key].append(item(f"{row['name']} · {row['status']}",row['deal_url'],checked))
         for deal in continuity.rows(response.get('results')):
             props=continuity.obj(deal.get('properties'))
             deal_id=str(deal.get('id',''))
             title=continuity.clip(props.get('dealname'),180)
-            if not deal_id.isdigit() or props.get('solutions_engineer_owner')!=owner or not title:
+            if (not deal_id.isdigit() or str(props.get(owner_field))!=owner or not title
+                    or props.get('hs_is_closed') not in (closed,str(closed).lower())):
+                observed=False
                 continue
             close=continuity.moment(props.get('closedate'))
             if closed and (not close or not floor<=close<=now):
                 continue
             suffix=('Closed won' if props.get('hs_is_closed_won')=='true' else 'Closed lost') if closed else ''
-            status=continuity.clip(props.get('solutions_engineer_status_53'),40)
+            status=continuity.clip(props.get(status_field),40)
             detail=' · '.join(value for value in (title,suffix,close.date().isoformat() if closed else status) if value)
             ids.add(deal_id)
             url=f'https://app.hubspot.com/contacts/{portal}/record/0-3/{deal_id}'
@@ -248,28 +276,56 @@ def decorate(call, member, floor, last, result, ids, mapping, now, topics):
 
 
 def collect(root, scope, config, packet, *, preview, observed=None, connect=signed_in):
-    if not scope or not config.get('email'):
+    """Only one in-flight read per verified policy, roster and evidence revision."""
+    if not scope or config.get('email')!=scope['email'] or preview:
+        return {}
+    policy=config.get('policy') or {}
+    current=config.get('valid_scope')
+    if not current or 'calendar' not in policy.get('allowed',()) or not current():
         return {}
     now=observed or datetime.now(timezone.utc)
-    zone=ZoneInfo(config.get('timezone') or 'America/New_York')
+    zone=ZoneInfo(config['timezone'])
     today=now.astimezone(zone).date()
-    key=(str(Path(root).resolve()),scope['email'],scope.get('observed_at'),today,preview,config['email'],packet.get('observed_at'))
+    revision=hashlib.sha256(json.dumps([packet,scope,config.get('inventories')],sort_keys=True).encode()).hexdigest()
+    key=(str(Path(root).resolve()),scope['email'],policy['revision'],revision,today,zone.key)
     with _lock:
         if key in _cache and monotonic()-_cache[key][0]<TTL:
             return _cache[key][1]
-    start=datetime.combine(today,time.min,zone)
+        pending=_inflight.get(key)
+        if not pending:
+            _inflight[key]=Event()
+    if pending:
+        pending.wait(BUDGET)
+        with _lock:
+            cached=_cache.get(key)
+        return cached[1] if cached and current() else {}
+    try:
+        result=_read_prep(root,scope,config,packet,now,zone,connect)
+        if not current():
+            return {}
+        return remember(key,result)
+    finally:
+        with _lock:
+            _inflight.pop(key).set()
+
+
+def _read_prep(root,scope,config,packet,now,zone,connect):
+    start=datetime.combine(now.astimezone(zone).date(),time.min,zone)
     result={'calendar_state':'unavailable','absence_state':'unavailable','meetings':[],'people':{},'absences':[]}
     manager_name=scope.get('manager',{}).get('name') or scope.get('name','')
     if not manager_name:
         return result
     deadline=monotonic()+BUDGET
+    valid=config['valid_scope']
+    policy=config['policy']
     try:
         with connect(root) as (client,thread):
-            call=lambda name,args:native(client,thread,name,args,deadline)
+            def call(name,args):
+                return native(client,thread,name,args,deadline-6) if valid() else {}
             profile = call('google_calendar.get_profile',{})
             if not profile_matches({'structuredContent':profile},config['email']):
                 return result
-            all_meetings,complete=calendar_matches(call,scope,start,start+timedelta(days=2),manager_name,now,preview=preview)
+            all_meetings,complete=calendar_matches(call,scope,start,start+timedelta(days=2),manager_name,now,preview=False)
             all_meetings=[row for row in all_meetings
                           if (continuity.moment(row.get('ends_at')) or continuity.moment(row['starts_at']))>now]
             result.update(meetings=all_meetings,calendar_state='verified' if complete else 'partial')
@@ -277,38 +333,56 @@ def collect(root, scope, config, packet, *, preview, observed=None, connect=sign
                 result['absences'],checked=config['absence_reader'](call,start,start+timedelta(days=10))
                 result['absence_state']='verified' if checked else 'partial'
             if not all_meetings:
-                return remember(key,result)
-            history,_=calendar_matches(call,scope,start-timedelta(days=28),now,manager_name,now,preview=preview)
-            crm=call('hubspot.get_user_details',{'include':['USER_INFORMATION']})
-            portal=crm.get('accountId')
-            confirmed=(str(portal).isdigit() and continuity.obj(crm.get('userInformation')).get('email')==config['email'])
-            for member in scope['members']:
-                member_history=[row for row in history if row['member']==member['id']]
-                if not any(row['member']==member['id'] for row in all_meetings):
-                    continue
-                brief={}
-                last=max(member_history,key=lambda row:row['starts_at'],default=None)
-                last_at=continuity.moment(last['starts_at']) if last else None
-                if last_at:
-                    displayed=last_at.astimezone(zone).strftime('%b %d, %Y')
-                    brief['last_discussion']=[item(f'Previous 1:1 on {displayed} · calendar record',last['source_url'],now)]
-                start_scan=start-timedelta(days=14)
-                coverage={'crm':'unavailable'}
-                ids=set()
-                if confirmed:
-                    crm_rows,coverage['crm'],ids=deals(call,member,start_scan,now,portal)
-                    brief.update(crm_rows)
-                if continuity.owned(packet,scope,now):
-                    saved=continuity.obj(continuity.obj(packet.get('people')).get(member['id']))
-                    topics=saved.get('opportunity_searches') if not preview else []
-                else:
-                    topics=[]
-                coverage.update(decorate(call,member,max(last_at or start_scan,start_scan),last_at,brief,ids,
-                                         config.get('public_deal_channels',{}),now,topics))
-                result['people'][member['id']]={**brief,'coverage':coverage}
-    except (RuntimeError,TimeoutError,ValueError,OSError):
+                return result
+            history,_=calendar_matches(call,scope,start-timedelta(days=28),now,manager_name,now,preview=False)
+    except (RuntimeError,TimeoutError,ValueError,OSError,KeyError,TypeError):
         result['calendar_state']='partial' if result['meetings'] else 'unavailable'
-    return remember(key,result)
+        return result
+
+    due={row['member'] for row in all_meetings}
+    def prepare(member):
+        brief={}
+        coverage={'crm':'unavailable','slack':'unavailable'}
+        ids=set()
+        last=max((row for row in history if row['member']==member['id']),key=lambda row:row['starts_at'],default=None)
+        last_at=continuity.moment(last['starts_at']) if last else None
+        if last_at:
+            displayed=last_at.astimezone(zone).strftime('%b %d, %Y')
+            brief['last_discussion']=[item(f'Previous 1:1 on {displayed} · calendar record',last['source_url'],now)]
+        floor=start-timedelta(days=14)
+        if continuity.owned(packet,scope,now):
+            saved=continuity.obj(continuity.obj(packet.get('people')).get(member['id']))
+            topics=saved.get('opportunity_searches')
+        else:
+            topics=[]
+        if not {'crm','slack'}.intersection(policy['allowed']) or not valid() or monotonic()>=deadline-1:
+            return {**brief,'coverage':coverage}
+        limit=min(deadline-1,monotonic()+max(2, BUDGET/max(2,(len(due)+2)//3)))
+        with connect(root) as (client,thread):
+            def call(name,args):
+                return native(client,thread,name,args,limit) if valid() else {}
+            if 'crm' in policy['allowed']:
+                crm=call('hubspot.get_user_details',{'include':['USER_INFORMATION']})
+                portal=str(policy['crm']['portal_id'])
+                if crm_matches(crm,scope['email'],portal,policy['crm'].get('owner_id')):
+                    crm_rows,coverage['crm'],ids=deals(call,member,floor,now,portal,
+                            config=policy['crm'],saved=config.get('inventories',{}).get(member['id']))
+                    brief.update(crm_rows)
+            if 'slack' in policy['allowed']:
+                account=call('slack.slack_read_user_profile',{'response_format':'detailed'})
+                if slack_matches(account,scope['email'],policy['workspace'],policy.get('slack_id')):
+                    coverage.update(decorate(call,member,max(last_at or floor,floor),last_at,brief,ids,
+                                             config.get('public_deal_channels',{}),now,topics))
+        return {**brief,'coverage':coverage}
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        jobs={pool.submit(prepare,member):member['id'] for member in scope['members'] if member['id'] in due}
+        for future in as_completed(jobs):
+            try:
+                result['people'][jobs[future]]=future.result()
+            except (RuntimeError,TimeoutError,ValueError,OSError,KeyError,TypeError):
+                result['people'][jobs[future]]={'coverage':{'crm':'partial','slack':'unavailable'}}
+    return result
 
 
 def remember(key,result):
@@ -354,7 +428,7 @@ def shared_absences(call,scope,calendar_id,start,end):
     return output,checked
 
 
-def team_week(root,scope,prefs,selected,packet,zone):
+def team_week(root,scope,prefs,selected,packet,zone,*,valid_scope=None):
     now=datetime.now(timezone.utc)
     local=ZoneInfo(zone)
     today=now.astimezone(local).date()
@@ -366,11 +440,11 @@ def team_week(root,scope,prefs,selected,packet,zone):
     rows=[]
     checked=False
     shared=prefs.get('shared_calendar_id')
-    if prefs.get('source_reads_enabled') is True and isinstance(shared,str) and shared:
+    if valid_scope and valid_scope() and isinstance(shared,str) and shared:
         try:
             with signed_in(root) as (client,thread):
                 deadline=monotonic()+10
-                call=lambda tool,args:native(client,thread,tool,args,deadline)
+                call=lambda tool,args:native(client,thread,tool,args,deadline) if valid_scope() else {}
                 profile=call('google_calendar.get_profile',{})
                 if profile_matches({'structuredContent':profile},scope['email']):
                     rows,checked=shared_absences(call,scope,shared,datetime.combine(first,time.min,local),

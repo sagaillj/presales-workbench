@@ -106,6 +106,19 @@ class SlackReadPlanTests(unittest.TestCase):
         r['results_total']=159
         with self.assertRaisesRegex(ValueError,'No-progress'):record_page(p,i,r)
 
+    def test_date_children_cannot_discard_unresolved_parent_message(self):
+        p,ident=self.plan()
+        row=self.message(1)
+        row.update(thread_required=True,thread_complete=False)
+        p=record_page(p,ident,self.receipt(p,ident,[row]))
+        p=split_window(p,ident)
+        for child in p['shards'][ident]['children']:
+            p=record_page(p,child,self.receipt(p,child,[]))
+            p=self.close(p,child)
+        status=shard_status(p,ident)
+        self.assertFalse(status['ready'])
+        self.assertEqual(status['pending_message_keys'],['D_TEST/1'])
+
     def test_split_limits_and_restart_budget_do_not_loop(self):
         c=self.config();c['window_start']='2026-11-30T00:00:00-05:00';p=new_plan(c);i=next(iter(p['shards']))
         with self.assertRaises(ValueError):split_window(p,i)

@@ -86,6 +86,20 @@ function install(doc){
   const minute=Math.floor(seconds/60),digits=value=>String(value).padStart(2,'0');
   runtime.textContent=(minute>=60?Math.floor(minute/60)+':'+digits(minute%60):minute)+':'+digits(seconds%60);
  }
+ let poll,clock;
+ function pause(){
+  root.clearTimeout(poll);root.clearInterval(clock);
+  poll=clock=undefined;
+ }
+ function schedule(){
+  if(doc.hidden){pause();return;}
+  if(busy)return;
+  root.clearTimeout(poll);
+  const active=status?.active||status?.manual_review?.active||doc.getElementById('manual-review-run')?.dataset.running==='true';
+  poll=root.setTimeout(refresh,active?2500:30000);
+  if(runtime.hidden){root.clearInterval(clock);clock=undefined;}
+  else if(clock===undefined)clock=root.setInterval(paintClock,1000);
+ }
  async function refresh(){
   if(doc.hidden||busy)return;
   busy=true;
@@ -93,10 +107,27 @@ function install(doc){
    const response=await root.fetch('/api/live-activity'+modeQuery,{cache:'no-store'});
    status=response.ok?await response.json():null;
   }catch(_){status=null;}
-  finally{busy=false;paint();doc.dispatchEvent(new root.CustomEvent('workbench-live-activity',{detail:status}));}
+  finally{
+   busy=false;
+   if(!doc.hidden){
+    paint();
+    doc.dispatchEvent(new root.CustomEvent('workbench-live-activity',{detail:status}));
+   }
+   schedule();
+  }
  }
+ function resume(){
+  pause();
+  // Browsers commonly deliver visibilitychange and focus together.
+  if(!doc.hidden&&!busy)poll=root.setTimeout(refresh,100);
+ }
+ doc.addEventListener('visibilitychange',resume);
+ root.addEventListener('focus',resume);
+ root.addEventListener('pagehide',pause);
+ root.addEventListener('pageshow',event=>{if(event.persisted)resume();});
+ // A locally started daily review should never wait for the next idle check.
+ doc.getElementById('manual-review-run')?.addEventListener('click',()=>root.queueMicrotask(schedule));
  void refresh();
- root.setInterval(refresh,2500);root.setInterval(paintClock,1000);doc.addEventListener('visibilitychange',refresh);
 }
 root.document?.addEventListener('DOMContentLoaded',()=>install(root.document));
 })(globalThis);

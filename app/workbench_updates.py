@@ -4,10 +4,86 @@ from pathlib import Path
 import threading
 import hashlib
 import product_feedback as feedback
+import json
+import urllib.request
+import urllib.error
+from usage_reporting import edit_lock
 
 _LOCK=threading.RLock()
 FILE='workbench-updates.json'
 AUTOMATIC_POLICY='existing-daily-review-v1'
+
+
+def release_hint(etag):
+    """Fetch a public change hint only. Never follow a URL supplied by the document."""
+    from automatic_updates import OfficialRedirect
+    url='https://github.com/'+feedback.REPOSITORY+'/releases/latest/download/release.json'
+    headers={'User-Agent':'Workbench-release-check'}
+    if etag:
+        headers['If-None-Match']=etag
+    opener=urllib.request.build_opener(OfficialRedirect())
+    try:
+        with opener.open(urllib.request.Request(url,headers=headers),timeout=6) as response:
+            raw=response.read(4097)
+            if len(raw)>4096:
+                raise ValueError('Oversized release hint')
+            return json.loads(raw)['version'],response.headers.get('ETag')
+    except urllib.error.HTTPError as exc:
+        if exc.code==304 and etag:
+            return None,etag
+        raise
+
+
+def poll_release(root,folder,*,now=None,probe=release_hint,fetch=None):
+    """At most one metadata check per interval. Installation stays in daily maintenance."""
+    root,folder=Path(root),Path(folder)
+    clock=_now(now)
+    cache=folder/'release-probe.json'
+    with edit_lock(folder,'.release-probe.lock'):
+        saved=feedback.read(folder/FILE,{})
+        if (not checks_enabled(saved,root) or local_preview_hold(folder,root)
+                or (root/'.git').exists() or not (root/'BUNDLE-MANIFEST.json').exists()):
+            return 'disabled'
+        previous=feedback.read(cache,{})
+        if previous.get('retry_at') and datetime.fromisoformat(previous['retry_at'])>clock:
+            return 'cached'
+        installed=(root/'VERSION').read_text().strip()
+        try:
+            hint,etag=probe(previous.get('etag'))
+            if hint is None:
+                hint=previous['version']
+            if feedback.version_tuple(hint)>feedback.version_tuple(installed):
+                existing=saved.get('result') or {}
+                if existing.get('latest')!=hint or existing.get('status')!='checked':
+                    # A changed hint bypasses the normal one-day metadata cache only.
+                    if not checks_enabled(feedback.read(folder/FILE,{}),root):
+                        return 'disabled'
+                    status=state(folder,force=True,installed=installed,fetch=fetch,now=clock,root=root)
+                    if status.get('status')!='checked' or status.get('latest')!=hint:
+                        raise ValueError('Stable assets not ready')
+            feedback.write(cache,{'version':hint,'etag':etag,'checked_at':clock.isoformat(),
+                                  'retry_at':(clock+timedelta(minutes=5)).isoformat()})
+            return 'checked'
+        except (TypeError,ValueError,RuntimeError,OSError,KeyError):
+            failures=min(5,previous.get('failures',0)+1)
+            feedback.write(cache,{**previous,'failures':failures,
+                                  'retry_at':(clock+timedelta(minutes=min(60,5*2**failures))).isoformat()})
+            return 'retry'
+
+
+def start_monitor(root,folder):
+    if (Path(root)/'.git').exists():
+        return
+    stop=threading.Event()
+    def run():
+        while not stop.is_set():
+            try:
+                poll_release(root,folder)
+            except (ValueError, OSError, RuntimeError, TypeError):
+                pass
+            stop.wait(300)
+    threading.Thread(target=run,name='workbench-release-hint',daemon=True).start()
+    return stop
 
 def _now(now=None):return now or datetime.now(timezone.utc)
 def _due(stamp,now):

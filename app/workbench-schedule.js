@@ -51,19 +51,32 @@ function jobRows(queue){
 function trackJobs({getQueue,setQueue,redraw,refresh}){
  const query=new URLSearchParams(root.location.search);
  const endpoint='/api/do-for-me'+(query.get('mode')==='personal'?'?mode=personal':'');
- let busy=false;
- root.setInterval(async()=>{
+ let busy=false,timer;
+ const doc=root.document;
+ // The batch dialog has its own reader. A timeline repaint would also discard keyboard focus.
+ const paused=()=>doc.hidden||doc.querySelector('dialog[open]:not(.wb-ask-sheet),#schedule-content:focus-within,#recent-feed:focus-within,#earlier-feed:focus-within');
+ async function poll(){
   const prior=getQueue();
-  if(busy||root.document.hidden||!prior?.activity?.some(job=>['queued','running'].includes(job.status)))return;
+  if(busy||!prior?.activity?.some(job=>['queued','running'].includes(job.status))||paused())return;
   busy=true;
   try{
    const response=await root.fetch(endpoint,{cache:'no-store'});if(!response.ok)return;
    const next=await response.json();
-   if(getQueue()!==prior||JSON.stringify(prior.activity)===JSON.stringify(next.activity))return;
+   if(paused()||getQueue()!==prior||JSON.stringify(prior.activity)===JSON.stringify(next.activity))return;
    setQueue(next);redraw();
    if(next.activity.some(row=>['complete','blocked'].includes(row.status)&&prior.activity.some(old=>old.task_id===row.task_id&&old.status!==row.status)))refresh();
   }catch{}finally{busy=false;}
- },3500);
+ }
+ function resume(){
+  root.clearInterval(timer);
+  if(doc.hidden)return;
+  void poll();
+  timer=root.setInterval(poll,3500);
+ }
+ doc.addEventListener('visibilitychange',resume);
+ doc.addEventListener('close',resume,true);
+ root.addEventListener('focus',resume);
+ resume();
 }
 root.WorkbenchSchedule={actions,displayDate,safeLink,jobRows,trackJobs};
 })(globalThis);

@@ -17,7 +17,7 @@ FOLDER = 'five-minute-slack'
 LOCK = '.five-minute-slack.lock'
 HEADER = re.compile(r'^### Result \d+ of \d+\s*$', re.M)
 CHANNEL = re.compile(r'^Channel:[^\n]*\(ID: ([CDG][A-Z0-9]+)\)\s*$', re.M)
-AUTHOR = re.compile(r'^From: ([^\n]+?)\s*\(ID: ([UW][A-Z0-9]+)\)\s*$', re.M)
+AUTHOR = re.compile(r'^From: ([^\n]*?)\s*\(ID: ([BUW][A-Z0-9]+)\)(?:[ \t]+\[BOT\])?\s*$', re.M)
 STAMP = re.compile(r'^Message_ts: ([0-9]{10}\.[0-9]{6})\s*$', re.M)
 LINK = re.compile(r'^Permalink: \[link\]\((https://[^\s)]+)\)\s*$', re.M)
 CURSOR = re.compile(r'cursor `([A-Za-z0-9+/=_-]+)`')
@@ -64,10 +64,12 @@ def parse_results(content, start, end):
         if not excerpt:
             continue
         parsed += 1
-        if not start <= when <= end:
+        if not start <= when < end:
             continue
         ident = f'{channel[1]}:{stamp[1]}'
-        version = sha256((author[2]+'\n'+excerpt).encode()).hexdigest()
+        version = sha256(body.strip().encode()).hexdigest()
+        if ident in rows and rows[ident]['version'] != version:
+            return {}, False
         # DM channel IDs are more reliable than a display title.
         direct = channel[1].startswith('D') or bool(re.search(r'^Channel:\s*(?:Direct Message|DM with)\b', fields, re.M | re.I))
         rows[ident] = {'key': ident, 'channel': channel[1], 'author_id': author[2],
@@ -76,7 +78,7 @@ def parse_results(content, start, end):
                        'clipped': len(excerpt) > 650 or excerpt.endswith(('…', '...')),
                        'version': version}
     empty = '\nNo results found.\n' in content
-    return rows, (empty or bool(headings) and parsed == len(headings))
+    return rows, (empty and not headings or not empty and bool(headings) and parsed == len(headings))
 
 
 def discover(client, thread, owner, start, end, *, deal_channels=(), pages=1):
@@ -104,9 +106,17 @@ def discover(client, thread, owner, start, end, *, deal_channels=(), pages=1):
                 state = 'unavailable'
                 break
             found, valid = parse_results(data['results'], start, end)
+            if (data.get('owner_id',owner)!=owner or
+                    label=='mapped_deal_channels' and any(r['channel'] not in deal_channels for r in found.values()) or
+                    label=='direct_and_group_dms' and any(not (r['direct'] or r['group_dm']) for r in found.values())):
+                state = 'wrong_scope'
+                break
             rows.update(found)
             malformed = malformed or not valid
             pagination = data.get('pagination_info') or ''
+            if pagination.startswith('End of results') and CURSOR.search(pagination):
+                state = 'conflict'
+                break
             if pagination.startswith('End of results'):
                 state = 'checked'
                 break
@@ -152,6 +162,8 @@ def verify_sample(folder, rows, receipt, through=None):
             continue
         key, outcome = verdict.get('id'), verdict.get('decision')
         if isinstance(key, str) and key in wanted and outcome in ('actionable', 'no_action', 'pending'):
+            if key in accepted and accepted[key] != outcome:
+                return {'state':'conflicting_decisions','not_classified':len(rows)}
             accepted[key] = outcome
     try:
         with edit_lock(folder, LOCK):

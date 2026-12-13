@@ -41,11 +41,41 @@ function install(doc){
   const open=host.querySelector('details')?.open,prefs=state?.preferences;
   host.innerHTML='<details class="demo-flow-settings"'+(open?' open':'')+'><summary>Demo preparation · your standard flow</summary><p>Demo prep cards appear in Customer work when a completed prep with the rep or an explicit agreement supports a demo you are preparing. A deal-specific agenda takes priority.</p><form id="demo-flow-form"><label for="demo-standard-flow">Standard demo flow</label><textarea id="demo-standard-flow" rows="9" maxlength="6000" '+(!prefs||busy?'disabled':'')+'>'+E((prefs?.flow||[]).join('\n'))+'</textarea><p class="settings-hint">One step per line, up to 12. Keep the flow focused on customer outcomes and omit irrelevant features.</p><label for="demo-preferences-notes">Additional demo preferences</label><textarea id="demo-preferences-notes" rows="3" maxlength="2000" '+(!prefs||busy?'disabled':'')+' placeholder="For example: keep the story brief; show reporting first.">'+E(prefs?.notes||'')+'</textarea><div class="demo-build-actions"><button type="submit" class="quiet-button" '+(!prefs||busy?'disabled':'')+'>Save demo flow</button><button type="button" class="text-button" id="demo-flow-default" '+(!prefs||busy?'disabled':'')+'>Use standard flow</button></div></form><p id="demo-flow-status" role="status">'+E(message)+'</p><p class="settings-hint">These preferences stay local. The card copies a prompt; it does not grant DDG, source, build or calendar permissions.</p></details>';
  }
- async function load(){const id=++requestId;try{const next=await request();if(id!==requestId)return;state=next;message='';renderSettings();}catch(error){if(id!==requestId)return;message=error.message;renderSettings();}}
+ const dialog=doc.getElementById('settings-dialog'),panel=doc.getElementById('settings-panel-general');
+ const visible=()=>!doc.hidden&&dialog?.open&&panel&&!panel.hidden;
+ const canReload=()=>visible()&&!busy&&!dirty()&&!doc.getElementById('demo-flow-settings')?.contains(doc.activeElement);
+ let loading=false,timer;
+ async function load(){
+  if(loading||!canReload())return;
+  const id=++requestId;
+  loading=true;
+  try{
+   const next=await request();
+   // Keep the revision paired with the editor even if the user started typing during the read.
+   if(id!==requestId||!canReload())return;
+   if(state&&!message&&JSON.stringify(state.preferences)===JSON.stringify(next.preferences))return;
+   state=next;message='';renderSettings();
+  }catch(error){
+   if(id!==requestId||!canReload())return;
+   message=error.message;renderSettings();
+  }finally{loading=false;}
+ }
  doc.addEventListener('submit',async event=>{
   if(event.target.id!=='demo-flow-form')return;event.preventDefault();if(busy||!state)return;
-  const body={action:'preferences',revision:state.preferences.revision,flow:doc.getElementById('demo-standard-flow').value.split('\n').map(s=>s.trim()).filter(Boolean),notes:doc.getElementById('demo-preferences-notes').value};
-  busy=true;++requestId;try{const prefs=await request(body);state={...state,preferences:prefs};message='Demo flow saved on this computer.';doc.dispatchEvent(new CustomEvent('workbench-demo-preparation-saved',{detail:message}));}catch(error){message=error.message;}finally{busy=false;if(!dirty())renderSettings(true);else renderSettings();}
+  const flow=doc.getElementById('demo-standard-flow'),notes=doc.getElementById('demo-preferences-notes');
+  const text=flow.value;
+  const body={action:'preferences',revision:state.preferences.revision,flow:text.split('\n').map(s=>s.trim()).filter(Boolean),notes:notes.value};
+  busy=true;++requestId;
+  try{
+   const prefs=await request(body);
+   state={...state,preferences:prefs};
+   // Newer keystrokes remain dirty if they landed while the save was in flight.
+   flow.defaultValue=text;notes.defaultValue=body.notes;
+   message='Demo flow saved on this computer.';
+   doc.dispatchEvent(new CustomEvent('workbench-demo-preparation-saved',{detail:message}));
+  }catch(error){message=error.message;}
+  finally{busy=false;renderSettings();}
+
  });
  function stepsIn(editor){return editor.value.split('\n').map(step=>step.trim()).filter(Boolean);}
  const savingAgendas=new WeakSet();
@@ -99,10 +129,21 @@ function install(doc){
   finally{button.disabled=false;}
 
  });
- root.addEventListener?.('focus',load);doc.addEventListener('visibilitychange',()=>{if(!doc.hidden)void load();});
- // Same passive browser-refresh cadence as the work list; no model call or job.
- root.setInterval?.(()=>{if(!doc.hidden)void load();},60000);
- renderSettings();void load();return {load,renderSettings};
+ function sync(){
+  root.clearInterval(timer);
+  if(!visible())return;
+  void load();
+  timer=root.setInterval(load,60000);
+ }
+ if(dialog&&panel){
+  const observer=new root.MutationObserver(sync);
+  observer.observe(dialog,{attributes:true,attributeFilter:['open']});
+  observer.observe(panel,{attributes:true,attributeFilter:['hidden']});
+  root.addEventListener('focus',load);
+  doc.addEventListener('visibilitychange',sync);
+  sync();
+ }
+ return {load,renderSettings};
 }
 const isOpen=(id,rank)=>selectedDemo===undefined?rank===1:selectedDemo===id;
 const api={install,bodyHTML,isOpen,safeUrl};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.WorkbenchDemoPreparation=api;
