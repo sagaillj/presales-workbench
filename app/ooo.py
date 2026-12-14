@@ -411,7 +411,7 @@ def settle(entry, target, caps, adapter, persist, at):
         return
     try:
         if target in CALENDARS:
-            write_calendar(entry,target,adapter,persist)
+            write_calendar(entry,target,adapter,persist,at)
         elif target=='slack':
             write_slack(entry,adapter,persist,at)
         else:
@@ -422,7 +422,7 @@ def settle(entry, target, caps, adapter, persist, at):
         entry['steps'][target] = step('failed',f'Could not verify {LABELS[target]}. Retry checks the provider before making changes.')
 
 
-def write_calendar(entry,target,adapter,persist):
+def write_calendar(entry,target,adapter,persist,at=None):
     request = google_event(entry,target)
     calendar_id = entry['calendar_ids'][target]
     event = adapter.read_calendar(calendar_id,request['id'])
@@ -446,6 +446,8 @@ def write_calendar(entry,target,adapter,persist):
     entry['refs'][target] = ref
     entry.get('calendar_before_edit',{}).pop(target,None)
     entry['steps'][target] = step('saved','Saved and verified in Google Calendar.',link=ref['link'])
+    if target=='primary':
+        entry['primary_verified_at'] = current(at).isoformat()
 
 
 def write_slack(entry,adapter,persist,at):
@@ -780,6 +782,8 @@ def write_browser_outcomes(entry, job, verified, issue):
             if target=='gmail':
                 entry.pop('gmail_before_edit',None)
             entry['steps'][target] = step('saved',receipt['detail'],link=receipt['link'])
+            if target=='primary' and receipt.get('ref'):
+                entry['primary_verified_at'] = current(None).isoformat()
         else:
             entry['steps'][target] = step('needs_attention',issue)
     job['state'] = 'finished'

@@ -360,9 +360,15 @@ def execute(root, packet=None, *, connect=signed_in, now=None):
                 profile = call('hubspot.get_user_details', {'include':['USER_INFORMATION']})
                 if not crm_matches(profile,scope['email'],scope['portal'],scope['owner']):
                     raise ValueError('Verify the current CRM account and owner.')
-                records, count = {}, 0
+                records, assigned, count = {}, {}, 0
                 for key,relation,props in inventory(call,scope,ids):
                     count += 1
+                    # Local join for private deal prep. Never return the inventory to a model.
+                    modified = instant(props.get('hs_lastmodifieddate'))
+                    if (not ids and relation == 'assigned' and modified and modified <= clock()
+                            and text(props.get(scope['status'])).casefold() not in
+                            ('completed','rejected','under escalation review')):
+                        assigned[key] = [str(props[scope['assigned']]), modified.isoformat()]
                     row = candidate(key,relation,props,scope,at)
                     if row:
                         records[key] = row
@@ -377,7 +383,7 @@ def execute(root, packet=None, *, connect=signed_in, now=None):
                             and current(previous.get('reviewed_at'), at, timedelta(hours=24))):
                         records[key] = previous
                 snapshot = {'state':'checked','binding':scope['binding'],'scan_id':uuid4().hex,
-                            'checked_at':clock().isoformat(),'records':records,'examined':count}
+                            'checked_at':clock().isoformat(),'records':records,'examined':count,'assigned':assigned}
                 result = shortlist(snapshot,scope)
             guard()
             save(path,snapshot)

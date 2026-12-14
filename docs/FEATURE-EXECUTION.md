@@ -30,8 +30,13 @@ confirmation rules still apply; report a blocked write instead of pretending it 
    approved scope must be used; do not fall back silently to proposals. Missing
    sources or approval must yield a precise receipt and actionable setup explanation.
 3. For enabled weekly_qci_reviews, use QCI.md within this existing authorized daily
-   review. On Friday, or the next approved review if this week's packet is missing,
-   incrementally prepare the due local weekly packet/index and publish to Coaching.
+   review. Reuse `workspace/personal/hourly-qci-evidence.json`. Capture changed
+   owner contributions and goal or feedback evidence in place with
+   `python3 app/qci_review.py capture workspace/personal/private-delta.json` per QCI.md.
+   On Friday, or the next approved review if this week's packet is missing,
+   run `python3 app/qci_review.py weekly YYYY-MM-DD` for the actual through-date.
+   Verify the returned packet and index against the private owner view. Publish
+   only permitted Coaching highlights. Never copy private activity into team views.
    Reuse this week's saved evidence, preserve manual edits and avoid duplicate
    manager drafts. Midweek catch-up covers the current week through the actual
    cutoff. No separate weekly job or message is required. Respect an explicit
@@ -51,7 +56,9 @@ confirmation rules still apply; report a blocked write instead of pretending it 
 5. For each tracked feature, save the actual outcome with `feature-record`. Preserve
    original run clocks and finished attempts. A no-matches result means a genuinely
    reviewed inventory; a source gap is source_blocked, never no_matches. Not due
-   needs proof of an existing current-week packet. Partial saves remain partial.
+   needs proof of an existing current-week packet. Partial saves require the same verified
+   artifact if saved is positive. Use not_due for a packet already counted
+   by an earlier run. Never count the same saved packet twice.
    Diagnose the first real failure and rerun only its affected phase under the
    existing recovery process. Status polls and update chats are not daily runs.
 
@@ -77,7 +84,9 @@ Exact fields (values must describe actual work, never placeholders):
   unknown_save, source_coverage, not_due, no_matches, or other.
 - `evidence_path`: a .json or .md file inside this private workspace, relative to
   the workspace. For CALLs retain native ID/deal/owner/type/body/time readback;
-  for QCI retain verified packet path/index/Coaching readback; for channels retain
+  for QCI completed or not_due use the command's returned `evidence_path`. The
+  receipt verifies owner, week, index and packet against saved owner evidence.
+  For channels retain
   native channel ID and exact verified membership. Raw text never enters telemetry.
 
 Settings → Automatic features → Version & execution status shows the installed

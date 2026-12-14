@@ -1,5 +1,11 @@
 # Daily closeout
 
+On both editions follow [Private review inputs](PRIVATE-BRIEF.md) within this
+run. Save only changed evidence under existing grants and feature switches.
+Reuse the verified Calendar read, [QCI ledger](QCI.md) and current
+[deal assignments](DEAL-DOSSIERS.md). Keep private drafts out of tasks and
+shared coaching. Do not add agent turns or replay unchanged conversations.
+
 For opted-in local CRM checks, use `python3 scripts/crm_changes.py --day YYYY-MM-DD` with the verified local date and [CRM changes](SCHEDULING.md#crm-changes). Check changed IDs first. Preserve the final delta, membership checks and all gaps.
 
 The **Run daily review** button in the Workbench footer starts the current

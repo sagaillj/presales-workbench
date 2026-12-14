@@ -1,5 +1,11 @@
 # Codex setup, then straight into Workbench
 
+For optional private IC 1:1 prep, record the exact verified reporting manager
+in `organization.manager.email` and the offset-aware evidence time in
+`organization.manager.verified_at` only when already confirmed by an approved
+source. Never infer the reporting line from meeting attendance. Missing proof
+does not block onboarding. See [Private review inputs](PRIVATE-BRIEF.md).
+
 ## Before the first long setup
 
 For the first long setup, select the newest available GPT Sol model in Codex's model picker and set reasoning to High (currently GPT-6.2 Sol, model ID: gpt-6.2-sol).

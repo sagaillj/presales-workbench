@@ -99,14 +99,14 @@ globalThis.WorkbenchDelegation=(()=>{
   const button=existing||document.createElement('button');
   if(!existing){button.type='button';button.className='quiet-button';done.before(button);}
   button.classList.add('delegate-card-button');
-  button.textContent='Do this for me';button.title=actionDescription(task,card);
+  button.textContent=task.demo_build?'Build with Codex':'Do this for me';button.title=actionDescription(task,card);
   button.dataset.delegateId=card.dataset.taskCard;
   const info=card.querySelector('.demo-build-tooltip');
   if(info)info.textContent=button.title;
   const context=document.createElement('button');
   context.className='quiet-button delegate-more';context.type='button';
   context.innerHTML='<svg viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="m2.5 4.25 3.5 3.5 3.5-3.5"/></svg>';
-  context.title='Add context to Do this for me';context.setAttribute('aria-label',context.title);
+  context.title='Add context to '+button.textContent;context.setAttribute('aria-label',context.title);
   context.setAttribute('aria-haspopup','dialog');
   context.dataset.delegateContext=button.dataset.delegateId;
   const group=document.createElement('span');

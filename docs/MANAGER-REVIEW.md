@@ -7,6 +7,12 @@ Compare actual decisions and commitments across sources. Capture only the
 few changes that need the manager. Keep this evidence in the manager's local
 workspace. It does not submit CRM changes, send messages, or grant access.
 
+For the manager's own work follow [Private review inputs](PRIVATE-BRIEF.md)
+and [QCI](QCI.md) during the existing review. Reuse changed personal Calendar
+and [deal evidence](DEAL-DOSSIERS.md) for coverage. Treat direct-report evidence
+as separate from the manager's own contributions. Never ingest another
+person's private 1:1 brief, QCI ledger or self-review draft.
+
 ## Parallel team intake
 
 Run this in the manager's own verified Workbench during the existing evening review.

@@ -554,6 +554,7 @@ function interventionRow(row, enabled, host) {
     append(el('div',undefined,'manager-prep-body'),
       append(el('div',undefined,'intervention-copy'),el('h3','Decision or action needed'),el('p',row.action)),
       append(el('div',undefined,'intervention-copy'),el('h3',label),el('p',row.change)),evidence));
+  if (row.url) detail.dataset.interventionUrl=row.url;
   return detail;
 }
 
@@ -568,6 +569,7 @@ async function showInterventions(host, belongs, snapshotRevision) {
     if (rows.length) rows[0].open=true;
     host.replaceChildren(...[el('h2','Deal interventions'),...rows,
       !rows.length || queue.state!=='verified' ? empty(message) : null].filter(Boolean));
+    window.WorkbenchPrivate?.interventions(panel);
   } catch (_) {
     if (revision===snapshotRevision) host.replaceChildren(el('h2','Deal interventions'),empty('Manager action evidence is unavailable.'));
   }
@@ -670,6 +672,7 @@ async function showCoaching(renderRevision) {
   append(panel, heading('Coaching', 'Private quarterly priorities, examples of progress, and a follow-up for your next 1:1.', picker));
   const result = el('div');
   result.setAttribute('aria-live','polite');
+  if (selected==='self' && data.mode==='verified') window.WorkbenchPrivate?.manager(panel,'profile');
   if (selected!=='self' && data.mode!=='sample') {
     const highlights=el('div');
     panel.append(highlights);
@@ -963,7 +966,10 @@ function render() {
   }
   if (current === 'team' && teamCalendarOpen && data.team_calendar_enabled) showTeamCalendar(token);
   else if (current === 'team' || current === 'internal') showWork(current === 'internal');
-  if(current==='team'&&!teamCalendarOpen&&person==='all')window.WorkbenchDealSignals?.mount(panel,data.deal_signals);
+  if(current==='team'&&!teamCalendarOpen&&person==='all'){
+    window.WorkbenchDealSignals?.mount(panel,data.deal_signals);
+    if(data.mode==='verified')window.WorkbenchPrivate?.manager(panel,'work');
+  }
   if (current === 'profile') {
     const banner=el('div',undefined,'workspace-profile-banner');
     const header=el('header');

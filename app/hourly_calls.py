@@ -109,6 +109,9 @@ def inventory(root, client, thread, email, at, unpack, *, database=None, calenda
         if not isinstance(response.get('events'), list):
             return {**result, 'gap': 'Live Calendar events unavailable.'}
         if calendar_observer:
+            from hourly_calendar_cards import observe_calendar
+            observe_calendar(Path(root)/'workspace/personal', email, response['events'], at, zone,
+                             complete=not response.get('next_page_token'), start=lower, end=upper)
             calendar_observer(response['events'])
         occurrences = timed_events(response['events'], lower, upper)
         ended = [key for key, (_, end) in occurrences.items() if end <= at]

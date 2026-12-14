@@ -35,3 +35,8 @@ The private workspace keeps the latest inventory attempt in
 `fast-deal-intake-latest.json`, current membership in `fast-deal-intake.json`
 and one cost receipt per attempted turn under `deal-intake-usage/`. The weekly
 report separates measured costs, estimates and missing observations.
+
+During approved preparation, reuse the [private deal dossier](DEAL-DOSSIERS.md)
+for the exact assignment. Save changed evidence from that same check after
+membership verification. Never expand the hourly read or duplicate a task
+just to fill a dossier.

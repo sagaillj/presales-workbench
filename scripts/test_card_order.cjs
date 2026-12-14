@@ -21,3 +21,19 @@ test('pointer drop and keyboard reorder persist the same operation',async()=>{
  listeners.keydown(event('b',{key:'Home'}));await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(saved[1].ids,['b','a','c']);
  listeners.pointerdown(event('a'));listeners.pointercancel();assert.equal(saved.length,2);assert.equal(controller.isBusy(),false);
 });
+test('the arc skips over a dot with a keyboard-accessible move label in both lanes',()=>{
+ for (const lane of ['external','internal']) {
+  const footer={querySelector:()=>null,append(n){this.skip=n;}};
+  const card={dataset:{taskCard:'task'},closest:s=>s==='#'+lane+'-work'?{}:null,
+   querySelector:s=>s.includes('footer')?footer:s.includes('title-text')?{textContent:'Verify pilot'}:null};
+  globalThis.WorkbenchOrder.decorateSkipControls({querySelectorAll:()=>[card],
+   createElement:tag=>({tag,dataset:{},setAttribute(k,v){this[k]=v;}})});
+  const skip=footer.skip;
+  assert.equal(skip.tag,'button');assert.equal(skip.type,'button');
+  assert.equal(skip.dataset.skipLane,lane);assert.equal(skip.dataset.skipCard,'task');
+  assert.match(skip['aria-label'],/Skip for now.*bottom.*Verify pilot/);
+  assert.match(skip.innerHTML,/<svg.*aria-hidden="true".*<path.*<circle/);
+  assert.doesNotMatch(skip.innerHTML,/↓/);
+ }
+ assert.deepEqual(globalThis.WorkbenchOrder.skipped(['one','two','three'],'one'),['two','three','one']);
+});

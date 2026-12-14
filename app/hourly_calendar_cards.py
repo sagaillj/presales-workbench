@@ -20,6 +20,19 @@ def clock(value):
         return None
 
 
+def observe_calendar(folder, email, events, now, zone, *, complete=False, start=None, end=None):
+    """Fan out already verified primary rows. Private suggestions cannot block prep."""
+    from importlib import import_module
+    results = {}
+    for name, module in (('coverage', 'ooo_coverage'), ('one_on_one', 'one_on_one')):
+        try:
+            bounds = dict(complete=complete, start=start, end=end) if name == 'coverage' else {}
+            results[name] = import_module(module).observe(folder, email, events, now, zone, **bounds)
+        except Exception:
+            results[name] = None
+    return results
+
+
 def remember(folder, events, now):
     """An absent event proves nothing. Persist only explicit native observations."""
     observed = now.isoformat()
@@ -273,6 +286,8 @@ def refresh_occurrences(folder, client, thread, email, now, unpack, *, zone=None
     if not profile_matches(client.tool(thread, 'google_calendar.get_profile', {}), email):
         raise ValueError('Calendar account could not be verified for pending occurrences.')
     response = search_events(client, thread, lower, upper, zone or configured_zone(folder), unpack)
+    observe_calendar(folder, email, response['events'], now, zone or configured_zone(folder),
+                     complete=not response.get('next_page_token'), start=lower, end=upper)
     reconcile_occurrences(folder, client, thread, response['events'], now, unpack)
     if response.get('next_page_token'):
         raise ValueError('Calendar coverage needs another page.')

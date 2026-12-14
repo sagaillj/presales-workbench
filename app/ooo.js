@@ -379,6 +379,7 @@ function install(doc){
  }
  function receive(next){
   const previousEntries=JSON.stringify(state?.entries);
+  const importFinished=state?.calendar_import_running&&!next.calendar_import_running;
   state=next;
   dialog.querySelector('#ooo-timezone').textContent=state.timezone?`Time zone · ${state.timezone}`:'';
   const importStatus=dialog.querySelector('[data-ooo-import-status]');
@@ -390,7 +391,9 @@ function install(doc){
   if(!shownMonth||shownMonth<currentMonth)shownMonth=currentMonth;
   renderDays();
   refreshForm();
-  if(previousEntries!==JSON.stringify(state.entries))renderEntries();
+  const changed=previousEntries!==JSON.stringify(state.entries);
+  if(changed)renderEntries();
+  if((changed||importFinished)&&root.dispatchEvent&&root.Event)root.dispatchEvent(new root.Event('workbench:coverage-change'));
   scheduleStatus();
  }
  function scheduleStatus(){

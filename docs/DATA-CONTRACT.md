@@ -32,7 +32,9 @@ The backend injects profile, workspace_mode, automation_status and progress at r
 
 ## Coaching view
 
-Use coaching.focus for practices (id/title/prompt/proof_rule/status/feedback_ids), coaching.feedback and coaching.evidence for stable source records, and coaching.view.review for the saved week. The review can contain week_start/week_end/status/headline/highlights/lowlights/next_week_focus/coverage/manager_communication_id. Links and the actual reviewed extent are essential. Missing source material stays missing.
+Use coaching.focus for practices (id/title/prompt/proof_rule/status/feedback_ids), coaching.feedback and coaching.evidence for stable source records, and `coaching.weekly_reviews` (an array keyed by stable `id`) for saved weeks. Include an ISO `week_end` and source-linked `highlights` and `lowlights` arrays with `text`, `source_url` and stable `evidence_id`. Merge the same week by ID while preserving edits. The review can contain week_start/week_end/status/headline/highlights/lowlights/next_week_focus/coverage/manager_communication_id. Links and the actual reviewed extent are essential. Missing source material stays missing.
+
+Private QCI uses the same weekly shape in `workspace/personal/qci/verified/` with a separate owner-bound index. Keep private contributions and performance drafts out of shared state and team APIs. The local app sends the verified edition (ic or manager) as `X-Workbench-View`. For the owner view use `/api/private-review?mode=personal&view=profile` or the requested `view` of `quarter`, `previous-quarter`, `year` or `previous-year`. See QCI.md for the evidence contract.
 
 Store detailed call ledgers, source cursors, research, source transcripts and weekly Markdown under workspace/personal/. The app does not expose arbitrary files from that directory over HTTP. Source material should remain separate from reusable skills and examples so the clean export can be shared again.
 

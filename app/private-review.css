@@ -1,0 +1,33 @@
+.owner-space:empty { display:none }
+.owner-space { min-width:0; grid-column:1/-1 }
+.owner-card {
+  box-sizing:border-box; min-width:0; max-width:100%; margin:12px 0 18px;
+  padding:14px 18px; border-radius:14px; border:1px solid var(--line,#acb7c4);
+  background:var(--surface,transparent); color:inherit; font-size:14px;
+  line-height:1.5; overflow-wrap:anywhere; text-align:left;
+}
+.owner-card h2 { margin:3px 0 10px; font-size:17px; font-weight:650; line-height:1.4 }
+.owner-card small { display:block; font-size:12px; font-weight:500; opacity:.84 }
+.owner-card p { font-size:14px; color:inherit; margin:5px 0; line-height:1.55 }
+.owner-card a { display:inline-block; font-weight:650; color:inherit; text-underline-offset:3px; margin:4px 15px 4px 0 }
+.owner-card summary { font-weight:650; cursor:pointer; font-size:14px; line-height:1.5; padding:5px 0 }
+.owner-card details,.owner-point+.owner-point { margin-top:10px; border-top:1px solid var(--line,#acb7c4); padding-top:8px }
+.owner-card button,.owner-card select {
+  min-height:38px; margin:10px 9px 7px 0; max-width:100%; padding:6px 12px;
+  border:1px solid var(--line,#acb7c4); border-radius:8px; background:transparent;
+  color:inherit; font:inherit; cursor:pointer;
+}
+.owner-card button { background:color-mix(in srgb,currentColor 7%,transparent); font-weight:600 }
+.owner-card textarea { display:block; box-sizing:border-box; width:100%; padding:12px; font:inherit;
+  border:1px solid var(--line,#acb7c4); border-radius:8px; color:inherit; background:transparent; resize:vertical }
+.owner-card :focus-visible,.owner-card:focus-visible { outline:2px solid currentColor; outline-offset:2px }
+.owner-latest { white-space:pre-wrap }
+.owner-context { grid-column:1/-1; margin:10px 0 0; padding:8px 14px }
+/* Keep the open/closed cue visible inside the compact task's own disclosure. */
+details.owner-card > summary,.owner-card details > summary { display:flex; flex-flow:row nowrap; align-items:baseline; gap:9px; list-style:none }
+.owner-card summary::-webkit-details-marker { display:none }
+details.owner-card > summary::before,.owner-card details > summary::before {
+  content:""; display:inline-block; flex:0 0 6px; width:6px; height:6px; margin:0 3px 2px 0;
+  border:solid var(--teal,currentColor); border-width:0 2px 2px 0; transform:rotate(-45deg);
+}
+details.owner-card[open] > summary::before,.owner-card details[open] > summary::before { transform:rotate(45deg) }

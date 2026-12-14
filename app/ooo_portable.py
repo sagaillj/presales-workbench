@@ -80,6 +80,9 @@ class Planner:
                         status = 'partial' if primary else status
                 if primary:
                     ooo.import_calendar(self.folder,self.settings,primary,shared,shared_complete=shared_checked)
+                import ooo_coverage
+                ooo_coverage.observe(self.folder.parent.parent,self.settings['email'],primary,now,
+                                     self.settings['timezone'],complete=verified,start=start,end=end)
         except (OSError, RuntimeError, ValueError, KeyError, TypeError, TimeoutError):
             pass
         finally:

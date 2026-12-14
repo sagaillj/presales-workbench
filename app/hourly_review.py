@@ -536,7 +536,9 @@ class HourlyReview:
             day = end.astimezone(ZoneInfo(zone))
             path = self.folder/'daytime-reviews'/f'{day:%Y-%m-%d}'/f'{day:%H%M}-{expected["attempt"]}.json'
             path.parent.mkdir(parents=True, exist_ok=True)
-            qci = features.get('weekly_qci_reviews', bool(self.manager_scope)) is True and prefs.get('weekly_qci_reviews',True)
+            qci = (features.get('weekly_qci_reviews', bool(self.manager_scope)) is True
+                   and prefs.get('weekly_qci_reviews',True) is True
+                   and profile.get('preferences',{}).get('modules',{}).get('weekly_qci',True) is True)
             try:
                 turn = reader.turn(thread, prompt(run,start,end,sources,samples,path,qci=qci,manager=bool(self.manager_scope),
                                    slack_windows=slack_windows,contract=expected),effort='low',timeout=90,collect_usage=measure)
@@ -556,7 +558,11 @@ class HourlyReview:
                 journal.settle(run, [u for u in updates if u[0] in journal.scopes])
                 pending = journal.publish()
                 if qci and record['status']=='completed' and not record['remaining_gaps'] and not any(u[3]=='pending' for u in updates):
-                    staged_qci = hourly_qci.stage(self.folder,record,self.email)
+                    # Recheck the separate QCI switch in case it changed mid-turn.
+                    active = not self.preference_source or self.preferences().get('weekly_qci_reviews') is True
+                    if active:
+                        reviewed = ({'email'} if gmail else set()) | ({'slack'} if slack else set())
+                        staged_qci = hourly_qci.stage(self.folder,record,self.email,allowed=reviewed,through=end)
                 if slack:
                     import slack_fast
                     try:

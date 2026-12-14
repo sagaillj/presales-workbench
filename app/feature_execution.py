@@ -49,6 +49,15 @@ def record(folder, body):
         prior = next((r for r in saved['receipts'] if (r['feature_id'],r['run_id']) == (body['feature_id'],body['run_id'])), None)
         if prior and prior != body:raise ValueError('Preserve finished attempts; use a distinct actual retry run ID')
         if not prior:
+            if body['feature_id']=='weekly_qci_reviews' and (body['saved'] or body['state']=='not_due'):
+                import qci_review
+                if body['evidence_path'] != evidence.relative_to(folder).as_posix():
+                    raise ValueError('Use the exact weekly evidence path')
+                if body['saved']>1 or (body['saved'] and any(
+                        r['feature_id']=='weekly_qci_reviews' and r['saved']
+                        and r.get('evidence_path')==body['evidence_path'] for r in saved['receipts'])):
+                    raise ValueError('Count the verified packet once. Use not_due for an unchanged packet.')
+                qci_review.verify_week(folder,evidence,ops.clock(body['finished_at']),current_week=body['state']=='not_due')
             saved['receipts'].append(body);storage.save(folder/'feature-execution.json', saved)
     return {'recorded': True, 'duplicate': bool(prior), 'feature_id': body['feature_id'], 'state': body['state']}
 

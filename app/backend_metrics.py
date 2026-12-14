@@ -9,13 +9,13 @@ from urllib.parse import urlsplit
 import uuid
 
 ROUTES = {'/api/'+name: name for name in (
-    'state','operations','usage-reporting','maintainer-usage','career-opportunities',
+    'private-review','state','operations','usage-reporting','maintainer-usage','career-opportunities',
     'review-failure-reporting','review-notice','task-archive','archive',
     'automation-features','value-assumptions','progress','communications',
     'weekly-suggestions','card-order','product-feedback','workbench-update',
     'run-metrics','review-health','local-changes','onboarding','release','handoff')}
 SPANS = {'usage_delivery','usage_pull'}
-CLI = {'deal-scan','deal-review','record','start','heartbeat','finish','status','eval-prompt','eval','usage-send','career-status','career-import','ingest-usage','team-usage','codex-status','bind-codex-thread','daily-start','daily-heartbeat','daily-finish'}
+CLI = {'private-brief','dossier-update','dossier-show','qci-capture','qci-weekly','deal-scan','deal-review','record','start','heartbeat','finish','status','eval-prompt','eval','usage-send','career-status','career-import','ingest-usage','team-usage','codex-status','bind-codex-thread','daily-start','daily-heartbeat','daily-finish'}
 BOUNDS = (1,5,10,25,50,100,250,500,1000,2500,5000,10000)
 
 

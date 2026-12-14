@@ -85,4 +85,11 @@ invitation and authorizes no unrelated calendar edit, message or external write.
 
 ## Demo build cards
 
-Use DEMO-BUILD.md for the Customer work demo-flow card, source-backed capture, editable standard flow and copy-only DDG/build/tab handoff. This is separate from booking the internal prep sync.
+Use DEMO-BUILD.md for the Customer work demo-flow card, source-backed capture, editable standard flow and Codex build handoff. Build with Codex queues the selected agenda in the existing delegation flow. Without delegation the copy action prepares a prompt. Keep the verified similar demo and related resources on the same card. This is separate from booking the internal prep sync.
+
+## Reuse evidence
+
+Check the [private deal dossier](DEAL-DOSSIERS.md) for the exact assigned
+deal. Carry forward confirmed facts and save changed evidence from this prep.
+Use at most one approved synthetic example with matching industry, size and
+technical requirement. If no example qualifies, omit it silently.

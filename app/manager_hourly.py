@@ -87,7 +87,7 @@ def wispr_candidates(db, occurrences, scope, end):
 
 def run_lane(worker, client, thread, run, end, probe_only):
     from hourly_calls import timed_events
-    from hourly_calendar_cards import reconcile_occurrences, search_events
+    from hourly_calendar_cards import observe_calendar, reconcile_occurrences, search_events
     from hourly_review import api_estimate, native_cost, payload
     scope = worker.manager_scope
     profile = manager_profile(worker.root)
@@ -113,6 +113,8 @@ def run_lane(worker, client, thread, run, end, probe_only):
             return {**session, 'gap':'Manager scope changed during intake.'}
         session['identity_verified'] = True
         if not probe_only:
+            observe_calendar(worker.folder, scope['email'], native['events'], end, profile['schedules']['timezone'],
+                             complete=not native.get('next_page_token'), start=lower, end=end+timedelta(hours=3))
             reconcile_occurrences(pilot.folder, client, thread, native['events'], end, payload)
             # Personal task cards and the manager view have different ledgers.
             from hourly_calendar_cards import remember

@@ -14,7 +14,7 @@
       let footer=card.querySelector(':scope > .card-footer-actions');
       let button=card.querySelector(':scope > .skip-for-now')||footer?.querySelector(':scope > .skip-for-now');
       if(!footer){footer=doc.createElement('footer');footer.className='card-footer-actions';footer.setAttribute('aria-label','Card display actions');card.append(footer)}
-      if(!button){const lane=card.closest('#external-work')?'external':'internal';button=doc.createElement('button');button.type='button';button.className='skip-for-now';button.dataset.skipCard=card.dataset.taskCard;button.dataset.skipLane=lane;button.title='Skip for now · move to the bottom';button.setAttribute('aria-label','Skip for now: '+(card.querySelector('h2,h3,strong')?.textContent||'this card'));button.innerHTML='<span aria-hidden="true">↓</span><span class="skip-label">Skip for now</span>'}
+      if(!button){const lane=card.closest('#external-work')?'external':'internal';button=doc.createElement('button');button.type='button';button.className='skip-for-now';button.dataset.skipCard=card.dataset.taskCard;button.dataset.skipLane=lane;button.title='Skip for now · move to the bottom';button.setAttribute('aria-label','Skip for now · move to bottom · '+(card.querySelector('.work-card-title-text,h2,h3,strong')?.textContent||'this card'));button.innerHTML='<svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 16a9.5 9.5 0 0 1 18.7-2.3M16 11l5.4 3.6 1.1-6.1"/><circle cx="12" cy="16.5" r="2.5" fill="currentColor" stroke="none"/></svg><span class="skip-label">Skip for now</span>'}
       if(button.parentElement!==footer)footer.append(button);
     }
   }

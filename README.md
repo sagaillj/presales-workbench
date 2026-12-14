@@ -4,6 +4,8 @@ A personal presales operating loop: prepare, follow through and improve.
 
 [Source repository](https://github.com/sagaillj/presales-workbench) · [Versioned releases](https://github.com/sagaillj/presales-workbench/releases) · [Contributing](docs/CONTRIBUTING.md)
 
+[Private review and 1:1 prep](docs/PRIVATE-BRIEF.md) · [Reusable deal context](docs/DEAL-DOSSIERS.md) · [Work laptop experiments](docs/WORK-LAPTOP-BACKLOG.md)
+
 ## Start with your assistant
 
 Download the ZIP to Downloads, then paste this into Codex or Claude Code with local file access:
