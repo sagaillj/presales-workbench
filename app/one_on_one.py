@@ -7,6 +7,7 @@ from hourly_qci import SENSITIVE
 from zoneinfo import ZoneInfo
 
 import automation_preferences
+import recommendation_checks as advice
 from manager_continuity import clip, obj, rows
 from manager_policy import source_enabled
 from usage_reporting import edit_lock, read, save
@@ -198,7 +199,8 @@ def capture(folder, profile, packet, now):
                 raise ValueError('Each topic needs current, attributed, approved source evidence.')
             if key in current and stamp(current[key]['at'])>when:
                 continue
-            if row['status']=='resolved':
+            if (row['status']=='resolved' or advice.disputed(row)
+                    or (current.get(key,{}).get('status')=='resolved' and when==stamp(current[key]['at']))):
                 current[key]={'at':row['at'],'status':'resolved'}
                 continue
             summary, ask = clip(row.get('impact'),280), clip(row.get('ask'),220)
@@ -233,7 +235,7 @@ def themes(notes,profile,now):
     for row in notes.values():
         when = stamp(obj(row).get('at'))
         if (when and timedelta(0)<=now-when<=timedelta(days=7) and row.get('status')=='open'
-                and row.get('kind') in TOPICS and allowed_link(profile,row.get('source_url'))):
+                and advice.specific(row.get('ask')) and row.get('kind') in TOPICS and allowed_link(profile,row.get('source_url'))):
             groups.setdefault((row['kind'],row['topic']),[]).append(row)
     output = []
     for (kind,_), group in groups.items():
@@ -278,7 +280,7 @@ def summary(root,profile,deals,initiatives,*,now=None):
         changed = stamp(item.get('changed_at'))
         if (item.get('owner_email')!=binding[0] or not changed or
                 not timedelta(0)<=now-changed<=timedelta(days=7) or not item.get('change')
-                or not item.get('ask')):
+                or advice.disputed(item) or not advice.specific(item.get('ask'))):
             continue
         talking.append({k:item.get(k,'') for k in ('deal_id','name','source_url','change','blocker','ask','changed_at')})
     talking.sort(key=lambda x:(bool(x['blocker']),stamp(x['changed_at'])),reverse=True)

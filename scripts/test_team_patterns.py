@@ -199,7 +199,11 @@ class Patterns(unittest.TestCase):
                 self.capture(deals=self.deals,themes=[dict(theme,examples=[dict(calls[0],**fields)])])
         self.capture(deals=self.deals,themes=[theme])
         self.assertEqual(self.show()['items'][0]['member_name'],'Alex')
-        self.capture(1,themes=[dict(theme,examples=[dict(calls[0],source_url=calls[1]['source_url'])])])
+        self.capture(1,themes=[dict(theme,examples=[dict(calls[0],required_step=True)])])
+        self.assertEqual(self.show()['items'],[])
+        self.capture(2,themes=[dict(theme,examples=[dict(calls[0],corrected=True)])])
+        self.assertEqual(len(self.show()['items']),1)
+        self.capture(3,themes=[dict(theme,examples=[dict(calls[0],source_url=calls[1]['source_url'])])])
         self.assertEqual(self.show()['items'],[])
 
     def test_thread_mirrors_cannot_create_a_pattern(self):
@@ -230,6 +234,106 @@ class Patterns(unittest.TestCase):
         self.assertEqual(self.show()['items'],[])
         with self.assertRaises(ValueError):
             self.capture(1,themes=[dict(self.theme,title='A different issue')])
+
+    def test_counterexample_does_not_endorse_a_strength_or_erase_it(self):
+        rows = [dict(x,customer_barrier=False,observation=reason) for x,reason in zip(self.examples,[
+            'Buyer verified the invoice fields in discovery.', 'Buyer checked tax code mapping.',
+            'Buyer supplied a sample address record.', 'Buyer needed a live technical test instead.'])]
+        rows[-1]['position'] = 'counterexample'
+        strength = dict(self.theme,kind='strength',title='Early sample validation',
+                        action='Offer an early mapping test when a sample exists.',examples=rows)
+        self.capture(deals=self.deals,themes=[strength])
+        item, = self.show()['items']
+        self.assertEqual(item['count'],3)
+        self.assertEqual(item['kind'],'strength')
+        self.assertIn('Exception',item['evidence'][-1]['observation'])
+        self.assertIn('counterexample',item['detail'])
+        self.capture(1,themes=[dict(strength,examples=[dict(rows[1],position='counterexample')])])
+        self.assertEqual(self.show()['items'],[])
+
+    def test_direct_contradiction_holds_only_its_proposal(self):
+        other = dict(self.theme,id='export',title='Test imports stalled',
+                     action='Review the sandbox import path.',examples=[
+                         dict(x,observation='No test file for region '+str(i),customer_barrier=False)
+                         for i,x in enumerate(self.examples)])
+        self.capture(deals=self.deals,themes=[other,self.theme])
+        veto = dict(self.examples[-1],position='contradicts_action',customer_barrier=False,
+                    observation='Integration alternative is prohibited under the signed policy.')
+        self.capture(1,themes=[dict(self.theme,examples=[veto])])
+        self.assertEqual([c['id'] for c in self.show()['items']],['export'])
+        self.capture(2,themes=[self.theme])
+        self.assertEqual([c['id'] for c in self.show()['items']],['export'])
+        self.capture(3,themes=[dict(self.theme,examples=[dict(self.examples[-1],corrected=True)])])
+        self.assertEqual(len(self.show()['items']),2)
+
+    def test_specific_resolution_and_later_buyer_acceptance(self):
+        rows = [dict(x,criterion_id='mapping') for x in self.examples]
+        self.capture(deals=self.deals,themes=[dict(self.theme,examples=rows)])
+        # The recorded buyer acceptance resolves only the matching criterion on deal one.
+        self.assertEqual(self.show()['items'][0]['count'],3)
+        self.capture(1,themes=[dict(self.theme,examples=[dict(rows[1],position='resolved')])])
+        self.assertEqual(self.show()['items'],[])
+        self.capture(2,themes=[dict(self.theme,examples=rows)])
+        self.assertEqual(self.show()['items'],[])
+        self.capture(3,themes=[dict(self.theme,examples=[dict(rows[1],corrected=True)])])
+        self.assertEqual(self.show()['items'][0]['count'],3)
+
+    def test_post_close_buyer_debrief_requires_verification_and_label(self):
+        later = (self.now+timedelta(seconds=1)).isoformat()
+        rows = [dict(x,at=later) for x in self.examples[:3]]
+        self.capture(1,deals=self.deals,themes=[dict(self.theme,examples=rows)],inventory=self.inventory)
+        self.assertEqual(self.show()['items'],[])
+        rows = [dict(x,debrief_verified=True) for x in rows]
+        self.capture(2,themes=[dict(self.theme,examples=rows)],inventory=self.inventory)
+        item, = self.show()['items']
+        self.assertEqual(item['lost_with_issue'],3)
+        self.assertIn('post-close',item['detail'])
+        self.assertTrue(all('post-close' in e['observation'] for e in item['evidence']))
+
+    def test_coaching_follows_speaker_and_holds_on_judgments(self):
+        calls = [dict(deal_id=str(i),member='alex',source_url='https://app.gong.io/call?id='+str(i),
+                      at=self.at,offset_seconds=i*10,speaker_verified=True,customer_call=True,actor_member='alex',
+                      observation='Validated export mapping '+str(i),attributed=True,verified=True) for i in (1,3,5)]
+        strength = dict(self.theme,member='alex',scope='individual',category='se',kind='strength',examples=calls,
+                        title='Mapping checks',action='Share the validation process in a peer session.')
+        self.capture(deals=self.deals,themes=[strength])
+        self.assertEqual(self.show()['items'][0]['member_name'],'Alex')
+        self.capture(1,themes=[dict(strength,examples=[dict(calls[0],actor_member='blair')])])
+        self.assertEqual(self.show()['items'],[])
+        self.capture(2,themes=[dict(strength,examples=[dict(calls[0],corrected=True)])])
+        self.assertEqual(len(self.show()['items']),1)
+        self.capture(3,themes=[dict(strength,action='Rank the SE as a top performer.')])
+        self.assertEqual(self.show()['items'],[])
+        self.capture(4,themes=[dict(strength,latest_context_checked=True)])
+        self.assertEqual(len(self.show()['items']),1)
+        self.capture(5,themes=[dict(strength,examples=[dict(calls[1],actor_role='rep')])])
+        self.assertEqual(self.show()['items'],[])
+
+    def test_generic_action_disputes_and_retractions_retire_prior_advice(self):
+        self.capture(**self.full)
+        self.capture(1,themes=[dict(self.theme,examples=[],action='Follow up.')])
+        self.assertEqual(self.show()['items'],[])
+        self.capture(2,themes=[dict(self.theme,action='Follow up with enablement about the import field test.')])
+        self.assertEqual(len(self.show()['items']),1)
+        self.capture(3,themes=[dict(self.theme,scope_changed=True)])
+        self.assertEqual(self.show()['items'],[])
+        self.capture(4,themes=[dict(self.theme,latest_context_checked=True)])
+        self.assertEqual(len(self.show()['items']),1)
+        self.capture(5,themes=[dict(id='datahub',status='retracted',verified=True)])
+        self.capture(6,themes=[self.theme])
+        self.assertEqual(self.show()['items'],[])
+        self.capture(7,themes=[dict(self.theme,latest_context_checked=True)])
+        self.assertEqual(len(self.show()['items']),1)
+
+    def test_no_renewal_from_unrelated_delta(self):
+        self.capture(**self.full)
+        self.capture(8*86400,deals=[self.deals[9]])
+        period = self.inventory['start'][:7]
+        self.assertEqual(self.show(period,days=8)['items'],[])
+        self.capture(8*86400+1,themes=[dict(self.theme,examples=[],latest_context_checked=True)])
+        self.assertEqual(self.show(period,days=8)['items'][0]['count'],4)
+        self.capture(8*86400+2,themes=[dict(self.theme,examples=[],resolved=True)])
+        self.assertEqual(self.show(period,days=8)['items'],[])
 
     def test_current_day_requires_a_final_receipt(self):
         self.capture(**self.full)

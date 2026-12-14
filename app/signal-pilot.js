@@ -130,11 +130,10 @@
     if(!deal?.total || !deal.criteria?.length)return;
     const first=deal.criteria.find(c=>c.state!=='accepted');
     const summary=deal.accepted+'/'+deal.total+' buyer criteria accepted';
-    const title=first?(host.classList.contains('owner-context')?'To prove next':summary)+' · '+first.requirement:
+    const title=first?(host.classList.contains('owner-context')?'Open criterion':summary)+' · '+first.requirement:
       'All recorded criteria met · '+deal.total+' accepted';
     const box=fold(title,'pilot-technical');
-    if(first)box.append(el('p','Next test · '+first.next_test));
-    else box.append(el('p','Consider skipping a repeat demo unless requirements or decision makers have changed.'));
+    if(first?.next_test)box.append(el('p','Next test · '+first.next_test));
     for(const c of deal.criteria){
       const item=el('div',null,'pilot-proof');
       const state=c.state[0].toUpperCase()+c.state.slice(1);

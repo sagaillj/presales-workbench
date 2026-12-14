@@ -19,22 +19,46 @@ from workbench_edition import public as edition
 
 FILE = 'deal-signals.json'
 MAX_PAGES, PAGE, SHORTLIST, VISIBLE = 24, 100, 6, 3
+EVIDENCE_VERSION = 2
 TECHNICAL = re.compile(
-    r'\b(?:migrat\w*|sync\w*|integrat\w*|api|sandbox|export\w*|import\w*|workflow\w*|'
+    r'\b(?:migrat\w*|sync\w*|integrat\w*|apis?|sandbox|(?:ex|im)port(?:s|ed|ing|er)?|workflow\w*|'
     r'security|sso|saml|scim|oauth|audit|data (?:model|mapping|residency)|prototype|'
     r'architecture|permissions?|custom objects?|data transfer|implementation)\b', re.I)
 UNRESOLVED = re.compile(
     r'\b(?:require\w*|must|need\w*|cannot|blocked|blocking|unproven|unresolved|'
     r'unverified|fail\w*|risk|pending|missing|validate|confirm|test|prove|demonstrate)\b', re.I)
 CLOSED = re.compile(
-    r'\b(?:solved|resolved|approved|passed|accepted|cancelled|canceled|no longer|'
-    r'no (?:technical )?(?:blockers?|issues?|need|gaps?)|not (?:needed|required|blocked))\b', re.I)
+    r'\b(?:solved|resolved|approved|passed|accepted|cancelled|canceled|completed|waived|declined|'
+    r'no longer|no (?:open |remaining )?(?:technical )?(?:blockers?|issues?|need|gaps?)|'
+    r'not (?:needed|required|blocked|a blocker)|out of scope|(?:do|does)n[’\']t need|'
+    r'(?:do|does|will) not (?:need|require)|(?:needs?|requires?) no|'
+    r'no (?:\w+ ){1,5}(?:needed|required|requested|necessary))\b', re.I)
+NOT_DONE = re.compile(r"\b(?:not|never|\w+n['’]t) (?:yet )?(?:approved|resolved|passed|accepted|completed)\b",re.I)
+UNCERTAIN = re.compile(
+    r'\b(?:might|may(?! \d)|could(?! (?:you|the se)\b)|possibly|perhaps|hypothetical\w*|speculat\w*|potentially|'
+    r'optional|nice[- ]to[- ]have|if needed|someday|eventually)\b', re.I)
+DEFERRED = re.compile(
+    r'\b(?:post[- ]?(?:sale|purchase|signature|close)|after (?:the )?(?:purchase|signing|signature|close)|'
+    r'not until|on hold|deferred|no action (?:needed|required))\b', re.I)
+COVERED = re.compile(
+    r'\b(?:(?<!no )(?:se|solutions? engineer|technical support) '
+    r'(?:(?:is|has|was|already|been) )*(?:assigned|engaged|involved|covering|supporting|handling)|'
+    r'no (?:additional )?(?:se|solutions? engineer|technical) (?:help|support|involvement) (?:needed|required))\b', re.I)
+OTHER_OWNER = re.compile(
+    r'\b(?:vendor|partner|rep|ae|customer|buyer) (?:owns|is handling|will handle|is responsible for)\b', re.I)
+ON_TRACK = re.compile(
+    r'\b(?:(?:forecast|close(?: date)?|commit) (?:is |remains )?(?:on track|unchanged|unaffected|safe|not at risk)|'
+    r'no (?:forecast|close) risk|'
+    r'no (?:impact (?:on|to)|risk to) (?:the )?(?:forecast|close|commit))\b', re.I)
+DEPENDENCY = re.compile(
+    r'\b(?:must|require[ds]?|needs?|needed|cannot|blocked|blocking|failed|failing|unresolved|'
+    r'unverified|unproven|missing|pending|before (?:signing|close|purchase))\b', re.I)
 CHASE = re.compile(
     r'\b(?:chase|follow[\s-]?up|poke|nudge|ping|check in|circle back|'
     r'no (?:reply|response)|waiting (?:on|for)|awaiting (?:a )?(?:reply|response)|'
     r'email (?:the |our )?(?:rep|ae|buyer)|reach out)\b', re.I)
 MIGRATION = re.compile(r'\b(?:migrat\w*|data transfer)\b', re.I)
-PROOF = re.compile(r'\b(?:proof|sample|trial|demo\w*|test\w*|prototype|pilot|sandbox|validate|prove)\b', re.I)
+PROOF = re.compile(r'\b(?:proof|sample|trial|test(?:s|ing)?|prototype|pilot|sandbox|validat(?:e|ion)|prove|demonstrate)\b', re.I)
 ACTION = re.compile(r'^(?:test|verify|compare|design|map|trace|model|isolate|reproduce|build|validate|prototype|'
                     r'demonstrate|reconcile|measure|simulate|inspect|check|confirm|review|document)\b', re.I)
 
@@ -97,7 +121,8 @@ def authority(root, now):
     role = edition(profile.get('edition'), email, now=now)['edition']
     schedule = obj(profile.get('schedules'))
     request = obj(profile.get('read_requests',{}).get('crm'))
-    if (identity.get('verified') is not True or '@' not in email or not ident(portal) or not ident(owner)
+    if (profile.get('mode','personal') != 'personal' or identity.get('verified') is not True
+            or '@' not in email or not ident(portal) or not ident(owner)
             or role not in ('ic','manager') or not field(crm.get('se_owner_property'))
             or not source_enabled(profile, 'crm') or schedule.get('recurring_requested') is not True
             or schedule.get('enabled') is not True or schedule.get('state') != 'verified'
@@ -117,6 +142,8 @@ def authority(root, now):
         manager = email
         owners += [str(row['hubspot_owner_id']) for row in roster['members']
                    if row.get('work_email') and ident(row.get('hubspot_owner_id'))]
+        if len(owners) != len(set(owners)):
+            return None
     pod = pod_scope(request, email, manager, portal, now)
     props = ['hs_next_step','description']
     notes = crm.get('se_notes_property')
@@ -203,9 +230,80 @@ def inventory(call, scope, ids=None):
     raise ValueError('Incomplete CRM inventory. Keep this lane partial.')
 
 
+def topics(value):
+    """Compare explicit technical subjects, allowing inflections and common aliases."""
+    kinds = set()
+    for match in TECHNICAL.finditer(value.casefold()):
+        token = match.group()
+        if token.startswith(('migrat','import','export')) or token == 'data transfer':
+            kinds.add('migration')
+        elif token in ('sso','saml','oauth'):
+            kinds.add('authentication')
+        elif token.startswith(('sync','integrat')):
+            kinds.add('integration')
+        else:
+            kinds.add(token.removesuffix('s'))
+    return kinds
+
+
+def closed(value):
+    # "Not yet resolved" and "hasn't passed" are evidence against completion.
+    return CLOSED.search(NOT_DONE.sub('unresolved',value))
+
+
+def dependency(value):
+    return DEPENDENCY.search(value) or NOT_DONE.search(value)
+
+
 def relevant(value):
-    return (TECHNICAL.search(value) and UNRESOLVED.search(value) and not CLOSED.search(value)
-            and not CHASE.search(value))
+    return (TECHNICAL.search(value) and (UNRESOLVED.search(value) or NOT_DONE.search(value)) and not closed(value)
+            and not any(test.search(value) for test in (CHASE, UNCERTAIN, DEFERRED, OTHER_OWNER)))
+
+
+def evidence(props, fields):
+    """Reconcile the whole available text before applying the four-excerpt limit."""
+    excerpts, settled = {}, set()
+    covered = on_track = False
+    reopened_after_clear = None
+    for prop in fields:
+        value = props.get(prop)
+        if not isinstance(value,str):
+            continue
+        body = re.sub('<[^>]{1,300}>', ' ', value)
+        previous, resolved, last_close = set(), set(), {}
+        lines = re.split(r'[;\n\r]+|(?<=[.?!])\s+|,\s+(?:but|however)\s+', body, flags=re.I)
+        active = []
+        cleared = False
+        for index, line in enumerate(lines):
+            sentence = text(line, 500)
+            covered |= bool(COVERED.search(sentence))
+            on_track |= bool(ON_TRACK.search(sentence))
+            subjects = topics(sentence)
+            if closed(sentence) or DEFERRED.search(sentence) or OTHER_OWNER.search(sentence):
+                if re.search(r'\bno (?:open |remaining )?technical (?:blockers?|issues?|gaps?)\b',sentence,re.I):
+                    # A later explicit new requirement in this same note can reopen a specific issue.
+                    active.clear()
+                    cleared=True
+                    reopened_after_clear=set()
+                    continue
+                if not subjects and re.match(r'^(?:(?:the|this) )?(?:test|issue|proof|pilot|blocker|no longer|resolved)\b',
+                                             sentence, re.I):
+                    subjects = previous
+                resolved.update(subjects)
+                last_close.update(dict.fromkeys(subjects,index))
+            elif relevant(sentence):
+                if re.search(r'\b(?:reopened|again|new|now|still)\b',sentence,re.I):
+                    resolved.difference_update(subjects)
+                    if cleared:
+                        reopened_after_clear.add(sentence)
+                active.append((index,sentence,subjects))
+            previous = subjects
+        settled.update(resolved)
+        for index, sentence, subjects in active:
+            if all(last_close.get(key,-1) < index for key in subjects):
+                excerpts[sentence] = subjects
+    return [s for s,keys in excerpts.items() if not keys & settled
+            and (reopened_after_clear is None or s in reopened_after_clear)][:4], covered, on_track
 
 
 def candidate(key, relation, props, scope, now):
@@ -215,25 +313,17 @@ def candidate(key, relation, props, scope, now):
     name = text(props.get('dealname'), 180)
     if not name or not modified or not timedelta(0) <= now-modified <= timedelta(days=14):
         return None
-    excerpts = []
-    for prop in scope['fields']:
-        value = props.get(prop)
-        if not isinstance(value,str):
-            continue
-        body = re.sub('<[^>]{1,300}>', ' ', value)
-        for line in re.split(r'[\n\r]+|(?<=[.?!])\s+', body):
-            sentence = text(line, 500)
-            if relevant(sentence) and sentence not in excerpts:
-                excerpts.append(sentence)
-    if not excerpts:
+    excerpts, covered, on_track = evidence(props, scope['fields'])
+    active = text(props.get(scope['status'])).casefold() in ('assigned','engaged','in progress','active')
+    if not excerpts or relation == 'uncovered' and (covered or active):
         return None
-    excerpts = excerpts[:4]
     flags = []
     committed = text(props.get(scope['forecast'])).casefold() in ('commit','committed')
     close = instant(props.get('closedate'))
     if not close and re.fullmatch(r'\d{4}-\d\d-\d\d', str(props.get('closedate'))):
         close = instant(props['closedate']+'T00:00:00+00:00')
-    if committed or close and 0 <= (close.date()-now.date()).days <= 14:
+    if (not on_track and any(dependency(s) for s in excerpts)
+            and (committed or close and 0 <= (close.date()-now.date()).days <= 14)):
         flags.append('forecast')
     if relation == 'uncovered':
         flags.append('uncovered')
@@ -241,10 +331,11 @@ def candidate(key, relation, props, scope, now):
         flags.append('migration')
     if not flags:
         return None
-    version = fingerprint([scope['binding'],key,props,flags])
-    return {'id':key,'name':name,'flags':flags,'version':version,'modified':modified.isoformat(),
+    version = fingerprint([EVIDENCE_VERSION,scope['binding'],key,props,flags])
+    return {'id':key,'name':name,'flags':flags,'version':version,'policy':EVIDENCE_VERSION,
+            'modified':modified.isoformat(),
             'url':f"https://app.hubspot.com/contacts/{scope['portal']}/record/0-3/{key}",
-            'forecast':'Commit' if committed else (close.date().isoformat() if 'forecast' in flags else None),
+            'forecast':('Commit' if committed else close.date().isoformat()) if 'forecast' in flags else None,
             'proof':excerpts}
 
 
@@ -259,18 +350,27 @@ def verified_card(record, decision, scope, scanned, now):
         return None
     quote = text(decision.get('quote'),500)
     change, blocker, move = [text(decision.get(k)) for k in ('change','blocker','action')]
+    support = topics(quote)
+    tools = {'sandbox','prototype'} - support
+    proposed = [topics(blocker),topics(move) - tools]
     if (decision.get('decision') != 'actionable' or decision.get('technical_gap_open') is not True
             or decision.get('can_help_now') is not True or quote not in record['proof']
             or not all((change,blocker,move)) or not ACTION.search(move)
-            or not TECHNICAL.search(blocker+' '+move) or CHASE.search(' '.join([change,blocker,move]))
-            or CLOSED.search(blocker) or len({change,blocker,move}) != 3):
+            or not any(proposed) or any(keys and not keys & support for keys in proposed)
+            or closed(change) and topics(change) & support
+            or CHASE.search(' '.join([change,blocker,move]))
+            or any(test.search(blocker) for test in (UNCERTAIN, DEFERRED, OTHER_OWNER))
+            or re.search(r'\b(?:using|with|against) (?:the )?(?:real|live|production|customer) (?:data|records?)\b',move,re.I)
+            or re.fullmatch(r'\w+(?: (?:the )?(?:status|deal|it|this|next steps|updates?))?[.!]?',move,re.I)
+            or closed(blocker) or len({s.casefold() for s in (change,blocker,move)}) != 3):
         raise ValueError('Require exact current evidence, a technical blocker and a specific intervention.')
     tags = []
     if 'uncovered' in flags:
-        if decision.get('coverage_gap_verified') is not True:
+        if decision.get('coverage_gap_verified') is not True or COVERED.search(change+' '+blocker):
             raise ValueError('A missing SE field alone does not establish a coverage gap.')
         tags.append('SE help needed')
-    if 'forecast' in flags and decision.get('forecast_conflict_verified') is True:
+    if ('forecast' in flags and decision.get('forecast_conflict_verified') is True
+            and dependency(quote) and not ON_TRACK.search(change+' '+blocker)):
         tags.append('Forecast risk')
     if ('migration' in flags and MIGRATION.search(quote) and PROOF.search(quote)
             and decision.get('safe_sample_feasible') is True and decision.get('migration_fit_verified') is True):
@@ -379,7 +479,8 @@ def execute(root, packet=None, *, connect=signed_in, now=None):
             else:
                 for key,row in records.items():
                     previous = prior.get('records',{}).get(key,{})
-                    if (previous.get('version') == row['version'] and previous.get('decision')
+                    if (prior.get('state') == 'checked' and previous.get('version') == row['version']
+                            and previous.get('decision')
                             and current(previous.get('reviewed_at'), at, timedelta(hours=24))):
                         records[key] = previous
                 snapshot = {'state':'checked','binding':scope['binding'],'scan_id':uuid4().hex,
@@ -412,7 +513,7 @@ def public(root, *, now=None):
         cards = []
         for row in scan['records'].values():
             card = row.get('card')
-            if (row.get('decision') != 'actionable' or not card
+            if (row.get('policy') != EVIDENCE_VERSION or row.get('decision') != 'actionable' or not card
                     or not current(row.get('reviewed_at'),now,timedelta(hours=24))
                     or not current(row.get('modified'),now,timedelta(days=14))
                     or not ident(card['id']) or card['id']!=row['id']

@@ -582,7 +582,7 @@ function timestamp(seconds) {
 
 function coachingHighlight(highlight) {
   return append(el('article',undefined,'call-highlight'),
-    el('span',highlight.kind==='strong_example' ? 'Strong example' : 'Growth opportunity','highlight-kind'),
+    el('span',highlight.kind==='strong_example' ? 'Strong example on this call' : 'Moment to review on this call','highlight-kind'),
     el('h3',highlight.title),el('p',highlight.point),
     highlight.goal ? el('p',highlight.goal,'muted') : null,
     append(el('ul'),...highlight.moments.map(moment => {

@@ -99,6 +99,22 @@ sections and write atomically. Use:
   change version separately. It never approves or resolves the deal. A manager
   can only record review in their own local verified workspace.
 
+Keep each intervention tied to the exact manager request. A Slack channel or
+a bare HubSpot deal link cannot establish who asked for a decision. Preserve
+the original request link when recording a handoff or resolution. A closed
+deal ends all open asks for that portal and deal. A handoff on another thread
+does not cancel an unrelated obligation. Include the verified SE owner ID as
+`se_owner_id` when available to compare with the roster.
+
+The packet, intervention check and current action confirmation must each be
+within seven days. The original request can be older. Keep an overdue ask
+when the manager can still act on it. An invalid due date leaves the date
+unknown and coverage partial. A partial batch can still show independently
+verified decisions. Conflicting versions at the same check time leave a gap
+on that deal. A later check of unchanged evidence keeps the review mark.
+Changes to the request, supporting change or deadline reopen review even
+when entered against an older date.
+
 ## Coaching call highlights
 
 Use the currently authorized evening review. On the day before each verified
@@ -137,6 +153,20 @@ inventory and `calls`. Each call has `call_id`, `member`, `occurred_at`,
 `goal`, `verified: true` and `moments`. Each moment uses the same `call_id`,
 `offset_seconds`, a native `source_url`, concise `summary` and
 `speaker_verified: true`. A generated time guess does not qualify.
+
+Keep the highlight about that call alone. Set `scope` to `call` or omit it for
+existing receipts. Give the concrete behavior, buyer response and, where
+useful, one specific follow-up. A single call cannot establish a repeated
+coaching pattern or a performance judgment. Use the separately corroborated
+team pattern review for those recurring observations.
+
+Only use moments that occurred by the review time. Retain verified
+participation as `participation_verified` when available. Match any supplied
+member ID on the highlight and moment to the roster entry. Confirm that native
+Gong call IDs agree when both links identify the recording. Repeated offsets
+on one call count once. If the same moment has opposing labels, omit that
+moment and preserve other verified examples. Conflicting call inventory entries
+leave coverage partial without hiding unrelated calls.
 
 Private manager notes and call evidence remain in the manager's workspace.
 A delegated preview requires explicit `visibility: "shared"` on each

@@ -1,6 +1,7 @@
 """Read-only local projections. No personal evidence in team, tasks or usage responses."""
 from datetime import datetime, timezone
 from hashlib import sha256
+import re
 import deal_dossiers
 import one_on_one
 import ooo_coverage
@@ -49,6 +50,12 @@ def view(root, role, page, *, now=None):
                 row = {k:deal.get(k) for k in fields}
                 if technical:
                     row['technical'] = technical
+                    if technical['accepted']==technical['total']:
+                        # Acceptance invalidates a generic repeat-demo suggestion, not a scheduled task.
+                        row['precedent'] = None
+                        if re.search(r'\b(?:repeat|redo|rerun|re-run|another) (?:the |a )?demo\b',
+                                     row.get('next_step') or '',re.I):
+                            row['next_step'] = ''
                 result['deals'].append(row)
     else:
         result['brief'] = optional(one_on_one.summary,root,profile,deals,projects,now=now)

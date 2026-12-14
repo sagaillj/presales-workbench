@@ -23,6 +23,12 @@ Keep one highlighted action; later rows stay collapsed. Preserve original
 deadlines, stable IDs, user edits, completed work, Undo/Reopen and source cursors.
 Copying a draft never proves sending, completion, a test result or customer acceptance.
 
+## When to hold a recommendation
+
+Recheck the exact current request and any newer answers, refusals, changes of owner or contrary evidence. Keep the original work, facts, dates and draft when a suggested answer is uncertain. One direct verified request can justify one specific action. Repeated coaching claims require [three independent examples](TEAM-PATTERNS.md). An unanswered thread alone is insufficient.
+
+For a sourced `recommended_answer`, include `as_of` with the actual check time and offset, exact task and deal IDs and the approved native request link. Resubmit the answer with any source or time refresh only after rechecking it. A sparse update cannot confirm prior advice. A missing link, stale advice after 24 hours, a newer source gap or a contradictory reply holds the recommendation until verified. Only incomplete advice is withheld. Preserve the source and any real deadline. No additional model call.
+
 ## Reply to the actual conversation
 
 Before preparing or refreshing any reply, read the exact latest incoming AND sent

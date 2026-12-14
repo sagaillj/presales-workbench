@@ -206,7 +206,7 @@ def _items(deals, windows, owner, now, zone, *, prepare):
             next_step = deal['next_step']
             draft = '\n'.join(filter(None, (
                 f"My time off overlaps a commitment for {deal['name']} on {when}. {ask}",
-                risk, f"Work so far · {work}" if work else '', f"Next step · {next_step}",
+                risk, f"Work so far · {work}" if work else '', f"Next step · {next_step}" if next_step else '',
                 deal['source_url']))) if prepare else ''
             yield {'id': ooo.digest(owner, deal['portal_id'], deal['deal_id'], task['id'])[:24],
                    'deal_id': deal['deal_id'], 'deal_name': deal['name'], 'deal_url': deal['source_url'],

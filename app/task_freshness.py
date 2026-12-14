@@ -79,6 +79,8 @@ def project(folder, state, now=None):
                 plan.setdefault('not_on_today', []).append({**item, 'task_id': ident, 'filter_reason': reason})
                 continue
             review = as_object(saved.get(ident))
+            if review.get('decision')=='source_unavailable' and stamp(review.get('checked_at')):
+                item['advice_gap_at']=review['checked_at']
             if review.get('decision') == 'obsolete':
                 retired.add(ident)
                 plan.setdefault('not_on_today', []).append(

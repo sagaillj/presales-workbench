@@ -68,6 +68,25 @@ Include a `patterns` section. Here is a synthetic example of an incremental firs
 - Mark `customer_barrier` and `buyer_verified` true only for an explicit buyer objection documented on the CRM record or customer call. These examples follow the lost deal's local close date. Other examples follow observation time. Slack mentions never become buyer objections.
 - Correct one example by its deal ID within the same theme. To retract, send `{"deal_id":"123","verified":true,"withdrawn":true}` in that theme's examples. To withdraw the theme, send `{"id":"datahub-mapping","verified":true,"withdrawn":true}` instead of its usual fields. Keep separate IDs for different claims.
 
+## Check the recommendation against the evidence
+
+Use the latest approved context already available. State the specific next step. A generic reminder such as “follow up” stays hidden. Look for the strongest direct reason the proposed action could be wrong. Limit the recommendation to the conditions that the examples actually support. Keep the useful part of a mixed result. For example, an early mapping test may work well when a customer has a sample file. A buyer needing a live sandbox is a reason to narrow that advice.
+
+On each verified example, use `position` to describe its relationship to the proposed action. Include the current assessment once per deal and theme.
+
+| Position | How the card uses it |
+| --- | --- |
+| `support` (default) | Counts toward the three independent examples. |
+| `counterexample` | Qualifies a pattern. One exception gets a labeled source alongside at least three supports. Exceptions never meet the threshold or count as buyer barriers. |
+| `contradicts_action` | Withholds this recommendation until corrected or withdrawn. Use when the action itself is wrong, such as skipping a required step. For a stop suggestion, `required_step: true` also blocks it. |
+| `resolved` | Retires this deal's support. A verified older or same-time replay cannot restore it without `corrected: true`. |
+
+When the source identifies the speaker, supply `actor_role` as `se` or `rep` for those categories and `actor_member` for a directly observed SE. A conflicting role or report removes that example. Never infer who acted from deal ownership. Keep recommendations about observable behavior. Set `personnel_judgment: true` to withhold a personnel assessment. A local wording check also catches obvious ranking or disciplinary language. It cannot verify subjective meaning.
+
+When a friction example concerns one specific technical requirement, supply its exact `criterion_id`. A recorded buyer acceptance of that criterion at or after the observation retires the matching issue. A separate objection can still qualify. A buyer barrier dated after close counts only with `debrief_verified: true` on a verified buyer debrief. The card labels this evidence explicitly and keeps it in the original loss period.
+
+Use `resolved: true`, `stale: true` or `contradicted: true` on the theme when the whole proposal is affected. A theme with unchecked latest context (`latest_context_checked: false`) is also held. A verified withdrawal or retraction retires the whole proposal and its earlier support. Restore a retired theme only with freshly verified examples and an explicit recheck. After checking for changes, use `latest_context_checked: true` on the theme to confirm it still applies. An empty examples array is enough for that recheck. A direct contradiction still needs to be resolved at the source. A verified supporting example or explicit context recheck refreshes only its own theme for seven days. Unrelated CRM changes cannot extend it.
+
 ## Closed technical decisions
 
 Recheck the buyer's latest requirements, changed expectations and withdrawals before using a decision. Set `latest_context_checked` only after that check. Use the explicit CRM decision time at or before close and the exact deal URL. For acceptance, independently verify the full required count, then include one distinct entry for every buyer-required criterion. Its decision must have been recorded by the time of overall acceptance. Reuse existing verified criteria without copying evidence text.

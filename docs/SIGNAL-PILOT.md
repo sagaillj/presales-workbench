@@ -9,7 +9,7 @@ Only continue with a verified personal profile, accepted current terms and an ex
 - For a verified manager, capture changed [team patterns](TEAM-PATTERNS.md), withdrawals and current inventory coverage. Recheck ownership, attribution and contrary evidence. Never use private employee material or reuse a shared quote as a second example.
 - Only if status also returns `activity: true`, reuse complete approved primary calendar dates for [workdays](USAGE-SIGNALS.md#calendar-evidence). An absence reason never belongs in these inputs.
 
-Use just the applicable sections of the linked contracts. Generate repeated fields, IDs and counts locally from verified structured results. Never copy a full source inventory into a prompt. Combine applicable keys in a unique private JSON file of at most 3 MB, for example `workspace/personal/pilot-delta.json`. Submit once per change set.
+Use just the applicable sections of the linked contracts. Before proposing an action, check later replies, revised scope, ownership and contrary examples. If the evidence supports only the fact, withhold the action. Generate repeated fields, IDs and counts locally from verified structured results. Never copy a full source inventory into a prompt. Combine applicable keys in a unique private JSON file of at most 3 MB, for example `workspace/personal/pilot-delta.json`. Submit once per change set.
 
 ```sh
 python3 scripts/signal_pilot.py capture workspace/personal/pilot-delta.json
@@ -52,7 +52,7 @@ Both editions use exact HubSpot deal URLs, current SE ownership and the current 
 }
 ```
 
-Synthetic example. Use verified offset-aware clocks and the actual edition. `blocked`, `open` and `demonstrated` each need a concrete next test. An explicit buyer decision requires the exact CRM record, a direct authorized Gmail reply (`direct_reply`) or an approved Gong recording of a held call (`held_call`). Slack needs the verified workspace ID in `workspace` and a native message link and cannot establish acceptance. No new connector is implied. Keep evidence short and factual. Use at most 60 changed deals with up to 30 criteria each.
+Synthetic example. Use verified offset-aware clocks and the actual edition. `blocked`, `open` and `demonstrated` should have a concrete next test. If there is no reliable next test, leave it empty. Keep the verified criterion visible. Explicitly disputed acceptance makes the checklist incomplete. An explicit buyer decision requires the exact CRM record, a direct authorized Gmail reply (`direct_reply`) or an approved Gong recording of a held call (`held_call`). Slack needs the verified workspace ID in `workspace` and a native message link and cannot establish acceptance. No new connector is implied. Keep evidence short and factual. Use at most 60 changed deals with up to 30 criteria each.
 
 For contradictory or incomplete evidence submit the same deal and owner identifiers, CRM revision, a newer check time and `coverage: "partial"`. Omit criteria. This retires its visible checklist. Older updates, repeated criteria, stale ownership, changed CRM revisions or checks over 48 hours old cannot produce current guidance. A rejected input has no effect on an older valid record. The adapter validates structure, identity and clocks. It cannot authenticate an invented receipt.
 

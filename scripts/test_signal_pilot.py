@@ -1,5 +1,5 @@
 """Synthetic opt-in, projection and actual HTTP tests. No source accounts or shared data."""
-from contextlib import redirect_stdout
+from contextlib import closing, redirect_stdout
 from datetime import timedelta
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
@@ -249,7 +249,7 @@ class Signals(unittest.TestCase):
         self.assertEqual(request(200,body)['mode'],'silent')
         request(409,body)
         server.shutdown()
-        with sqlite3.connect(t.folder/'backend-metrics.sqlite3') as db:
+        with closing(sqlite3.connect(t.folder/'backend-metrics.sqlite3')) as db:
             self.assertFalse(db.execute("select count(*) from traces where operation='POST signal-pilot'").fetchone()[0])
         self.assertNotIn(b'Split shipment',(t.folder/'backend-metrics.sqlite3').read_bytes())
 

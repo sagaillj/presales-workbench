@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 
 import deal_signals as signals
+import recommendation_checks as advice
 from crm_delta import ident
 from manager_continuity import obj
 from manager_policy import source_enabled
@@ -113,7 +114,9 @@ def _commitment(row, deal, scope, now):
         _require(signals.instant(row['end']) and signals.instant(row['end']) > signals.instant(row['at']))
         result['end'] = row['end']
     other = obj(row.get('backup'))
-    if (scope['calendar'] and all(other.get(k) is True for k in ('verified','available','eligible'))
+    if (scope['calendar'] and not advice.disputed(other)
+            and not any(other.get(k) for k in ('out_of_office','overlap','busy','conflict'))
+            and all(other.get(k) is True for k in ('verified','available','eligible'))
             and signals.current(other.get('checked_at'),now,timedelta(hours=4))
             and CALENDAR.fullmatch(str(other.get('source_url')))
             and EMAIL.fullmatch(str(other.get('email'))) and other['email'] != deal['owner_email']
@@ -140,7 +143,11 @@ def _open(row, scope, inventory, now, *, restore=False):
         _require(signals.current(observed, now, FRESH))
     item = {k:signals.text(row.get(k), 320) for k in ('name','change','blocker','ask','next_step','se_work')}
     _require(item['name'] and item['next_step'])
-    if signals.CHASE.search(item['ask']):
+    item['advice_pending'] = advice.disputed(row)
+    item['demo_declined'] = bool(row.get('demo_declined') or row.get('demo_needed') is False
+                                or row.get('demo_completed') or row.get('technical_accepted'))
+    item['blocker_resolved'] = bool(row.get('blocker_resolved'))
+    if not advice.specific(item['ask']):
         item['ask'] = ''
     item.update(_details(row))
     item.update(deal_id=key, portal_id=scope['portal'], owner_email=scope['emails'][owner], se_owner_id=owner,
@@ -252,7 +259,16 @@ def summary(root, profile, *, now=None):
                 item = _open(row,scope,inventory,now,restore=True)
             except (AttributeError,KeyError,TypeError,ValueError):
                 continue
-            win = best.get(_match_key(item))
+            # A new assignment scan confirms ownership. Advice still has its original evidence clock.
+            stale = not signals.current(row.get('checked_at'),now,FRESH)
+            hold = item.pop('advice_pending',False) or stale
+            resolved = item.pop('blocker_resolved',False)
+            if hold or resolved:
+                item['blocker'] = item['ask'] = ''
+            if hold or resolved or not advice.specific(item['next_step']):
+                item['next_step'] = ''
+            declined = item.pop('demo_declined',False)
+            win = None if hold or declined or resolved else best.get(_match_key(item))
             item['precedent'] = ({k:win[k] for k in ('title','lesson','artifact_url','source_url','won_at')}
                                  if win else None)
             result.append(item)

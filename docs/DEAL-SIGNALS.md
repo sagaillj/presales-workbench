@@ -34,6 +34,14 @@ within 14 days is a prompt to check the evidence. Use the verified
 `hubspot.forecast_property` when the portal differs from
 `hs_manual_forecast_category`.
 
+Before choosing excerpts, reconcile completion, cancellation, deferral and
+ownership across all scanned fields. A later note that the migration pilot
+passed retires the old request. A separate unresolved SSO requirement can
+still qualify. Use the new request if a buyer explicitly reopens a test.
+Keep hypothetical projects, optional ideas, post-sale work and vendor-owned
+actions out of this shortlist. These checks affect suggestions only. They
+never close an existing task, change the stage or mark an obligation complete.
+
 ## Optional pod coverage
 
 Limit uncovered discovery to the user's actual authorized pod. Reuse a current
@@ -55,6 +63,8 @@ login or company-wide visibility alone is insufficient. In private
 Check `pod` in the scan result. False means no pod coverage. Verify the
 actual sales owner, manager relationship, absence of existing help and a
 technical issue the SE can solve now before flagging an uncovered deal.
+If the owner field is blank but the status or notes already show active SE
+involvement, skip the suggestion. A blank field alone cannot establish need.
 
 ## Decide
 
@@ -68,7 +78,9 @@ Set `latest_context_checked` and `verified_readback` true only after verificatio
   Silence, deal size and repeated rep follow-ups never justify a suggestion.
 - For `actionable`, require `technical_gap_open` and `can_help_now` true.
   Supply `quote` as the exact current technical sentence from a scanned field
-  with whitespace normalized. Keep `change`, `blocker` and `action` distinct
+  with whitespace normalized. A semicolon or a contrasting clause beginning
+  with “, but” or “, however” separates two statements. Quote the relevant one.
+  Keep `change`, `blocker` and `action` distinct
   and under 240 characters each. Start the action with a specific verb such
   as Test, Validate, Compare, Design or Map. No generic follow-ups.
 - Use `forecast_conflict_verified` only when a required acceptance condition
@@ -77,6 +89,11 @@ Set `latest_context_checked` and `verified_readback` true only after verificatio
   require explicit migration proof needs plus `migration_fit_verified` and
   `safe_sample_feasible`. Suggest a Codex and SwitchSpot proof using synthetic
   data and a named acceptance test. Never imply the test has already passed.
+  Each tag must fit the quoted need. An on-track forecast can still have a
+  genuine migration proof request. A generic migration demo does not establish
+  a proof requirement. A concrete next test should address the same technical
+  subject as the blocker. Use the existing CRM and conversation evidence
+  without inventing urgency, a probability or a confidence score.
 
 Run `python3 scripts/deal_signals.py review RECEIPT.json` in the same hour.
 The helper rereads only those exact records and rejects changed versions,
@@ -84,3 +101,5 @@ unsupported evidence or a different account. Keep failures visible to the
 review coordinator. No automatic retry. Up to three verified opportunities
 appear in Customer work or unfiltered Teamwork for at most 24 hours. Hiding
 one suppresses that evidence locally until it changes.
+An interrupted review hides its suggestions. A later complete scan requires
+fresh decisions instead of reusing results from that interrupted attempt.

@@ -175,7 +175,26 @@ def merge(old, new, path=''):
             if path in ('task_history.items', 'task_briefs.items'):
                 if not stable(field) or not isinstance(value, dict) or value.get('task_id', field) != field:
                     raise ValueError(f'{path} needs objects keyed by stable task ID')
-            result[field] = merge(result.get(field), value, f'{path}.{field}' if path else field)
+            before = result.get(field)
+            result[field] = merge(before, value, f'{path}.{field}' if path else field)
+            if path == 'task_briefs.items' and isinstance(before,dict):
+                # A sparse source refresh cannot re-date or re-endorse a prior answer by accident.
+                advice = ('recommended_answer','recommendation')
+                supplied = any(isinstance(value.get(k),str) and value[k].strip() for k in advice)
+                changed = any(k in value and before.get(k)!=value[k] for k in
+                              ('as_of','checked_at','requests','source_url','sources','deal_id','owner_email',
+                               'task_id','latest_reply_at','trigger','request_summary','source_modified_at','facts'))
+                # Identical replays (including older, undated records) are a no-op.
+                if value == before:
+                    continue
+                from task_freshness import stamp
+                previous = stamp(before.get('as_of') or before.get('checked_at'))
+                current = stamp(value.get('as_of') or value.get('checked_at'))
+                revised = any(k in value and value[k]!=before.get(k) for k in advice)
+                if supplied and current and (not previous or current>=previous):
+                    result[field].pop('advice_pending',None)
+                elif before.get('advice_pending') or ((changed or revised) and any(before.get(k) for k in advice)):
+                    result[field]['advice_pending'] = True
         return result
     return deepcopy(new)
 

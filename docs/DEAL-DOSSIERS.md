@@ -103,3 +103,5 @@ Each batch accepts up to 60 rows per array, 24 commitments per deal and
 250,000 bytes total. The merged record stays in `workspace/personal/deal-dossiers.json`.
 
 Only for an enabled [local pilot](SIGNAL-PILOT.md), attach [buyer criteria](SIGNAL-PILOT.md#technical-criteria) to the current deal revision during the daily review.
+
+A CRM assignment scan may confirm ownership without checking the buyer's latest decision. After 48 hours without refreshed evidence, suppress prep advice and reusable demos while retaining verified work and obligations. Use explicit corrections such as `blocker_resolved`, `demo_declined`, `technical_accepted`, `scope_changed` and `contradicted`. Preserve a required conversation separately. Exclude a backup who has declined or has a verified conflict. Never infer permission to reassign.

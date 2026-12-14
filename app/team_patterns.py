@@ -12,6 +12,7 @@ from leadership_pilot import Leadership
 from manager_continuity import obj
 from manager_policy import source_enabled, team_access, crm_matches
 from usage_reporting import edit_lock, read, save
+from recommendation_checks import disputed, specific
 from deal_dossiers import _scope as deal_scope
 
 DAY = timedelta(days=1)
@@ -178,12 +179,40 @@ def proof(row, deal, theme, ctx):
     return 'call:'+gong.group(1)
 
 
+# Reject explicit employment judgments. Technical performance and process feedback
+# stay eligible. This only catches clear wording, not the meaning of arbitrary prose.
+JUDGMENT = re.compile(
+    r'\b(?:performance improvement plan|put .{1,40} on (?:a )?pip|'
+    r'(?:bottom|top|poor|worst|best|low|high)[ -]perform(?:er|ing (?:rep|se|employee))s?|'
+    r'(?:fire|demote|discipline|rank|terminate) (?:the |this |that )?(?:rep|se|employee|team member)s?|'
+    r'(?:is|are|seems?|looks?) (?:an? )?(?:lazy(?! load)|incompetent|unmotivated|unfit|careless)|'
+    r'(?:lazy|incompetent|unmotivated|careless) (?:rep|se|teammate|employee)s?)\b',re.I)
+
+
+def position(row, category, kind, member, observation):
+    stance = row.get('position','support')
+    require(stance in ('support','counterexample','contradicts_action','resolved'))
+    # Owning the opportunity alone does not make the SE the speaker.
+    if (not complete(row) or row.get('attributed') is not True
+            or row.get('stale') or row.get('resolved') or row.get('personnel_judgment')
+            or JUDGMENT.search(observation)
+            or category in ('se','rep') and row.get('actor_role',category)!=category
+            or category=='se' and row.get('actor_member',member)!=member):
+        return 'resolved'
+    if row.get('contradicted') or kind=='stop' and row.get('required_step'):
+        return 'contradicts_action'
+    return stance
+
+
 def theme_row(theme, prior, deals, ctx, checked, *, restore=False):
     key = theme['id']
     require(isinstance(key,str) and re.fullmatch('[a-z0-9][a-z0-9_-]{0,79}',key))
-    if theme.get('withdrawn') is True:
-        require(theme.get('verified') is True and prior)
+    if (theme.get('withdrawn') is True or theme.get('retracted') is True
+            or theme.get('status') in ('withdrawn','retracted')):
+        require(theme.get('verified') is True)
         return {'id':key,'withdrawn':True}
+    if prior.get('withdrawn') and theme.get('latest_context_checked') is not True:
+        return prior
     category,kind,scope = theme['category'],theme['kind'],theme['scope']
     member = theme.get('member')
     require(category in CATEGORIES and kind in KINDS and scope in ('team','individual')
@@ -198,13 +227,22 @@ def theme_row(theme, prior, deals, ctx, checked, *, restore=False):
     # Keep an earlier observation from being recycled to support a different claim.
     if prior.get('examples'):
         require(title==prior['title'])
+    # Unrelated CRM receipts must not keep an old recommendation alive.
+    reviewed = prior.get('reviewed_at')
+    if restore:
+        reviewed = theme.get('reviewed_at',checked.isoformat())
+    elif theme.get('latest_context_checked') is True:
+        reviewed = checked.isoformat()
+    hold = prior.get('hold',False) and theme.get('latest_context_checked') is not True
+    if not complete(theme) or disputed(theme) or theme.get('stale') or theme.get('personnel_judgment'):
+        hold = True
     examples = dict(prior.get('examples',{}))
     seen = set()
     for row in batch(theme['examples'],50000 if restore else 100):
         ident = row['deal_id']
         require(row.get('verified') is True and ident not in seen)
         seen.add(ident)
-        if row.get('withdrawn') is True:
+        if row.get('withdrawn') is True or row.get('retracted') is True:
             examples.pop(ident,None)
             continue
         deal = deals[ident]
@@ -212,25 +250,41 @@ def theme_row(theme, prior, deals, ctx, checked, *, restore=False):
         observation = text(row.get('observation'),280)
         require(at and at<=checked and observation and row.get('member')==deal['member']
                 and (not member or row['member']==member) and deal['outcome']!='withdrawn'
-                and row.get('attributed') is True and row.get('private',False) is False
-                and (kind!='stop' or row.get('rework_verified') is True))
+                and row.get('private',False) is False)
         native = proof(row,deal,contract,ctx)
-        barrier = row.get('customer_barrier') is True
+        stance = position(row,category,kind,deal['member'],observation)
+        previous = examples.get(ident)
+        if previous and row.get('corrected') is not True:
+            earlier = instant(previous['at'])
+            if at<earlier or (at==earlier and previous.get('position','support')!='support' and stance=='support'):
+                continue
+        if stance=='resolved':
+            # Keep only the correction clock so an older replay cannot revive the claim.
+            examples[ident] = dict(deal_id=ident,at=at.isoformat(),position=stance)
+            continue
+        if stance=='support' and not restore:
+            reviewed = checked.isoformat()
+        if kind=='stop' and stance=='support':
+            require(row.get('rework_verified') is True)
+        barrier = stance=='support' and row.get('customer_barrier') is True
         if barrier:
             require(kind=='friction' and not native.startswith('slack:') and row.get('buyer_verified') is True)
-        item = dict(member=row['member'],source_url=row['source_url'])
+        item = dict(member=row['member'],source_url=row['source_url'],position=stance)
+        if 'criterion_id' in row:
+            require(isinstance(row['criterion_id'],str) and re.fullmatch('[a-z0-9][a-z0-9_.-]{0,79}',row['criterion_id']))
+            item['criterion_id'] = row['criterion_id']
         if native.startswith('call:'):
             item.update(offset_seconds=row['offset_seconds'],customer_call=True,speaker_verified=True)
         if native.startswith('slack:'):
             item.update(workspace=ctx['workspace'],public_channel=True,thread_root=row.get('thread_root') is True)
-        if kind=='stop':
+        if kind=='stop' and stance=='support':
             item['rework_verified']=True
         if barrier:
-            item['buyer_verified']=True
+            item.update(buyer_verified=True,debrief_verified=row.get('debrief_verified') is True)
         item.update(deal_id=ident,at=at.isoformat(),observation=observation,verified=True,
                     attributed=True,customer_barrier=barrier,native=native)
         examples[ident]=item
-    return dict(**contract,title=title,action=action,examples=examples)
+    return dict(**contract,title=title,action=action,examples=examples,reviewed_at=reviewed,hold=hold)
 
 
 def closed_days(deals, zone):
@@ -291,6 +345,9 @@ def capture(root,profile,packet,*,now=None):
             return {'changed':0}
         if data.get('checked_at'):
             require(instant(data['checked_at'])<checked)
+            for old_theme in data['themes'].values():
+                if not old_theme.get('withdrawn'):
+                    old_theme.setdefault('reviewed_at',data['checked_at'])
         # A noon snapshot proves the current day only up to that instant. A later
         # read must certify the rest before it counts as a full historical day.
         provisional = data.pop('provisional',None)
@@ -333,19 +390,36 @@ def capture(root,profile,packet,*,now=None):
         return {'changed':changed}
 
 
-def card(theme, deals, ctx, start, end, verified, checked):
-    if theme.get('withdrawn'):
+def card(theme, deals, ctx, start, end, verified, checked, now):
+    if theme.get('withdrawn') or theme.get('hold') or not current(theme.get('reviewed_at',checked),now,7*DAY):
         return None
-    valid = theme_row({**theme,'examples':list(theme['examples'].values())},{},deals,ctx,checked,restore=True)
-    evidence, seen, members, observations = [], set(), set(), set()
-    barriers = 0
-    for row in sorted(valid['examples'].values(),key=lambda r:instant(r['at']),reverse=True):
+    active = [r for r in theme['examples'].values() if r.get('position')!='resolved']
+    valid = theme_row({**theme,'examples':active},{},deals,ctx,checked,restore=True)
+    rows = [r for r in valid['examples'].values() if r['position']!='resolved']
+    if (valid['hold'] or not specific(valid['action']) or JUDGMENT.search(valid['title']+' '+valid['action'])
+            or any(r['position']=='contradicts_action' for r in rows)):
+        return None
+    evidence, exceptions, seen, members, observations = [], [], set(), set(), set()
+    barriers = debriefs = 0
+    # One call cannot count on both sides, even if it appears under multiple deals.
+    rows.sort(key=lambda r:instant(r['at']),reverse=True)
+    rows.sort(key=lambda r:r['position']!='counterexample')
+    for row in rows:
         deal = deals[row['deal_id']]
         day = instant(row['at']).astimezone(ctx['zone']).date()
         close = instant(deal.get('closed_at'))
+        # A later buyer decision can settle this exact issue, never unrelated objections.
+        if valid['kind']=='friction' and row.get('criterion_id') and row['position']=='support':
+            accepted = obj(deal.get('technical')).get('criteria',[])
+            if any(c['id']==row['criterion_id'] and instant(c['at'])>=instant(row['at']) for c in accepted):
+                continue
         # Customer-reported loss barriers follow the close cohort. Other evidence follows observation time.
+        debrief = False
         if row['customer_barrier']:
             if not close or deal['outcome']!='lost':
+                continue
+            debrief = instant(row['at'])>close
+            if debrief and not row['debrief_verified']:
                 continue
             day = close.astimezone(ctx['zone']).date()
         words = tuple(re.findall(r'\w+',row['observation'].casefold()))
@@ -353,20 +427,33 @@ def card(theme, deals, ctx, start, end, verified, checked):
             continue
         seen.add(row['native'])
         observations.add(words)
+        source = {k:row[k] for k in ('at','source_url','observation','offset_seconds') if k in row}
+        source['deal_url'] = deal['source_url']
+        if row['position']=='counterexample':
+            source['observation'] = 'Exception — '+source['observation']
+            exceptions.append(source)
+            continue
+        if debrief:
+            source['observation'] = 'Verified post-close debrief — '+source['observation']
+            debriefs += 1
         members.add(row['member'])
-        evidence.append({k:row[k] for k in ('at','source_url','observation','offset_seconds') if k in row})
-        evidence[-1]['deal_url'] = deal['source_url']
+        evidence.append(source)
         barriers += int(row['customer_barrier'])
     if len(evidence)<3 or valid['scope']=='team' and len(members)<2:
         return None
     result = {k:valid[k] for k in ('id','scope','member','kind','title','action','category')}
     person = valid['member']
     detail = f"{len(evidence)} independent examples on {len(evidence)} deals."
+    if exceptions:
+        detail += (" One counterexample limits where this applies." if len(exceptions)==1 else
+                   f" {len(exceptions)} counterexamples limit where this applies.")
+    if debriefs:
+        detail += f" Includes {debriefs} verified post-close buyer debrief" + ("." if debriefs==1 else "s.")
     if verified and barriers>=3:
         detail += f" Buyers identified this barrier on {barriers} closed-lost deals. Other factors may also apply."
     return dict(**result,count=len(evidence),member_count=len(members),detail=detail,
                 member_name=ctx['members'][person]['name'] if person else '',
-                evidence=evidence[:5],lost_with_issue=barriers if verified and barriers>=3 else None)
+                evidence=evidence[:4]+exceptions[:1] if exceptions else evidence[:5],lost_with_issue=barriers if verified and barriers>=3 else None)
 
 
 def summary(root,profile,*,period='month',now=None):
@@ -406,7 +493,7 @@ def summary(root,profile,*,period='month',now=None):
         items=[]
         if sound:
             for theme in data['themes'].values():
-                result=card(theme,deals,ctx,start,end,verified,checked)
+                result=card(theme,deals,ctx,start,end,verified,checked,now)
                 if result:
                     items.append(result)
         items.sort(key=lambda c:(-c['count'],c['id']))

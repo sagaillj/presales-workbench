@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 
 import automation_preferences
 import deal_dossiers
+import recommendation_checks as advice
 from deal_signals import instant, current, text, fingerprint
 from crm_delta import terminal
 from hourly_qci import source
@@ -62,9 +63,11 @@ def normalize(row, deal, profile, now):
                   crm_modified_at=deal['version'],checked_at=checked.isoformat())
     if row.get('coverage')=='partial':
         return {**header,'coverage':'partial','criteria':[]}
+    require(row.get('coverage')=='verified' and row.get('latest_context_checked') is True)
+    if advice.disputed(row):
+        return {**header,'coverage':'partial','criteria':[]}
     incoming = row.get('criteria')
-    require(row.get('coverage')=='verified' and row.get('latest_context_checked') is True
-            and type(incoming) is list and 0<len(incoming)<=30 and terminal(row)
+    require(type(incoming) is list and 0<len(incoming)<=30 and terminal(row)
             and type(row.get('required_count')) is int and row['required_count']==len(incoming)
             and not any(row.get(k) for k in ('truncated','partial','superseded','next')))
     items, keys, labels = [],set(),set()
@@ -78,12 +81,19 @@ def normalize(row, deal, profile, now):
         link = proof_link(item,deal,profile)
         action = text(item.get('next_test'),240)
         proof = text(item.get('evidence'),260)
-        require(proof and (state=='accepted' or action))
-        require(not item.get('withdrawn') and not item.get('superseded'))
+        require(proof)
+        if advice.disputed(item) or item.get('decline_explicit') or item.get('decision_conflict'):
+            return {**header,'coverage':'partial','criteria':[]}
+        if not advice.specific(action):
+            action=''
         buyer = item.get('buyer_confirmed') is True
         # Building, demonstrating and internal agreement cannot establish acceptance.
         require(buyer==(state=='accepted') and (buyer or not item.get('acceptance_explicit')))
         if buyer:
+            if re.search(r'\b(?:not (?:yet )?(?:accepted|approved|validated|confirmed)|'
+                         r'(?:approval|acceptance|validation) (?:is )?(?:pending|withdrawn|revoked)|'
+                         r'(?:buyer|customer) (?:declined|rejected|withdrew))\b',proof,re.I):
+                return {**header,'coverage':'partial','criteria':[]}
             require(item.get('decision_by')=='buyer' and item.get('acceptance_explicit') is True
                     and item.get('decision_basis') in ('direct_reply','held_call','recorded_buyer_decision'))
             basis = 'recorded_buyer_decision' if link==deal['source_url'] else {

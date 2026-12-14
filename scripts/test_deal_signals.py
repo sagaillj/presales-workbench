@@ -143,6 +143,93 @@ class SignalTests(unittest.TestCase):
             self.assertFalse(self.run_cli()['pod'])
             scope[key]=original
 
+    def test_next_steps_cannot_override_resolutions_or_forecast_counterevidence(self):
+        self.profile['hubspot']['se_notes_property']='se_notes'
+        self.sync()
+        self.rows=[self.deal('1',description='The migration pilot passed.'),
+                   self.deal('2',hs_next_step=QUESTION+' The test passed.'),
+                   self.deal('3',se_notes='No technical blockers remain.'),
+                   self.deal('4',hs_next_step='Validate API access.'),
+                   self.deal('5',se_notes='Forecast is on track.')]
+        scan=self.run_cli()
+        row,=scan['candidates']
+        self.assertEqual((row['id'],row['flags'],row['forecast']),('5',['migration'],None))
+        self.run_cli(self.receipt(scan))
+        self.assertEqual(signals.public(self.root)['items'][0]['tags'],['Build Before You Buy'])
+        # An unrelated approval does not close an open need.
+        self.rows=[self.deal('6',se_notes='Security review approved.')]
+        self.assertEqual(self.run_cli()['candidates'][0]['flags'],['forecast','migration'])
+
+    def test_reopened_or_unpassed_tests_survive_without_reusing_old_quote(self):
+        renewal='IT now requires a new migration trial.'
+        self.rows=[self.deal('1',hs_next_step=QUESTION+' The pilot passed. '+renewal)]
+        scan=self.run_cli()
+        with self.assertRaises(ValueError):
+            self.run_cli(self.receipt(scan))
+        self.run_cli(self.receipt(self.run_cli(),quote=renewal))
+        self.assertEqual(signals.public(self.root)['items'][0]['quote'],renewal)
+        self.rows=[self.deal('1',hs_next_step=QUESTION+' No technical blockers remain. '+renewal)]
+        self.assertEqual(signals.evidence(self.rows[0]['properties'],['hs_next_step'])[0],[renewal])
+        self.rows=[self.deal('2',hs_next_step='SSO has not yet passed.')]
+        self.assertEqual(self.run_cli()['candidates'][0]['flags'],['forecast'])
+
+    def test_optional_future_and_non_solutioning_work_does_not_use_the_shortlist(self):
+        self.rows=[self.deal(str(i),hs_next_step=s) for i,s in enumerate((
+            'Buyer may need a migration test.', 'IT might require an API test.',
+            'Migration proof is optional.', 'IT needs an API test after signing.',
+            'No migration sample needed.', 'Buyer needs no migration test.',
+            'The vendor owns the migration test.', 'An important form needs approval.',
+            'The migration test is not required.'),1)]
+        self.rows.append(self.deal('10',hs_next_step='IT needs API validation by May 8.'))
+        self.assertEqual([c['id'] for c in self.run_cli()['candidates']],['10'])
+
+    def test_pod_checks_distinguish_actual_help_from_missing_owner_property(self):
+        self.pod()
+        self.profile['hubspot']['se_status_property']='se_status'
+        self.sync()
+        self.rows=[self.deal('1',se_owner=None,description='Another SE is already involved.'),
+                   self.deal('2',se_owner=None,description='No SE support needed.'),
+                   self.deal('3',se_owner=None,se_status='Engaged'),
+                   self.deal('4',se_owner=None,description='No SE assigned.')]
+        scan=self.run_cli()
+        self.assertEqual([c['id'] for c in scan['candidates']],['4'])
+        self.run_cli(self.receipt(scan,coverage_gap_verified=True))
+        self.assertIn('SE help needed',signals.public(self.root)['items'][0]['tags'])
+
+    def test_action_must_be_concrete_and_grounded_in_the_quoted_problem(self):
+        for bad in [dict(action='Test SSO token expiry.'),dict(action='Review the status.'),
+                    dict(action='Test migration with production records.'),
+                    dict(blocker='Migration might cause a problem.'),dict(blocker='The rep owns migration testing.'),
+                    dict(change='IT accepted the migration proof.')]:
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                self.run_cli(self.receipt(self.run_cli(),**bad))
+            self.assertIsNone(signals.public(self.root))
+        self.run_cli(self.receipt(self.run_cli(),action='Validate the import with synthetic records.'))
+        self.assertIsNotNone(signals.public(self.root))
+
+    def test_forecast_and_migration_use_the_quoted_need_not_other_sentences(self):
+        self.rows=[self.deal('1',hs_next_step='Buyer needs a migration demo.',hs_manual_forecast_category='PIPELINE')]
+        self.assertEqual(self.run_cli()['pending'],0)
+        self.rows=[self.deal('1',hs_next_step='Could you validate the migration mapping?',
+                             hs_manual_forecast_category='PIPELINE')]
+        self.assertEqual(self.run_cli()['candidates'][0]['flags'],['migration'])
+        quote='Test the migration in a sandbox.'
+        self.rows=[self.deal('2',hs_next_step='SSO is blocking signing. '+quote)]
+        self.run_cli(self.receipt(self.run_cli(),quote=quote))
+        self.assertEqual(signals.public(self.root)['items'][0]['tags'],['Build Before You Buy'])
+
+    def test_partial_review_cannot_resurrect_an_earlier_verdict(self):
+        self.rows=[self.deal('1'),self.deal('2')]
+        scan=self.run_cli()
+        packet=self.receipt(scan)
+        second=scan['candidates'][1]
+        packet['decisions'].append(dict(packet['decisions'][0],id=second['id'],version=second['version'],
+                                        latest_context_checked=False))
+        with self.assertRaises(ValueError):
+            self.run_cli(packet)
+        self.assertEqual(self.run_cli()['pending'],2)
+        self.assertIsNone(signals.public(self.root))
+
     def test_reject_wrong_currency_equal_threshold_assigned_and_closed(self):
         self.pod()
         for change in [{'monthly':'2000'},{'monthly':'1900'},{'monthly':'NaN'},
@@ -241,8 +328,19 @@ class SignalTests(unittest.TestCase):
         scan=self.run_cli()
         self.run_cli(self.receipt(scan))
         self.assertIsNotNone(signals.public(self.root))
+        self.rows[0]['properties']['description']='IT accepted the migration proof.'
+        self.assertEqual(self.run_cli()['pending'],0)
+        self.assertIsNone(signals.public(self.root))
+        roster['members'].append(dict(roster['members'][0],id='two',work_email='second@example.test'))
+        save(path,roster)
+        self.assertEqual(self.run_cli()['state'],'disabled')
+        roster['members'].pop()
         roster['members'][0]['hubspot_owner_verified']=False
         save(path,roster)
         self.assertIsNone(signals.public(self.root))
         with self.assertRaises(ValueError):
             self.run_cli()
+
+
+if __name__ == '__main__':
+    unittest.main()

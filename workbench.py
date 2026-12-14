@@ -180,6 +180,8 @@ class Store:
                 workbench_intros.project(self.folder,state)
                 import deal_assignment_fast
                 deal_assignment_fast.project(self.folder,state)
+                import recommendation_checks
+                recommendation_checks.project(state)
             references=task_references.assign(self.folder,state['morning_plan'])
             state['task_references']={key:references[key]['code'] for key in catalog(state) if key in references}
             if self.mode == 'personal':
