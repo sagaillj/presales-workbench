@@ -14,7 +14,7 @@ VIEWS = ('work','profile','quarter','previous-quarter','year','previous-year')
 def optional(function,*args,**kwargs):
     try:
         return function(*args,**kwargs)
-    except (ValueError,TypeError,KeyError,OSError,AttributeError,OverflowError):
+    except (ValueError,TypeError,KeyError,OSError,AttributeError,OverflowError,RuntimeError):
         return {}
 
 
@@ -38,8 +38,18 @@ def view(root, role, page, *, now=None):
     if page=='work':
         result['coverage'] = optional(ooo_coverage.summary,root,profile,now=now,deals=deals).get('items',[])
         fields = ('name','source_url','change','blocker','se_work','next_step','precedent')
-        result['deals'] = [{k:d.get(k) for k in fields} for d in deals
-                           if d.get('owner_email')==email.casefold() or role=='manager' and d.get('precedent')]
+        checks = {}
+        if (root/'workspace/personal/signal-pilot.json').is_file():
+            import signal_pilot
+            checks = optional(signal_pilot.inline,root,profile,deals,now=now)
+        result['deals'] = []
+        for deal in deals:
+            technical = checks.get(deal['source_url'])
+            if deal.get('owner_email')==email.casefold() or role=='manager' and (deal.get('precedent') or technical):
+                row = {k:deal.get(k) for k in fields}
+                if technical:
+                    row['technical'] = technical
+                result['deals'].append(row)
     else:
         result['brief'] = optional(one_on_one.summary,root,profile,deals,projects,now=now)
     return result

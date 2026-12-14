@@ -1,0 +1,21 @@
+.pilot-usage {
+  margin: 12px 0;
+  color: var(--ink);
+  font: 13px/1.5 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+.pilot-usage summary {cursor: pointer; font-weight: 600; padding: 8px 0}
+.pilot-usage p {margin: 6px 0}
+.pilot-usage-scroll {overflow: auto; max-height: 16rem; margin: 10px 0}
+.pilot-usage table {border-collapse: collapse; width: 100%; font: inherit; font-variant-numeric: tabular-nums}
+.pilot-usage caption {text-align: left; font-weight: 600; padding: 4px 0}
+.pilot-usage th, .pilot-usage td {
+  padding: 6px 8px;
+  text-align: right;
+  white-space: nowrap;
+  font-size: 13px;
+  border-bottom: 1px solid var(--line);
+}
+.pilot-usage th:first-child {text-align: left}
+.pilot-usage thead th {position: sticky; top: 0; background: var(--surface)}
+.pilot-usage :focus-visible {outline: 2px solid currentColor; outline-offset: 2px}

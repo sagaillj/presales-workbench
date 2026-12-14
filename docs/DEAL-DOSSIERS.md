@@ -101,3 +101,5 @@ For lost access, a closed assignment or withdrawn permission, send a row with
 the appropriate array. Send revocations separately from unverified new work.
 Each batch accepts up to 60 rows per array, 24 commitments per deal and
 250,000 bytes total. The merged record stays in `workspace/personal/deal-dossiers.json`.
+
+Only for an enabled [local pilot](SIGNAL-PILOT.md), attach [buyer criteria](SIGNAL-PILOT.md#technical-criteria) to the current deal revision during the daily review.

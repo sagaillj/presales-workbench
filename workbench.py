@@ -549,8 +549,17 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
                 return self.send(200,planner.state())
             except ValueError as error:return self.send(400,{'error':str(error)})
             except OSError:return self.send(503,{'error':'Out-of-office settings are unavailable.'})
-        if (route in {'/manager','/api/edition','/api/my-profile','/api/private-review'} or route.startswith('/api/leadership')) and self.headers.get('Host') not in {f'127.0.0.1:{port}',f'localhost:{port}'}:
+        if (route in {'/manager','/api/edition','/api/my-profile','/api/private-review','/api/signal-pilot'} or route.startswith('/api/leadership')) and self.headers.get('Host') not in {f'127.0.0.1:{port}',f'localhost:{port}'}:
             return self.send(403,{'error':'Local host required'})
+        if route=='/api/signal-pilot':
+            import signal_pilot
+            store=self.server.store
+            try:
+                signal_pilot.require(store.mode=='personal' and self.headers.get('Sec-Fetch-Site','same-origin')=='same-origin')
+                result=signal_pilot.view(store.root,self.headers.get('X-Workbench-View'),request.query)
+            except signal_pilot.ERRORS:
+                return self.send(403,{'error':'Verified personal view required'})
+            return self.send(200,result)
         if route=='/api/private-review':
             import private_review
             store=self.server.store
@@ -759,7 +768,7 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             if derived:profile=deepcopy(profile);profile['compensation']=derived
             return self.send(200,{'profile':profile,'compensation_catalog':catalog,'handoff':onboarding.handoff(profile),'orientation_status':orientation.orientation_status(profile),'schedule_status':orientation.schedule_status(profile),'edition':self.edition()})
         files={'/cadence-settings.js':('app/cadence-settings.js','text/javascript'),'/cadence-settings.css':('app/cadence-settings.css','text/css'),'/demo-prep-settings.js':('app/demo-prep-settings.js','text/javascript'),'/demo-prep-settings.css':('app/demo-prep-settings.css','text/css'),'/reply-links.js':('app/reply-links.js','text/javascript'),'/reply-cards.css':('app/reply-cards.css','text/css'),'/branding/slack-icon.svg':('app/branding/slack-icon.svg','image/svg+xml'),'/branding/gmail-icon.svg':('app/branding/gmail-icon.svg','image/svg+xml'),'/card-order.js':('app/card-order.js','text/javascript'),'/':('app/index.html','text/html; charset=utf-8'),'/completion.js':('app/completion.js','text/javascript'),'/favicon.svg':('app/favicon.svg','image/svg+xml'),'/favicon.ico':('app/favicon.svg','image/svg+xml'),'/branding/hubspot-sprocket.svg':('app/branding/hubspot-sprocket.svg','image/svg+xml'),'/branding/workbench-hammock.png':('app/branding/workbench-hammock.png','image/png')}
-        for asset in ['private-review.js','private-review.css','review-health.js','review-health.css','deal-signals.css','deal-signals.js','run-metrics.css','run-metrics.js','ooo.css','ooo.js','workbench-edition.css','workbench-edition.js','manual-review.js','manual-review.css','sprocket-spin.js','task-card-actions.js','task-card-actions.css','intro-cards.js','intro-cards.css','weekly-recap.js','weekly-recap.css','daily-recap.js','daily-recap.css','coaching-profile.js','coaching-profile.css','delegation.js','delegation.css','compact-work.css','compact-work.js','live-activity.js','live-activity.css','adoption-reporting.js','demo-preparation.js','demo-preparation.css','task-archive.js','task-archive.css','metrics-focus.js','metrics-focus.css','coaching-focus.js','coaching-focus.css','header-details.js','workbench-updates.js','insight-views.js','insight-views.css','header-variants.css','appearance.js','product-feedback.js','product-feedback.css','presentation.js','automation-settings.js','automation-settings.css','local-changes.js','review-recovery.js','review-recovery.css','operations.js','operations.css','usage-reporting.js','career-opportunities.js','workbench-navigation.js','workbench-navigation.css','header-month.js','header-month.css','codex-usage.js']:
+        for asset in ['signal-pilot.js','signal-pilot.css','pilot-usage.css','pilot-usage.js','private-review.js','private-review.css','review-health.js','review-health.css','deal-signals.css','deal-signals.js','run-metrics.css','run-metrics.js','ooo.css','ooo.js','workbench-edition.css','workbench-edition.js','manual-review.js','manual-review.css','sprocket-spin.js','task-card-actions.js','task-card-actions.css','intro-cards.js','intro-cards.css','weekly-recap.js','weekly-recap.css','daily-recap.js','daily-recap.css','coaching-profile.js','coaching-profile.css','delegation.js','delegation.css','compact-work.css','compact-work.js','live-activity.js','live-activity.css','adoption-reporting.js','demo-preparation.js','demo-preparation.css','task-archive.js','task-archive.css','metrics-focus.js','metrics-focus.css','coaching-focus.js','coaching-focus.css','header-details.js','workbench-updates.js','insight-views.js','insight-views.css','header-variants.css','appearance.js','product-feedback.js','product-feedback.css','presentation.js','automation-settings.js','automation-settings.css','local-changes.js','review-recovery.js','review-recovery.css','operations.js','operations.css','usage-reporting.js','career-opportunities.js','workbench-navigation.js','workbench-navigation.css','header-month.js','header-month.css','codex-usage.js']:
             files['/'+asset]=('app/'+asset,'text/javascript; charset=utf-8' if asset.endswith('.js') else 'text/css; charset=utf-8')
         files['/branding/openai-blossom-white.svg']=('app/branding/openai-blossom-white.svg','image/svg+xml')
         files['/branding/gong-icon.png']=('app/branding/gong-icon.png','image/png')
@@ -789,6 +798,18 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             store=self.selected_store();usage_config=read_json(store.root/'app/usage-collector.json',{})
             if store.mode=='personal' and usage_reporting.configured(usage_config) and route not in {'/api/adoption-reporting','/api/usage-reporting','/api/local-changes'}:
                 usage_reporting.require_acceptance(store.folder,usage_config,named=True)
+            if route=='/api/signal-pilot':
+                import signal_pilot
+                origin=self.headers.get('Origin')
+                role=self.headers.get('X-Workbench-View')
+                if (self.server.store.mode!='personal' or urlsplit(self.path).query!='mode=personal'
+                        or origin not in allowed or self.headers.get('Host')!=origin.removeprefix('http://')
+                        or self.headers.get('Sec-Fetch-Site','same-origin')!='same-origin' or role not in ('ic','manager')):
+                    return self.send(403,{'error':'Verified personal origin required'})
+                try:
+                    return self.send(200,signal_pilot.update(store.root,role,body))
+                except signal_pilot.ERRORS:
+                    return self.send(409,{'error':'Refresh the verified personal profile and try again.'})
             if route=='/api/intro-refresh':
                 origin=self.headers.get('Origin')
                 if store.mode!='personal' or origin not in allowed or self.headers.get('Host')!=origin.removeprefix('http://'):

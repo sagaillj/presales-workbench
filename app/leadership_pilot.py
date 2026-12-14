@@ -28,7 +28,7 @@ COACHING_SCOPES = {'self', 'all'}
 HEADER_FIELDS = ('team_imrr', 'team_attainment_pct', 'led_assisted_wins', 'team_capacity_pct')
 LEADERSHIP_ASSETS = {
     **{'/'+name+'.'+ext: (name+'.'+ext,kind)
-       for name in ('deal-signals','private-review','review-health','run-metrics')
+       for name in ('deal-signals','private-review','review-health','run-metrics','signal-pilot','pilot-usage')
        for ext,kind in [('js','text/javascript'),('css','text/css')]},
     '/leadership.css': ('style.css', 'text/css'),
     '/leadership.js': ('app.js', 'text/javascript'),

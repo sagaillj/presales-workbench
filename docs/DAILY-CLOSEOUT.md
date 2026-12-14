@@ -236,3 +236,5 @@ history gaps open. Resume incomplete pages with the original output path and
 unchanged scope and bounds. Reconcile conflicted versions, edits, removals and
 late replies on older threads. Check the fresh final delta independently.
 Keep the existing decision and save guards.
+
+Use the [local signal pilot](SIGNAL-PILOT.md) only as directed by the main daily template. Leave mandatory closeout and its deadlines intact.

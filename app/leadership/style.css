@@ -211,3 +211,7 @@ tr:last-child td{border-bottom:0}
 .roster-capacity dl{display:grid;grid-template-columns:max-content auto;gap:4px 14px;margin:8px 0 0;font-size:.8em}
 .roster-capacity dt{color:var(--muted)}
 .roster-capacity dd{margin:0}
+@media(max-width:580px){
+ .manager .kpis{grid-template-columns:minmax(0,1fr)}
+ .manager .kpi{min-width:0;overflow-wrap:anywhere}
+}

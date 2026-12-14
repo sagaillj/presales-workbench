@@ -21,6 +21,8 @@ For a verified manager with approved leadership scope run `python3 workbench.py 
 
 ### Evidence and action
 
+If `workspace/personal/signal-pilot.json` exists, check `python3 scripts/signal_pilot.py status`. Only for silent or preview mode follow docs/SIGNAL-PILOT.md once on already verified deltas. No extra source calls or agent runs.
+
 For verified changes already in hand on either edition, follow docs/PRIVATE-BRIEF.md once. Reuse eligible Calendar rows for absence coverage and IC 1:1 prep, record attributed owner QCI deltas per docs/QCI.md and update changed assigned deals per docs/DEAL-DOSSIERS.md after inventory verification. No extra searches or agent turns. Never expose personal performance or 1:1 evidence on shared surfaces.
 
 If approved and time permits, follow docs/DEAL-SIGNALS.md for changes, technical blockers, forecast contradictions, uncovered pod deals and migration opportunities. Show only a supported intervention. Silence and repeated follow-ups alone warrant no action. Never expand scope, reassign a deal or send outreach.

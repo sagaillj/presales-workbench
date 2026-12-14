@@ -673,6 +673,7 @@ async function showCoaching(renderRevision) {
   const result = el('div');
   result.setAttribute('aria-live','polite');
   if (selected==='self' && data.mode==='verified') window.WorkbenchPrivate?.manager(panel,'profile');
+  if (selected!=='self' && data.mode==='verified') window.WorkbenchPilot?.coaching(panel,selected);
   if (selected!=='self' && data.mode!=='sample') {
     const highlights=el('div');
     panel.append(highlights);
@@ -948,6 +949,7 @@ async function showContributor(id, token, section) {
 
 function render() {
   if(!data)return;
+  window.WorkbenchPilot?.init(data.mode==='verified'?'manager':null);
   const token = ++revision;
   panel.replaceChildren();
   if (data.mode === 'unavailable' && current!=='profile') {
@@ -989,7 +991,9 @@ function render() {
     WorkbenchCoachingProfile.mountBanner(banner,{controls:true});
     if(profileView==='coaching')showCoaching(token);
     if(profileView==='metrics')showMetrics();
+    if(profileView==='metrics' && data.mode==='verified')window.WorkbenchPilot?.metrics(panel,scorePerson);
     if(profileView==='usage'){
+      if(data.mode==='verified')window.WorkbenchPilot?.usage(panel);
       if(window.WorkbenchAdoption){
         panel.append(usageControls,usageHost);
         window.WorkbenchAdoption.mount(usageHost,{endpoint:'/api/leadership/workbench-usage'+viewQuery(),toolbar:usageControls,renderUserTiming:window.WorkbenchRunMetrics?.mountUser});

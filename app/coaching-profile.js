@@ -241,6 +241,7 @@ function renderContributorSection(host,profile,active){
    const deals=verifiedDeals.filter(row=>row.status===status);
    const items=deals.map(row=>item(row.name,[row.close_date?'Expected close '+row.close_date:'',...(row.delta||[])].filter(Boolean).join(' · '),
     [link(row.url,'Open deal'),...(row.events||[]).map(event=>link(event.source_url,event.text))]));
+   items.forEach((entry,i)=>{if(deals[i].url)entry.dataset.pipelineUrl=deals[i].url;});
    const group=section(status,items.slice(0,8),pipeline.observed_at?'No matching deals in the available snapshot.':'No verified pipeline snapshot is available.');
    if(items.length>8){
     const more=element('details'),list=element('ul',null,'shared-profile-list');
@@ -256,6 +257,7 @@ function renderContributorSection(host,profile,active){
     link(row.call_url,'Open call')])),'No verified call highlights are available.'));
  }
  host.replaceChildren(grid);
+ if(active==='pipeline')root.WorkbenchPilot?.pipeline(grid,profile);
 }
 let profileRequest;
 function getProfile(){

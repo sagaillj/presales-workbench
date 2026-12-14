@@ -145,3 +145,5 @@ The UI reports incomplete access separately from a verified empty result.
 
 For the running record, weekly work ownership, and source packet, see
 [Contributor profiles](CONTRIBUTOR-PROFILES.md).
+
+The optional [team patterns pilot](TEAM-PATTERNS.md) uses only current authorized evidence in the existing daily review. Follow the [pilot controls](SIGNAL-PILOT.md) first.

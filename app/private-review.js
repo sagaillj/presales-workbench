@@ -191,7 +191,8 @@
       const stamp=JSON.stringify([session,row,needs]);
       if (old?.stamp===stamp) continue;
       const win=row.precedent;
-      const label=win?'Deal prep · Similar demo available':'Deal prep';
+      const label=(win?'Deal prep · Similar demo available':'Deal prep')+
+        (row.technical?' · '+row.technical.accepted+'/'+row.technical.total+' accepted':'');
       const item=fold(needs.length?label+' · Coverage needed':label,'owner-card owner-context');
       item.stamp=stamp;
       item.open=old?.open ?? Boolean(needs.length);
@@ -201,6 +202,7 @@
       }
       line(item,'Our work',row.se_work);
       line(item,'Next step',row.next_step);
+      if (row.technical) window.WorkbenchPilot?.technical(item,row.technical);
       if (win) {
         line(item,win.title,win.lesson);
         link(item,'Internal demo',win.artifact_url);
@@ -246,9 +248,10 @@
       if (!task) continue;
       const win=row.precedent;
       const needs=grouped.get(row.source_url)||[];
-      if (!win && !needs.length) continue;
+      if (!win && !needs.length && !row.technical) continue;
       grouped.delete(row.source_url);
-      const part=fold(needs.length?'Coverage needed':'Similar demo available','owner-card owner-context');
+      const part=fold(needs.length?'Coverage needed':win?'Similar demo available':'Technical criteria','owner-card owner-context');
+      if (row.technical) window.WorkbenchPilot?.technical(part,row.technical);
       if (win) {
         line(part,win.title,win.lesson);
         link(part,'Internal demo',win.artifact_url);
