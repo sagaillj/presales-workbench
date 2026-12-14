@@ -1,18 +1,15 @@
-# Workbench v0.17.10
+# Workbench v0.17.11
 
-## Everyday work
+## Private weekly review
 
-- Choose **Build this for me** on the deal card to start a demo with the current agenda through the verified runner. Workbench checks for an existing DDG job and rechecks the request before starting. Missing access, changed evidence and unverified results stay visible.
-- Choose **Do this for me** for other supported tasks. An incomplete daily recap can retry the latest review's safe unfinished reads. Routine scheduling still requires existing approval and verification.
-- Both editions check for changed owners, later replies, resolved blockers and conflicting evidence before recommending action. Existing forecast and migration suggestions need revalidation at the next regular scan.
+- The verified Workbench maintainer can open **Internal Work → Review this week’s signals** in either edition. From Friday through Thursday, one card shows up to five examples drawn from existing approved reviews. The card stays hidden when there are no eligible examples.
+- Make a judgment before seeing what Workbench would suggest or why it stayed quiet. Rate the result and review the counts. Unverifiable examples stay separate. Ratings remain local and never activate recommendations.
+- Examples cover technical acceptance criteria, closed-deal credit checks against Hex, and team patterns backed by evidence from at least three contributors. Structured summaries omit customer names, source links, quotes and private coaching notes. They cannot verify the original wording.
 
-## Local intelligence starts silently
+## Team sharing stays off
 
-- Verified installations with approved routine daily reviews can reuse existing evidence for technical criteria, possible Hex credit gaps and manager coaching patterns. No extra scheduled job, source permissions or sharing. Saved local choices are respected.
-- To review the results privately, open **My Profile → Workbench Usage → Local signal pilot** and select **Show local preview**. Choose **Off** to stop new collection. Optional active time stays off unless separately enabled.
-- An assigned IC can see verified feedback about a similar demo inside deal prep in preview. Managers get concise examples with inline links to deals and evidence. Hover, focus or use touch for source details. Coaching requires three corroborating examples.
-- Results depend on authorized, current evidence. Scorecard totals cannot prove missing credit, and an objection on a lost deal does not establish why it was lost.
+The in-app survey and usage reports continue unchanged. This update adds no scheduled jobs or model calls. The optional team trial needs a separately configured private collector, authorized enrollment and explicit opt-in. The release includes no review credentials. Installing it does not enroll anyone or send examples.
 
 ## Updating
 
-Use the normal Workbench update flow. It preserves personal work and checks for overlapping local edits before installing. Existing access and reporting choices still apply.
+Use the normal Workbench update flow. It preserves the private workspace and checks for conflicting local changes. The existing signal pilot respects saved settings.
