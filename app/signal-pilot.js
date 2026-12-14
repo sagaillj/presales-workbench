@@ -102,21 +102,31 @@
     mode.value=state.mode;
     const label=el('label'),check=el('input');
     check.type='checkbox';check.checked=state.activity;
-    const sync=()=>{check.disabled=mode.value==='off';if(check.disabled)check.checked=false;};
-    sync(); mode.addEventListener('change',sync);
     label.append(check,' Estimate my active minutes and sessions locally');
-    const save=el('button','Save'),notice=el('p');
+    const save=el('button','Save local settings'),notice=el('p');
     notice.setAttribute('role','status');save.type='button';
     line.append(mode,label,save);
     controls.append(line,el('p','Optional activity uses focused interactions and approved workday or absence status. Only time and counts are measured. No message content or individual activity is shared.'),notice);
     node.append(controls);
+    const sharing=el('div');
+    const sync=()=>{
+      check.disabled=mode.value==='off';
+      if(check.disabled)check.checked=false;
+      save.disabled=mode.value===state.mode && check.checked===state.activity;
+      sharing.classList.toggle('pilot-unsaved',!save.disabled);
+    };
+    sync();mode.addEventListener('change',sync);check.addEventListener('change',sync);
+    if(state.mode!=='off' && window.WorkbenchWeekly){
+      controls.append(sharing);
+      window.WorkbenchWeekly.mount(sharing,'settings',role,state.binding);
+    }
     save.addEventListener('click',async()=>{
-      save.disabled=true;
+      save.disabled=mode.disabled=check.disabled=true;
       try {
         await request(null,{}, {binding:state.binding,revision:state.revision,mode:mode.value,activity:check.checked});
         change?.postMessage('refresh');
         reset();
-      }catch{notice.textContent='Could not save. Refresh and check your verified profile and time zone.';save.disabled=false;}
+      }catch{notice.textContent='Could not save. Refresh and check your verified profile and time zone.';mode.disabled=false;sync();}
     });
     try{
       const data=await load('usage');
@@ -292,8 +302,17 @@
   function coaching(host,selected){
     if(role==='manager' && allowed(role))patterns(place(host,'coaching'),selected==='all'?null:selected);
   }
+  async function weekly(host){
+    if(!window.WorkbenchWeekly || !host || !allowed(role))return;
+    const slot=place(host,'weekly',true);
+    const state=await ready;
+    if(slot.isConnected && state?.mode!=='off' && state?.binding && allowed(role))
+      window.WorkbenchWeekly.mount(slot,'card',role,state.binding);
+  }
   function showIC(){
     if(role!=='ic')return;
+    if(currentView.lane==='internal')weekly(document.getElementById('internal-panel'));
+    else document.querySelector('[data-pilot-slot="weekly"]')?.remove();
     if(currentView.lane==='teamusage')usage(document.getElementById('teamusage-panel'));
     if(currentView.lane==='insights')metrics(document.getElementById('metrics-main-content'));
   }
@@ -306,10 +325,12 @@
   }
   function reset(){
     const parent=document.querySelector('[data-pilot-slot="usage"]')?.parentElement;
+    const internal=document.querySelector('[data-pilot-slot="weekly"]')?.parentElement;
     clear();init(role);
     if(parent)usage(parent);
     document.querySelectorAll('.owner-context').forEach(n=>n.remove());
     if(role==='ic' && !parent)showIC();
+    else if(internal)weekly(internal);
     window.dispatchEvent(new Event('workbench:coverage-change'));
   }
   const change=typeof BroadcastChannel!=='undefined'?new BroadcastChannel('workbench-local-pilot'):null;
@@ -319,5 +340,5 @@
     currentView=e.detail;
     if(old!==currentView.lane)showIC();
   });
-  window.WorkbenchPilot={init,usage,coaching,metrics,technical,pipeline,ic};
+  window.WorkbenchPilot={init,usage,coaching,metrics,technical,pipeline,ic,weekly};
 })();

@@ -618,6 +618,7 @@ async function showCallHighlights(host, selected, snapshotRevision) {
 
 function showWork(internal) {
   if (internal) {
+    if (data.mode==='verified') window.WorkbenchPilot?.weekly?.(panel);
     panel.append(cards(data.internal_actions, (row,index) => {
       const prep = row.coaching_member ? el('button','Open 1:1 prep','link') : null;
       prep?.addEventListener('click',() => {coachPerson=row.coaching_member;selectTab('coaching',true);});

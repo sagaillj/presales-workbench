@@ -82,6 +82,9 @@ through the verified Google Apps Script endpoint to a separate private Form.
 During an existing approved review, also run `python3 scripts/workbench_ops.py
 usage-send` once at closeout. It respects the same rate limit and pending receipt;
 no export, email or import is needed. No new scheduled assistant job is created.
+On explicitly enrolled installations the same closeout also checks the optional
+[weekly review](WEEKLY-REVIEW.md). It uses a separate request, credential and
+restricted Form. Sending examples requires its own participant opt-in.
 Without acceptance, records remain readable, but personal work mutations and future
 automatic updates are held. Reporting has no continuing opt-out in this version.
 The user can stop using the version. Public repository downloads cannot enforce

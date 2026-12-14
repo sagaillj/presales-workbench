@@ -38,4 +38,6 @@ Use a restricted internal folder only after review and explicit approval. One pe
 
 For process updates, distribute signed, versioned checklists with a named owner, target roles, effective date, expiry and rollback. Workbench should show what changes and test the template against prior examples in a small cohort. Accept only predefined fields and supported rules. No executable content, arbitrary instructions, new data access or expanded authority to log or send anything. Reject stale or invalid updates and retain the last approved process. Track adoption of the process separately from individual performance.
 
-These sharing and policy mechanisms remain design proposals. The pilot does not implement a central repository, policy distribution or new outbound reporting.
+The shared leadership repository and policy distribution remain proposals. The
+[weekly review](WEEKLY-REVIEW.md) supports a separate voluntary trial with
+structured, de-identified examples. Team sharing defaults off.

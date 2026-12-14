@@ -8,6 +8,11 @@ The email already known to this installation is supplied automatically. The norm
 card has no email, hours, usage checkbox or explanatory sections. A short footer
 explains that feedback and usage estimates are shared on Submit.
 
+The in-app survey submits through Apps Script to Google Forms. The browser
+Form is a fallback. [Usage](OPERATIONS.md) and the optional [weekly signal
+review](WEEKLY-REVIEW.md) have separate storage and delivery rules. Survey
+submission never opts someone into example sharing.
+
 ## Background usage and hours estimate
 
 Submissions include aggregate days used, completed-task counts, weekly task-event

@@ -102,6 +102,13 @@ def capture(root,packet,*,now=None):
                 result[name] = lanes[name].capture(root,profile,delta,now=now,**extra)
             except ERRORS:
                 result[name] = {'state':'partial','accepted':False}
+            else:
+                # A private retrospective must never invalidate a successful lane.
+                try:
+                    import weekly_review
+                    weekly_review.capture(root,profile,name,delta,result[name],now=now)
+                except ERRORS + (IndexError,):
+                    continue
         return result
 
 

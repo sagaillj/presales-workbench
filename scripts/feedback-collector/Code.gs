@@ -29,7 +29,9 @@ function doPost(e){
  let lock,writeAttempted=false;
  try{
   if(!e||!e.postData||e.postData.contents.length>14000)throw Error('Invalid request size');
-  const p=clean_(JSON.parse(e.postData.contents));lock=LockService.getScriptLock();if(!lock.tryLock(10000))throw Error('Busy, retry shortly');
+  const packet=JSON.parse(e.postData.contents);
+  if(packet&&packet.route==='signal_review')return wbSignalReview_(packet);
+  const p=clean_(packet);lock=LockService.getScriptLock();if(!lock.tryLock(10000))throw Error('Busy, retry shortly');
   const form=FormApp.openById(FORM_ID),props=PropertiesService.getScriptProperties();
   if(props.getProperty('enabled')==='false')throw Error('Collector paused');
   const day=new Date().toISOString().slice(0,10),dayKey='wb-day:'+day,dayCount=Number(props.getProperty(dayKey)||'0');

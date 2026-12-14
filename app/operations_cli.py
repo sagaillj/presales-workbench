@@ -1,4 +1,4 @@
-"""Local operations CLI; usage-send uses only the accepted aggregate reporting path."""
+"""Local operations CLI with distinct usage and optional weekly review deliveries."""
 import argparse
 import json
 import os
@@ -169,6 +169,13 @@ def main(default_folder, suite_path, maintainer=False):
                 import adoption_reporting
                 result['adoption_reporting']=adoption_reporting.dispatch(args.folder,config,progress,VERSION,zone)
             except Exception:result['adoption_reporting']={'state':'unavailable','sent':False}
+            # An optional, separately consented envelope. Never add examples to usage.
+            if args.folder == default_folder and (args.folder/'weekly-review-access.json').is_file():
+                try:
+                    import weekly_sync
+                    result['weekly_review'] = weekly_sync.sync(Path(default_folder).parents[1])
+                except Exception:
+                    result['weekly_review'] = {'state':'unavailable','sent':False}
         elif args.command in {'career-import','career-status'}:
             import career_opportunities
             result=career_opportunities.import_packet(args.folder,json.loads(args.packet.read_text())) if args.command=='career-import' else career_opportunities.summary(args.folder)

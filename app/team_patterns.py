@@ -412,15 +412,21 @@ def capture(root,profile,packet,*,now=None):
         return {'changed':changed}
 
 
-def card(theme, deals, ctx, start, end, verified, checked, now):
+def card(theme, deals, ctx, start, end, verified, checked, now, *, _conflicts=None):
     if theme.get('withdrawn') or theme.get('hold') or not current(theme.get('reviewed_at',checked),now,7*DAY):
         return None
     active = [r for r in theme['examples'].values() if r.get('position')!='resolved']
     valid = theme_row({**theme,'examples':active},{},deals,ctx,checked,restore=True)
     rows = [r for r in valid['examples'].values() if r['position']!='resolved']
-    if (valid['hold'] or not specific(valid['action']) or JUDGMENT.search(valid['title']+' '+valid['action'])
-            or any(r['position']=='contradicts_action' for r in rows)):
+    if valid['hold'] or not specific(valid['action']) or JUDGMENT.search(valid['title']+' '+valid['action']):
         return None
+    conflicts = [r for r in rows if r['position']=='contradicts_action']
+    if conflicts:
+        # Never show a conflicting action. For private evaluation only, check
+        # whether it would otherwise clear the exact same evidence threshold.
+        if _conflicts is None or not verified or valid['scope']!='team':
+            return None
+        rows = [r for r in rows if r['position']!='contradicts_action']
     evidence, exceptions, seen, members, observations = [], [], set(), set(), set()
     barriers = debriefs = 0
     # One call cannot count on both sides, even if it appears under multiple deals.
@@ -466,6 +472,15 @@ def card(theme, deals, ctx, start, end, verified, checked, now):
     if len(evidence)<3 or valid['scope']=='team' and len(members)<2:
         return None
     result = {k:valid[k] for k in ('id','scope','member','kind','title','action','category')}
+    if conflicts:
+        for row in conflicts:
+            words = tuple(re.findall(r'\w+',row['observation'].casefold()))
+            day = instant(row['at']).astimezone(ctx['zone']).date()
+            if start<=day<=end and row['native'] not in seen and words not in observations and len(words)>=2:
+                _conflicts.append(dict(**result,count=len(evidence),member_count=len(members),
+                                       exception_count=len(exceptions)))
+                break
+        return None
     person = valid['member']
     detail = f"{len(evidence)} independent examples on {len(evidence)} deals."
     if exceptions:
@@ -480,7 +495,7 @@ def card(theme, deals, ctx, start, end, verified, checked, now):
                 evidence=evidence[:4]+exceptions[:1] if exceptions else evidence[:5],lost_with_issue=barriers if verified and barriers>=3 else None)
 
 
-def summary(root,profile,*,period='month',now=None):
+def summary(root,profile,*,period='month',now=None,_conflicts=None):
     """Project only the signed-in manager's local review, never a team member's private profile."""
     now = now or datetime.now(timezone.utc)
     blank = dict.fromkeys(FIELDS)
@@ -517,7 +532,7 @@ def summary(root,profile,*,period='month',now=None):
         items=[]
         if sound:
             for theme in data['themes'].values():
-                result=card(theme,deals,ctx,start,end,verified,checked,now)
+                result=card(theme,deals,ctx,start,end,verified,checked,now,_conflicts=_conflicts)
                 if result:
                     items.append(result)
         items.sort(key=lambda c:(-c['count'],c['id']))

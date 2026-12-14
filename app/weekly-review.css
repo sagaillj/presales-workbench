@@ -1,0 +1,55 @@
+/* This is a review, separate from the task list and its completion controls. */
+#internal-panel > [data-pilot-slot="weekly"]:not(:empty) ~ #internal-work [data-empty-view="internal"],
+.manager #view > [data-pilot-slot="weekly"]:not(:empty) ~ .empty { display:none }
+.weekly-review {
+  color:inherit; background:var(--surface,transparent); border:1px solid var(--line);
+  border-radius:14px; font-size:14px; line-height:1.5; text-align:left;
+}
+.weekly-review > summary { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; padding:13px 17px; column-gap:12px }
+.weekly-review summary { cursor:pointer; list-style:none; line-height:1.45 }
+.weekly-review summary::-webkit-details-marker { display:none }
+details.weekly-review > summary::before, .weekly-review .weekly-proof > summary::before {
+  content:""; display:inline-block; width:6px; height:6px; margin:0 0 2px;
+  border:solid var(--teal,currentColor); border-width:0 2px 2px 0; transform:rotate(-45deg);
+}
+details.weekly-review[open] > summary::before, .weekly-review .weekly-proof[open] > summary::before { transform:rotate(45deg) }
+.weekly-line { display:flex; align-items:center; flex-wrap:wrap; gap:4px 10px; font-size:15px }
+.weekly-line small { margin-left:auto; font-variant-numeric:tabular-nums; white-space:nowrap }
+.weekly-badge { border-radius:12px; font-size:11px; padding:2px 8px; background:color-mix(in srgb,var(--teal) 11%,transparent) }
+.weekly-track { grid-column:2; display:flex; gap:5px; margin-top:9px }
+.weekly-track > span { flex:1; border-radius:2px; height:3px; background:var(--line) }
+.weekly-track > .current { background:var(--orange) }
+.weekly-track > .done { background:var(--teal) }
+.weekly-body { padding:0 17px 14px 37px }
+.weekly-review small, .weekly-sharing small { display:block; font-size:12px; font-weight:500; opacity:.85 }
+.weekly-review h3 { font-size:17px; margin:11px 0 1px; font-weight:650; color:inherit }
+.weekly-review p { max-width:74ch; margin:7px 0; color:inherit }
+.weekly-proof { margin-bottom:9px }
+.weekly-review .weekly-proof > summary::before { margin-right:8px }
+.weekly-review h4 { font-size:14px; margin:10px 0 4px; border-top:1px solid var(--line); padding-top:11px; color:inherit }
+.weekly-review ul { margin:6px 0 12px; padding-left:20px }
+.weekly-review li { margin:4px 0 }
+.weekly-review .weekly-results { padding:0; list-style:none }
+.weekly-results > li { display:flex; flex-wrap:wrap; gap:3px 14px; justify-content:space-between; border-top:1px solid var(--line); padding-top:8px }
+.weekly-review .pilot-options { gap:8px }
+.weekly-review button, .weekly-sharing button { font-weight:600; color:inherit; background:transparent; border:1px solid var(--line) }
+.weekly-review button:hover:enabled, .weekly-sharing button:hover:enabled { border-color:var(--teal); background:color-mix(in srgb,var(--teal) 7%,transparent) }
+.weekly-review button:disabled, .weekly-sharing button:disabled { opacity:.6; cursor:default }
+.weekly-warning { border-left:3px solid var(--orange); padding-left:10px; font-size:14px }
+.weekly-sharing { margin-top:14px; border-top:1px solid var(--line); padding-top:12px; font-size:14px }
+.weekly-sharing .weekly-reset, .pilot-unsaved .weekly-sharing .pilot-options { display:none }
+.pilot-unsaved .weekly-sharing .weekly-reset { display:block; font-weight:600 }
+.weekly-review :focus-visible, .weekly-sharing :focus-visible { outline:2px solid currentColor; outline-offset:3px }
+@media (max-width:560px) {
+  .weekly-review > summary { padding:11px 13px }
+  details.weekly-review > summary::before { align-self:start; margin-top:7px }
+  .weekly-body { padding:0 13px 11px }
+  .weekly-line { display:grid; grid-template-columns:auto 1fr }
+  .weekly-line strong { grid-column:1/-1 }
+  .weekly-line small { margin:0 }
+  .weekly-results > li { flex-direction:column }
+}
+@media (pointer:coarse) {
+  .weekly-review button, .weekly-sharing button, .weekly-proof summary { min-height:44px }
+  .weekly-proof summary { display:flex; align-items:center; margin:-7px 0 -9px }
+}

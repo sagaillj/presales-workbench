@@ -92,7 +92,8 @@ def _report(scope, report, checked):
     return owner, subject, zone, credited, observed, through
 
 
-def _compare(scope, packet, checked):
+def _compare(scope, packet, checked, *, compared=None):
+    """Optionally project eligible rows in memory for the pilot. Never persist matched rows."""
     coverage = packet.get('coverage')
     if coverage in INCOMPLETE:
         return ('unavailable' if coverage == 'unavailable' else 'partial'), 0, []
@@ -141,12 +142,16 @@ def _compare(scope, packet, checked):
                 state = 'partial'
                 continue
             count += 1
-            if key not in credited:
-                items.append(dict(deal_id=key, deal_name=text(row.get('name'), 160) or f'Deal {key}',
-                                  deal_url=url, hex_url=report['hex']['source_url'], period=report['period'],
-                                  member=report['member'], subject=subject, outcome=row['outcome'],
-                                  closed_at=closed.isoformat(), through=through.isoformat(),
-                                  crm_at=at.isoformat(), hex_at=observed.isoformat()))
+            if key not in credited or compared is not None:
+                item = dict(deal_id=key, deal_name=text(row.get('name'), 160) or f'Deal {key}',
+                            deal_url=url, hex_url=report['hex']['source_url'], period=report['period'],
+                            member=report['member'], subject=subject, outcome=row['outcome'],
+                            closed_at=closed.isoformat(), through=through.isoformat(),
+                            crm_at=at.isoformat(), hex_at=observed.isoformat())
+                if key not in credited:
+                    items.append(item)
+                if compared is not None:
+                    compared.append(item)
     return state, count, items
 
 
@@ -160,7 +165,7 @@ def _store(path):
     return data
 
 
-def _visible(root, scope, items, now):
+def _current_rows(root, scope, items, now):
     """A newer local open assignment supersedes an earlier closed receipt."""
     if not items:
         return []
@@ -185,9 +190,14 @@ def _visible(root, scope, items, now):
         at = instant(item['crm_at'])
         if (current(at, now, FRESH) and current(item['hex_at'], now, FRESH)
                 and (key not in reopened or reopened[key] < at)):
-            output.append({**item, 'reason': 'Closed in HubSpot. Deal ID absent from the eligible Hex rows.',
-                           'action': 'Check the SE assignment and Hex filters before requesting a correction.'})
+            output.append(item)
     return output
+
+
+def _visible(root, scope, items, now):
+    return [{**item, 'reason': 'Closed in HubSpot. Deal ID absent from the eligible Hex rows.',
+             'action': 'Check the SE assignment and Hex filters before requesting a correction.'}
+            for item in _current_rows(root, scope, items, now)]
 
 
 def capture(root, profile, packet, *, now=None):
