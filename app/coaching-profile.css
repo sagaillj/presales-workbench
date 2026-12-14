@@ -32,13 +32,13 @@
 [data-scene=lake]{--profile-scene:url('/branding/workbench-profile-lake.jpg')}
 .workspace-profile-banner{
  position:relative;
- display:flex;align-items:flex-end;justify-content:space-between;gap:20px;min-height:184px;
+ display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:20px;min-height:184px;
  padding:24px;margin:0 0 14px;border:1px solid var(--line);border-radius:16px;
  background:linear-gradient(90deg,#102e33e8,#21494b92 38%,#22505715 68%,#16343c38),var(--profile-scene) center 53%/cover,#1c3a2c;
  color:#f7faf6
 }
 .workspace-profile-banner>.workspace-profile-header{
- min-width:0;gap:16px;margin:0;padding:0;border:0;border-radius:0;background:transparent;color:inherit
+ flex:1 1 290px;min-width:0;gap:16px;margin:0;padding:0;border:0;border-radius:0;background:transparent;color:inherit
 }
 .workspace-profile-banner .workspace-profile-portrait{
  flex:0 0 94px;width:94px;height:94px;border-radius:14px;border-color:#ffffff69;
@@ -47,20 +47,21 @@
 .workspace-profile-banner .workspace-profile-identity h2{font-size:clamp(24px,3.2vw,38px);text-wrap:balance}
 .workspace-profile-banner .workspace-profile-identity p{color:#e0ebe0;text-shadow:0 1px 6px #081510}
 .workspace-profile-banner .workspace-profile-nav{
- flex:none;display:flex;align-items:center;justify-content:flex-end;gap:4px;margin:0;padding:4px;
+ flex:0 1 auto;display:flex;align-items:center;justify-content:flex-start;gap:4px;margin:0;padding:4px;
+ width:max-content;max-width:100%;min-width:0;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;
  border:1px solid #c4dcc13d;border-radius:10px;background:#0a1914d9
 }
-.workspace-profile-banner .workspace-profile-nav :is(button,a){background:transparent;margin:0;padding:7px 9px;border:1px solid transparent;border-radius:7px;color:#e0ebe0;white-space:nowrap;font:600 12px/1.35 var(--ui-font,system-ui);text-decoration:none}
+.workspace-profile-banner .workspace-profile-nav :is(button,a){flex:none;background:transparent;margin:0;padding:7px 9px;border:1px solid transparent;border-radius:7px;color:#e0ebe0;white-space:nowrap;font:600 12px/1.35 var(--ui-font,system-ui);text-decoration:none}
 .workspace-profile-banner .workspace-profile-nav :is(button,a)[aria-pressed=true]{background:#e2eddf;color:#163227;border-color:transparent}
 .workspace-profile-banner .workspace-profile-nav :is(button,a):focus-visible{outline-color:#bde2b7}
-.workspace-profile-banner .workspace-profile-nav{flex-wrap:wrap;max-width:100%}
 .workspace-profile-banner:has(>.workspace-profile-actions){padding-block:55px 20px}
 .workspace-profile-banner:has(>.workspace-profile-actions) .workspace-profile-portrait{
  flex-basis:104px;width:104px;height:104px
 }
 .workspace-profile-navigation{
- min-width:0;display:flex;flex-direction:column;align-items:flex-end;gap:5px
+ min-width:0;max-width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:5px
 }
+.workspace-profile-navigation .workspace-banner-arrows{align-self:flex-end}
 .workspace-profile-actions{position:absolute;inset:12px 13px 7px;display:flex;align-items:start;justify-content:space-between;z-index:2;pointer-events:none}
 .workspace-profile-actions>*{pointer-events:auto}
 .workspace-profile-tools{display:flex;gap:6px}
@@ -95,12 +96,13 @@
 #profile-coaching-content[hidden]{display:none}
 #my-coaching-profile{order:-1}
 @media(max-width:700px){
- .workspace-profile-banner{flex-direction:column;align-items:stretch;justify-content:flex-end;gap:16px;padding:18px}
- .workspace-profile-banner .workspace-profile-nav{align-self:flex-end;max-width:100%;flex-wrap:wrap;justify-content:flex-start}
+ .workspace-profile-banner{flex-direction:column;flex-wrap:nowrap;align-items:stretch;justify-content:flex-end;gap:16px;padding:18px}
+ .workspace-profile-banner .workspace-profile-nav{align-self:flex-start}
  .workspace-profile-banner .workspace-profile-portrait{flex-basis:76px;width:76px;height:76px}
  .workspace-profile-banner:has(>.workspace-profile-actions) .workspace-profile-portrait{
   flex-basis:84px;width:84px;height:84px
  }
- .workspace-profile-banner>.workspace-profile-header{flex-wrap:nowrap}
+ .workspace-profile-banner>.workspace-profile-header{flex:0 1 auto;flex-wrap:nowrap}
  .workspace-profile-scorecard div{padding:9px}
 }
+.shared-profile-pipeline-source{grid-column:1/-1}

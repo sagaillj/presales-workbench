@@ -578,6 +578,16 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             except OSError:return self.send(503,{'error':'Out-of-office settings are unavailable.'})
         if (route in {'/manager','/api/edition','/api/my-profile','/api/private-review','/api/signal-pilot','/api/weekly-review'} or route.startswith('/api/leadership')) and self.headers.get('Host') not in {f'127.0.0.1:{port}',f'localhost:{port}'}:
             return self.send(403,{'error':'Local host required'})
+        if route=='/api/leadership/insights-sheet':
+            import manager_insights_sheet
+            store=self.server.store
+            if (store.mode!='personal' or query!={'mode':['personal']}
+                    or self.headers.get('Sec-Fetch-Site','same-origin')!='same-origin'):
+                return self.send(403,{'error':'Verified personal manager view required'})
+            try:
+                return self.send(200,manager_insights_sheet.view(store.root))
+            except manager_insights_sheet.SAFE_ERRORS:
+                return self.send(403,{'error':'Verified personal manager view required'})
         if route=='/api/weekly-review':
             import weekly_review
             store=self.server.store
@@ -614,6 +624,7 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             return self.send(200,output)
         if route=='/api/my-profile':
             from contributor_profile import own_profile_metrics, own_shared_profile
+            from deal_signals import own_pipeline
             store=self.selected_store()
             if store.mode!='personal':
                 return self.send(200,None)
@@ -624,6 +635,7 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             if result:
                 snapshot=read_json(store.state_path,{}).get('snapshot') or {}
                 result['metrics']=own_profile_metrics(snapshot)
+                result['pipeline']=own_pipeline(store.root)
             return self.send(200,result)
         if route=='/api/edition':
             edition=self.edition() if self.selected_store().mode=='personal' else workbench_edition.public({})
@@ -837,6 +849,20 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             store=self.selected_store();usage_config=read_json(store.root/'app/usage-collector.json',{})
             if store.mode=='personal' and usage_reporting.configured(usage_config) and route not in {'/api/adoption-reporting','/api/usage-reporting','/api/local-changes'}:
                 usage_reporting.require_acceptance(store.folder,usage_config,named=True)
+            if route=='/api/leadership/insights-sheet':
+                import manager_insights_sheet
+                origin=self.headers.get('Origin')
+                if (self.server.store.mode!='personal' or store.mode!='personal'
+                        or urlsplit(self.path).query!='mode=personal'
+                        or origin not in allowed or self.headers.get('Host')!=origin.removeprefix('http://')
+                        or self.headers.get('Sec-Fetch-Site','same-origin')!='same-origin'):
+                    return self.send(403,{'error':'Verified personal manager origin required'})
+                try:
+                    return self.send(200,manager_insights_sheet.configure(store.root,body))
+                except ValueError as error:
+                    return self.send(409,{'error':str(error)})
+                except manager_insights_sheet.SAFE_ERRORS:
+                    return self.send(503,{'error':'Could not save Sheet settings.'})
             if route in ('/api/signal-pilot','/api/weekly-review'):
                 import signal_pilot, weekly_review
                 origin=self.headers.get('Origin')

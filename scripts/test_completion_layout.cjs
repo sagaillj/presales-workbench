@@ -58,7 +58,7 @@ test('Your day reveals on explicit browser open without jumping on restore or cl
  assert.deepEqual(reveals,['nearest'],'closing must not jump');
 });
 
-test('desktop IC and manager share one tray row and reveal inline chat without moving a fixed tray',()=>{
+test('desktop IC and manager share a tray anchor and reveal chat without scrolling a fixed tray',()=>{
  const preload=fs.readFileSync(path.join(__dirname,'../desktop/preload.cjs'),'utf8');
  const navigation=fs.readFileSync(path.join(__dirname,'../app/workbench-navigation.css'),'utf8');
  const chat=fs.readFileSync(path.join(__dirname,'../desktop/ask.css'),'utf8');
@@ -80,13 +80,16 @@ test('desktop IC and manager share one tray row and reveal inline chat without m
   const reveals=[];
   sheet.show=()=>{sheet.open=true};
   sheet.scrollIntoView=options=>reveals.push(options.block);
-  sheet.style.position='static';
+  sheet.style.position='absolute';
   context.showPanel();
   sheet.style.position='fixed';
   context.showPanel();
   assert.deepEqual(reveals,['nearest']);
  }
- assert.match(navigation,/\.wb-desktop-trays\{[^}]*display:flex/);
+ assert.match(navigation,/\.wb-desktop-trays\{[^}]*position:relative/);
+ assert.match(navigation,/#day-sidebar,\s*\.wb-desktop-dock dialog\.manager-schedule\{\s*position:absolute;inset:0 0 auto auto/);
+ assert.match(navigation,/\.wb-desktop-trays>.*#day-sidebar:not\(\[hidden\]\).*\n\s*>:is\(\.workspace,#view,\.manager-scope\)\{margin-inline-end:/);
+ assert.match(navigation,/\.workspace\[data-sidebar=open\]>\.work-column\{grid-column:1;grid-row:1/);
  assert.match(navigation,/\.wb-desktop-dock dialog\.wb-ask-sheet\{[^}]*height:min\(460px,calc\(100dvh/);
  assert.match(chat,/\.wb-ask-composer\{[^}]*grid-template-columns:minmax\(0,1fr\)/);
 });

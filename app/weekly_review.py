@@ -229,6 +229,8 @@ def capture(root, profile, lane, delta, result, *, now):
     if lane not in ('technical', 'credit', 'patterns'):
         return
     root = Path(root)
+    from manager_insights_sheet import capture as capture_sheet
+    capture_sheet(root, profile, lane, delta, result, now=now)
     contact = read(root/'app/product-contact.json', {})
     if (not (root/'workspace/personal'/ACCESS).exists() and
             profile['identity']['email'].casefold() != contact.get('feedback_email', '').casefold()):

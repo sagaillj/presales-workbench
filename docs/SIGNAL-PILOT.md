@@ -58,6 +58,10 @@ For contradictory or incomplete evidence submit the same deal and owner identifi
 
 ## Preview and controls
 
+Verified managers can open **Internal Work → Shared insights** and enable sharing with the HubSpot Google Sheet and the exact tab assigned to them. Use one tab per manager and the existing report headers in row 5. The first seven rows are reserved. An approved daily review sends timestamped counts from its verified pilot evidence using the signed-in Work connector. Partial runs are labeled. Each tab has one fixed row per Eastern calendar day, preserving a prior row on a conflict. The settings show the last write status and include **Pause sharing**.
+
+Share the workbook and tab assignments internally. The feature requires existing approved review and connector access. New installations start with sharing off. The public installer contains no internal Sheet URL or manager assignments.
+
 Open **My Profile → Workbench Usage → Local signal pilot** in the verified personal edition. Existing verified recurring daily approval starts **Collect silently** on a fresh profile. Without that approval or after an account switch the default is **Off**. **Collect silently** accepts approved local deltas with no work or coaching cards. **Show local preview** reveals qualified evidence in existing views. Optional focused-time estimates require their own unchecked choice. Team example sharing defaults off. Only the verified maintainer sees a [weekly review](WEEKLY-REVIEW.md) in Internal Work. Enrolled volunteers can separately opt in to sharing structured examples. Turning off stops new collection and retains existing local records. Re-enabling active time begins a new measurement period.
 
 - **Pipeline and deal prep** show the next unresolved buyer requirement, its test and linked evidence. A canceled need retires when the next verified complete list replaces it. No separate deal task, call interruption or Zoom change.

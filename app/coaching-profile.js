@@ -237,6 +237,11 @@ function renderContributorSection(host,profile,active){
    .map(([name,url])=>item(name==='qci'?'QCI':name==='hex'?'Hex':name,null,[link(typeof url==='string'?url:url?.url,'Open source')])),'No verified links are available.'));
  }else if(active==='pipeline'){
   if(evidence.priorities?.length)grid.append(section('Current priorities',asItems(evidence.priorities),''));
+  if(pipeline.observed_at){
+   const coverage=pipeline.state==='stale'?'Saved inventory · out of date':
+    pipeline.state==='partial'?'Partial inventory':'Verified inventory';
+   grid.append(element('p',coverage+' · '+dates.format(new Date(pipeline.observed_at)),'shared-profile-muted shared-profile-pipeline-source'));
+  }
   for(const status of ['Active','Tracking']){
    const deals=verifiedDeals.filter(row=>row.status===status);
    const items=deals.map(row=>item(row.name,[row.close_date?'Expected close '+row.close_date:'',...(row.delta||[])].filter(Boolean).join(' · '),
@@ -260,8 +265,8 @@ function renderContributorSection(host,profile,active){
  if(active==='pipeline')root.WorkbenchPilot?.pipeline(grid,profile);
 }
 let profileRequest;
-function getProfile(){
- if(profileRequest)return profileRequest;
+function getProfile(refresh=false){
+ if(profileRequest&&!refresh)return profileRequest;
  const params=new URLSearchParams(root.location.search);
  profileRequest=root.fetch('/api/my-profile'+(params.has('mode')?'?mode='+encodeURIComponent(params.get('mode')):''),{cache:'no-store'})
   .then(response=>{if(!response.ok)throw new Error('Profile unavailable');return response.json();})
@@ -272,7 +277,7 @@ async function load(host,section){
  host.dataset.section=section;
  host.setAttribute('aria-busy','true');
  try{
-  const profile=await getProfile();
+  const profile=await getProfile(section==='pipeline');
   if(host.dataset.section===section)renderContributorSection(host,profile||{},section);
  }catch{
   if(host.dataset.section===section)host.replaceChildren(element('p','Couldn’t load this section of your profile.'));
@@ -313,7 +318,7 @@ function install(){
  }).catch(()=>{});};
  const showCoaching=(section='meetings')=>{
   work.hidden=section!=='meetings';
-  if(host.dataset.section!==section||!host.childNodes.length)void load(host,section);
+  if(host.dataset.section!==section||!host.childNodes.length||section==='pipeline'&&!host.hasAttribute('aria-busy'))void load(host,section);
  };
  host.hidden=false;
  if(!doc.getElementById('coaching-panel')?.hidden){

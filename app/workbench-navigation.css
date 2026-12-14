@@ -34,7 +34,7 @@
 .manager-preview-switch a[aria-current=page]{outline:2px solid var(--teal);outline-offset:2px}
 .manager-preview-switch a[aria-current=page]::after{content:"";position:absolute;right:3px;bottom:3px;width:7px;height:7px;background:var(--teal);border:1px solid var(--surface);border-radius:50%}
 
-/* The content column stays centered whether either tray is open or closed. */
+/* Keep the header centered. On smaller desktop windows, trays share the work row. */
 body.wb-desktop-dock{
   --wb-ask-width:clamp(260px,32vw,430px);--wb-day-width:clamp(274px,22vw,326px);
   --wb-toolbar-height:50px;--wb-utility-rail:54px;--wb-tray-gap:12px;
@@ -57,14 +57,24 @@ body.wb-desktop-dock{
 :is(.wb-desktop-dock,.manager) .screen-utility
 :is(#settings-toggle,.sidebar-toggle,.manual-review-run,.ooo-toggle,.manager-mode-link):is(:hover,:focus-visible){color:var(--teal);border-color:var(--teal)}
 .wb-desktop-dock nav.wb-sidebar-controls .sidebar-toggle[aria-expanded=true]{color:var(--teal);border-color:var(--teal)}
+#day-sidebar,.wb-desktop-dock dialog.manager-schedule{
+  --wb-day-height:max(0px,calc(100dvh - var(--wb-day-top,160px) - var(--wb-tray-gap,12px)));
+  height:var(--wb-day-height);max-height:none;overflow:auto;overscroll-behavior:contain
+}
 .workspace[data-sidebar=open]{grid-template-columns:minmax(0,1fr)}
+body:not(.wb-desktop-dock) .workspace[data-sidebar=open]{
+  grid-template-columns:minmax(0,1fr) minmax(242px,28%);
+  align-items:start;position:relative
+}
+body:not(.wb-desktop-dock) .workspace[data-sidebar=open]>.work-column{grid-column:1;grid-row:1;min-width:0}
 body:not(.wb-desktop-dock) .workspace>#day-sidebar{
-  grid-row:1;position:static;scroll-margin-top:56px;justify-self:end;width:min(100%,326px);max-height:min(60dvh,420px)
+  grid-column:2;grid-row:1;position:static;scroll-margin-top:56px;
+  justify-self:end;width:min(100%,326px)
 }
 .wb-desktop-dock #day-sidebar,
 .wb-desktop-dock dialog.manager-schedule{
   position:fixed;inset:var(--wb-toolbar-height) var(--wb-utility-rail) auto auto;
-  width:var(--wb-day-width);max-width:none;max-height:calc(100dvh - var(--wb-toolbar-height) - var(--wb-tray-gap));
+  width:var(--wb-day-width);max-width:none;height:calc(100dvh - var(--wb-toolbar-height) - var(--wb-tray-gap));
   min-width:0;z-index:89;overflow:auto;padding:16px 16px 22px;
   box-sizing:border-box;margin:0;border:1px solid var(--line);border-radius:12px;
   background:var(--surface);box-shadow:0 8px 28px #0003
@@ -94,23 +104,35 @@ body:not(.wb-desktop-dock) .workspace>#day-sidebar{
 @media(max-width:1270px){
   .manager .shell{padding-inline:54px}
 }
-/* Below this width the centered column leaves too little room for fixed trays. */
+/* The trays are anchored to the top of the work row without giving that row an empty spacer. */
 @media(width < 2000px){
-  .wb-desktop-trays{display:flex;align-items:flex-start;gap:var(--wb-tray-gap)}
+  .wb-desktop-trays{position:relative}
   .wb-desktop-trays>*{scroll-margin-top:var(--wb-toolbar-height)}
   .wb-desktop-dock #day-sidebar,
   .wb-desktop-dock dialog.manager-schedule{
-    position:static;inset:auto;
-    width:min(100%,var(--wb-day-width));max-height:min(60dvh,420px);
-    margin:0 0 14px auto;box-shadow:none
+    position:absolute;inset:0 0 auto auto;
+    width:min(100%,var(--wb-day-width));height:var(--wb-day-height)
   }
   .wb-desktop-dock dialog.wb-ask-sheet{
-    position:static;inset:auto;
+    position:absolute;inset:0 auto auto 0;
     width:min(100%,var(--wb-ask-width));min-width:0;max-width:none;
     height:min(460px,calc(100dvh - var(--wb-toolbar-height) - var(--wb-tray-gap)));
-    margin:0 auto 14px 0;border:1px solid var(--line);border-radius:12px;box-shadow:none
+    border:1px solid var(--line);border-radius:12px
   }
   .wb-desktop-dock .feed-tabs{flex-wrap:wrap}
+}
+@media(760px < width < 2000px){
+  .wb-desktop-dock .shell:has(.wb-desktop-trays>:is(#day-sidebar:not([hidden]),dialog.manager-schedule[open]))
+  >:is(.workspace,#view,.manager-scope){margin-inline-end:calc(var(--wb-day-width) + var(--wb-tray-gap))}
+  .wb-desktop-dock .shell:has(.wb-desktop-trays>dialog.wb-ask-sheet[open])
+  >:is(.workspace,#view,.manager-scope){margin-inline-start:calc(var(--wb-ask-width) + var(--wb-tray-gap))}
+}
+@media(max-width:760px){
+  body:not(.wb-desktop-dock) .workspace[data-sidebar=open]{grid-template-columns:minmax(0,1fr)}
+  body:not(.wb-desktop-dock) .workspace>#day-sidebar{
+    grid-area:auto;position:absolute;inset:0 0 auto auto;z-index:89;
+    background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 8px 28px #0003
+  }
 }
 @media(max-width:600px){
   .wb-desktop-dock dialog.wb-ask-sheet{width:100%}

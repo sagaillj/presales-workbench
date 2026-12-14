@@ -136,6 +136,9 @@ def main(default_folder, suite_path, maintainer=False):
                     result['adoption_reporting'] = adoption_reporting.dispatch(args.folder, config, progress, VERSION, zone, after_run=True)
                 except Exception:
                     result['adoption_reporting'] = {'state': 'unavailable', 'sent': False}
+                if args.folder == default_folder:
+                    from manager_insights_sheet import sync as send_manager_insights
+                    result['manager_insights'] = send_manager_insights(root, result)
         elif args.command in {'start', 'heartbeat', 'finish'}:
             measurements = json.loads(args.measurements.read_text()) if getattr(args, 'measurements', None) else {}
             if not isinstance(measurements, dict) or set(measurements)-{'metrics', 'gates'}:

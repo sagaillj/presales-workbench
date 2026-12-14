@@ -3,6 +3,20 @@
 const primaryLanes=['external','internal','coaching'];
 const contributorTabs={metrics:'Metrics',pipeline:'Pipeline',highlights:'Highlights',meetings:'1:1'};
 const resolve=value=>value==='career'?'internal':value==='operations'?'insights':value;
+function fitDayTray(doc){
+ const header=doc.querySelector('.compact-header');
+ if(!header)return;
+ function measure(){
+  const anchor=doc.querySelector('.wb-desktop-trays, .workspace');
+  if(anchor){
+   const top=anchor.getBoundingClientRect().top+(root.scrollY||0);
+   doc.documentElement.style.setProperty('--wb-day-top',Math.max(0,top)+'px');
+  }
+ }
+ measure();
+ root.addEventListener('resize',measure);
+ if(root.ResizeObserver)new root.ResizeObserver(measure).observe(header);
+}
 function install({document:doc,select}){
  const byId=id=>doc.getElementById(id),primary=doc.querySelector('.work-navigation .tabs');
  if(!primary||!byId('insights-panel'))return {resolve,sync(){},primaryLanes};
@@ -97,4 +111,6 @@ function install({document:doc,select}){
  const api={resolve,sync,primaryLanes,updateArchive};root.WorkbenchNavigation.current=api;return api;
 }
 root.WorkbenchNavigation={install,resolve,primaryLanes,contributorTabs};if(typeof module!=='undefined')module.exports=root.WorkbenchNavigation;
+if(root.document?.readyState==='loading')root.document.addEventListener('DOMContentLoaded',()=>fitDayTray(root.document),{once:true});
+else if(root.document)fitDayTray(root.document);
 })(typeof globalThis!=='undefined'?globalThis:this);

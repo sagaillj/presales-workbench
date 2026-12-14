@@ -176,7 +176,7 @@ function working(busy) {
 function showPanel(){
   dismissNarrowDay?.();
   if(!view.sheet.open)view.sheet.show();
-  if (getComputedStyle(view.sheet).position === 'static') view.sheet.scrollIntoView({block:'nearest'});
+  if (getComputedStyle(view.sheet).position === 'absolute') view.sheet.scrollIntoView({block:'nearest'});
   document.body.dataset.workbenchAskOpen='true';
   syncDockToggle();
 }
@@ -234,7 +234,7 @@ function mountSidebarControls() {
   fitLeft();
   new ResizeObserver(fitLeft).observe(header);
   window.addEventListener('resize', fitLeft);
-  const narrow = matchMedia('(max-width:600px)');
+  const narrow = matchMedia('(max-width:1100px)');
   const inlineDay = matchMedia('(width < 2000px)');
   dismissNarrowDay = () => {
     if (narrow.matches && workspace?.dataset.sidebar === 'open') dayToggle.click();

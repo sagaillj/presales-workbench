@@ -616,9 +616,80 @@ async function showCallHighlights(host, selected, snapshotRevision) {
   }
 }
 
+async function showInsightsSheet(host) {
+  const endpoint='/api/leadership/insights-sheet?mode=personal';
+  const request=async body=>{
+    const response=await fetch(endpoint,body
+      ? {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}
+      : {cache:'no-store'});
+    const payload=await response.json();
+    if(!response.ok)throw Error(payload.error||'Could not load insights sharing.');
+    return payload;
+  };
+  let state;
+  try { state=await request(); } catch (_) { return; }
+  if(!host.isConnected)return;
+  const details=el('details',undefined,'insights-share roster-fold');
+  const summary=el('summary','Shared insights');
+  const content=el('div');
+  details.append(summary,content);
+  host.append(details);
+
+  function paint(){
+    const form=el('form');
+    const sheet=el('input'),tab=el('input'),accept=el('input');
+    sheet.type='url';sheet.value=state.url;sheet.required=true;
+    tab.value=state.tab;tab.required=true;tab.maxLength=100;
+    accept.type='checkbox';accept.required=true;
+    const save=el('button','Enable sharing','quiet-button');
+    save.type='submit';
+    const pause=el('button','Pause sharing','quiet-button');
+    pause.type='button';pause.hidden=!state.enabled;
+    const feedback=el('p',state.enabled?'Sharing after daily reviews':'Sharing is off','muted');
+    feedback.setAttribute('role','status');
+    const link=el('a','Open Google Sheet');
+    link.href=state.url;link.target='_blank';link.rel='noopener';link.hidden=!state.url;
+    const field=(caption,input)=>{
+      const label=el('label');
+      if(input.type==='checkbox')label.className='insights-consent';
+      label.append(el('span',caption),input);
+      return label;
+    };
+    async function change(body){
+      save.disabled=true;pause.disabled=true;
+      try{state=await request({...body,revision:state.revision});paint();}
+      catch(error){feedback.textContent=error.message;save.disabled=false;pause.disabled=false;}
+    }
+    form.addEventListener('submit',event=>{
+      event.preventDefault();
+      change({action:'enable',url:sheet.value,tab:tab.value,accepted:accept.checked});
+    });
+    pause.addEventListener('click',()=>change({action:'pause'}));
+    const actions=el('div',undefined,'insights-actions');
+    actions.append(save,pause);
+    form.append(field('Google Sheet URL',sheet),field('Your manager tab',tab),
+                field(state.disclosure,accept),actions);
+    content.replaceChildren(feedback,link);
+    if(state.last.day){
+      const labels=['Technical criteria','Credit checks','Team patterns'];
+      const outcome=state.last.state==='saved'
+        ? labels.map((label,i)=>label+' '+state.last.counts[i]).join(' · ')
+        : 'Sheet write needs attention';
+      content.append(el('p',state.last.day+' · '+outcome));
+    }
+    content.append(form);
+  }
+  paint();
+}
+
 function showWork(internal) {
   if (internal) {
-    if (data.mode==='verified') window.WorkbenchPilot?.weekly?.(panel);
+    if (data.mode==='verified') {
+      window.WorkbenchPilot?.weekly?.(panel);
+      const insights=el('section');
+      panel.append(insights);
+      showInsightsSheet(insights);
+    }
     panel.append(cards(data.internal_actions, (row,index) => {
       const prep = row.coaching_member ? el('button','Open 1:1 prep','link') : null;
       prep?.addEventListener('click',() => {coachPerson=row.coaching_member;selectTab('coaching',true);});

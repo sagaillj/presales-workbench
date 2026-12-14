@@ -2,6 +2,13 @@
 .manager{--panel:var(--surface,var(--paper));--border:var(--line);--mint:var(--teal);--peach:var(--orange);--gold:#af7725}
 .manager .shell{max-width:1240px;margin:auto}
 .manager #view{margin:0;min-width:0}
+.insights-share{margin:8px 0 14px;padding:10px 14px;border:1px solid var(--line);border-radius:9px;background:var(--surface)}
+.insights-share form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;max-width:720px;margin:12px 0 4px}
+.insights-share label{display:grid;min-width:0;gap:4px;font-size:13px}
+.insights-share input:not([type="checkbox"]){min-width:0;width:100%;box-sizing:border-box;padding:7px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink)}
+.insights-share .insights-consent{grid-column:1/-1;display:flex;flex-direction:row-reverse;justify-content:flex-end;align-items:center;gap:8px;color:var(--muted)}
+.insights-actions{display:flex;gap:8px;grid-column:1/-1}
+@media(max-width:520px){.insights-share form{grid-template-columns:1fr}}
 .manager .compact-header{margin-bottom:14px}
 .manager .compact-header .metrics .metric-value{font-size:clamp(14px,3vw,36px)}
 .manager .compact-header .metrics .metric-label{text-align:center}

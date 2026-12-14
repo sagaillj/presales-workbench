@@ -118,6 +118,31 @@ class SignalTests(unittest.TestCase):
         self.assertEqual(card['tags'],['SE help needed','Forecast risk','Build Before You Buy'])
         self.assertEqual(self.run_cli()['pending'],1)
 
+    def test_own_profile_pipeline_reuses_complete_owner_inventory(self):
+        self.pod()
+        self.profile['hubspot']['se_status_property']='se_status'
+        self.sync()
+        self.rows=[self.deal('1',se_status='Active',dealname='My active deal',closedate='2027-01-15'),
+                   self.deal('2',se_status='Tracking',dealname='My tracking deal'),
+                   self.deal('3',se_status='Completed'),
+                   self.deal('4',se_owner=None,se_status='Active',dealname='Unassigned deal')]
+        self.assertEqual(signals.own_pipeline(self.root,now=self.now)['state'],'unavailable')
+        scan=self.run_cli()
+        self.assertEqual(len(self.calls),2)
+        self.assertNotIn('My active deal',json.dumps(scan))
+        result=signals.own_pipeline(self.root,now=self.now)
+        self.assertEqual(result['state'],'verified')
+        self.assertEqual([(row['id'],row['status']) for row in result['deals']],[('1','Active'),('2','Tracking')])
+        self.assertEqual(result['deals'][0]['close_date'],'2027-01-15')
+        self.assertEqual(result['deals'][0]['url'],'https://app.hubspot.com/contacts/32/record/0-3/1')
+        self.assertNotIn(QUESTION,json.dumps(result))
+        self.rows=[self.deal('5',se_status='Tracking',dealname='')]
+        self.run_cli(delta=5)
+        self.assertEqual(signals.own_pipeline(self.root,now=self.now+timedelta(minutes=5))['state'],'partial')
+        self.profile['hubspot']['owner_id']='11'
+        self.sync()
+        self.assertEqual(signals.own_pipeline(self.root,now=self.now)['state'],'unavailable')
+
     def test_routine_deals_noise_and_closed_evidence_stay_quiet(self):
         self.rows=[self.deal(str(i),hs_next_step=s) for i,s in enumerate((
             'Send another reminder.', 'Migration approved. Test passed.',
