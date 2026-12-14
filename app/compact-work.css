@@ -55,7 +55,6 @@
 .workspace .focus[data-task-card]{padding-inline-end:29px}
 .focus-card-footer{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px}
 .focus-card-footer .task-row-controls{display:flex;gap:6px}
-.work-task-dialog textarea{display:block;box-sizing:border-box;width:100%;margin:7px 0 11px}
 @media(max-width:720px){
  .workspace .compact-card:has(.compact-summary[open]):not(.demo-task-card) .compact-summary>summary,.workspace .compact-card .compact-summary>summary{padding-inline-end:83px;grid-template-columns:minmax(0,1fr)}
  .workspace .compact-card .task-row-controls .work-task-handoff{position:absolute;right:0;top:34px}

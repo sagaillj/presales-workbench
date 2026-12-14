@@ -39,6 +39,8 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(len(review.queue(SCOPE,packet([pending()]),preview=True,at=NOW)['cards']),1)
         for changes in ({'request_delivered':False},{'target_email':'other@example.test'},
                         {'visibility':'private'},{'checked_at':stamp(-180),'changed_at':stamp(-190),'request_at':stamp(-191)},
+                        {'contradicted':True},{'scope_changed':True},{'latest_context_checked':False},
+                        {'latest_reply_at':stamp(-.5)},{'request_url':'https://mail.google.com/mail/u/0/#inbox'},
                         {'deal_url':DEAL+'4'},{'member':'former-report'},{'action_expired':True}):
             with self.subTest(changes=changes):
                 self.assertEqual(review.queue(SCOPE,packet([pending(**changes)]),preview=True,at=NOW)['cards'],[])
@@ -185,7 +187,9 @@ class ReviewTests(unittest.TestCase):
             current=result([bad,call('b')],[card('a'),card('b')],checked_at=stamp(-48))
             self.assertEqual(current['state'],'partial')
             self.assertEqual([c['call_id'] for c in current['people']['casey']['highlights']],['b'])
-        for change in ({'source_url':'https://app.gong.io/'},{'source_url':'https://app.gong.io/call?id=other'},
+        self.assertFalse(result([dict(call('a'),contradicted=True)],[card('a')])['people']['casey']['highlights'])
+        self.assertFalse(result([call('a')],[dict(card('a'),withdrawn=True)])['people']['casey']['highlights'])
+        for change in ({'conflicting_evidence':True},{'source_url':'https://app.gong.io/'},{'source_url':'https://app.gong.io/call?id=other'},
                        {'offset_seconds':180},{'member':'another'},{'speaker_verified':False}):
             bad=card('a')
             bad['moments'][0].update(change)

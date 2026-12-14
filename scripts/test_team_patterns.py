@@ -84,6 +84,35 @@ class Patterns(unittest.TestCase):
         self.assertNotIn('caused',item['detail'])
         self.assertEqual(self.show(days=8)['state'],'unavailable')
 
+    def test_labels_are_current_roster_only_and_dates_follow_local_observation(self):
+        a,b = self.roster['members']
+        a['name'],b['name'] = 'Alex Lee','Alex Moore'
+        self.persist()
+        yesterday = self.now-timedelta(minutes=10)
+        self.examples[0].update(se_name='Spoof',at=yesterday.astimezone(timezone.utc).isoformat())
+        self.capture(**self.full)
+        def labels():
+            item, = self.show()['items']
+            return {e['deal_url']:e for e in item['evidence']}
+        evidence = labels()
+        self.assertEqual(evidence[URL+'1']['at_local'],str(yesterday.date()))
+        self.assertTrue(evidence[URL+'1']['buyer_verified'])
+        self.assertEqual(evidence[URL+'1']['se_name'],'Alex L.')
+        self.assertEqual(evidence[URL+'2']['se_name'],'Alex M.')
+        path = pilot.context(self.root,self.profile,self.now)['path']
+        for value in ('Alex Lee','Alex L.','Spoof','se_name'):
+            self.assertNotIn(value,path.read_text())
+        b['name'] = 'Alex Lake'
+        self.persist()
+        self.assertEqual(labels()[URL+'2']['se_name'],'Alex Lake')
+        a['name'] = b['name']
+        self.persist()
+        self.assertFalse(any(e['se_name'] for e in labels().values()))
+        a['name'] = 'private@example.test'
+        self.persist()
+        self.assertFalse(labels()[URL+'1']['se_name'])
+        self.assertEqual(labels()[URL+'2']['se_name'],'Alex')
+
     def test_retraction_and_stale_replay(self):
         self.capture(**self.full)
         self.capture(1,deals=[dict(d,outcome='open') for d in self.deals[:2]])
@@ -247,6 +276,9 @@ class Patterns(unittest.TestCase):
         self.assertEqual(item['count'],3)
         self.assertEqual(item['kind'],'strength')
         self.assertIn('Exception',item['evidence'][-1]['observation'])
+        self.assertEqual(item['exception_count'],1)
+        self.assertTrue(item['evidence'][-1]['counterexample'])
+        self.assertFalse(any(e['buyer_verified'] for e in item['evidence']))
         self.assertIn('counterexample',item['detail'])
         self.capture(1,themes=[dict(strength,examples=[dict(rows[1],position='counterexample')])])
         self.assertEqual(self.show()['items'],[])
@@ -288,6 +320,8 @@ class Patterns(unittest.TestCase):
         item, = self.show()['items']
         self.assertEqual(item['lost_with_issue'],3)
         self.assertIn('post-close',item['detail'])
+        self.assertEqual(item['debrief_count'],3)
+        self.assertTrue(all(e['debrief'] for e in item['evidence']))
         self.assertTrue(all('post-close' in e['observation'] for e in item['evidence']))
 
     def test_coaching_follows_speaker_and_holds_on_judgments(self):

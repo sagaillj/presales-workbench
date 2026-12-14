@@ -4,7 +4,7 @@ const levels=['all','quick','medium','extended'];
 const descriptions={all:'All tasks · priority order',quick:'Simple · under 5 minutes',
  medium:'Medium · 5–30 minutes',extended:'Hard · over 30 minutes',unestimated:'No time estimate'};
 const selection={external:'all',internal:'all'};
-let context, filter, tooltip, anchor, handoff;
+let context, filter, tooltip, anchor;
 function effort(task){
  const minutes=task.effort_minutes??task.effort?.minutes;
  const estimate=typeof minutes==='number'&&minutes>0?minutes:null;
@@ -50,10 +50,6 @@ function apply(){
   empty.hidden=level==='all'||Boolean(panel.querySelector('[data-task-card]:not([hidden],[data-effort-hidden])'));
  }
 }
-function taskPrompt(reference,extra='',draft=''){
- return 'Help me with Workbench task '+reference+'. Look up the task from this local Workbench using python3 scripts/task_recheck.py reference --task '+JSON.stringify(reference)+'. Review the latest evidence and complete the actions I authorize.'+
-  (draft?'\n\nCurrent draft\n'+draft:'')+(extra?'\n\nAdditional context\n'+extra:'');
-}
 async function copy(text,notice){
  try{await root.navigator.clipboard.writeText(text);context.notify(notice);return true}
  catch(_){context.notify('Clipboard unavailable.');return false}
@@ -62,11 +58,6 @@ function install(){
  filter=document.createElement('button');filter.type='button';filter.className='work-effort-filter';filter.hidden=true;
  document.querySelector('.compact-header').append(filter);
  tooltip=document.createElement('span');tooltip.className='work-effort-tooltip';tooltip.hidden=true;tooltip.setAttribute('aria-hidden','true');document.body.append(tooltip);
- handoff=document.createElement('dialog');
- handoff.className='work-task-dialog';
- handoff.setAttribute('aria-labelledby','handoff-heading');
- handoff.innerHTML='<form><div class="settings-heading"><h2 id="handoff-heading">Send task to Codex</h2><button type="button" aria-label="Close" class="close" data-handoff-close>×</button></div><label for="handoff-context">Additional context</label><textarea id="handoff-context" rows="4" maxlength="2000" placeholder="Optional"></textarea><button type="submit" class="quiet-button">Copy prompt</button></form>';
- document.body.append(handoff);
  filter.addEventListener('click',()=>{const lane=context.lane;selection[lane]=levels[(levels.indexOf(selection[lane])+1)%levels.length];apply();show(filter)});
  document.addEventListener('pointerover',event=>show(event.target.closest('.work-effort-cap,.work-effort-filter')));
  document.addEventListener('pointerout',event=>{if(anchor?.contains(event.target)&&!anchor.contains(event.relatedTarget))hide()});
@@ -74,19 +65,8 @@ function install(){
  document.addEventListener('focusout',event=>{if(event.target===anchor)hide()});
  root.addEventListener('resize',hide);root.addEventListener('scroll',hide,true);
  document.addEventListener('click',event=>{
-  const task=event.target.closest('[data-task-reference]'),action=event.target.closest('[data-task-handoff]');
-  if(task){event.preventDefault();void copy(taskPrompt(task.dataset.taskReference),'Task reference copied');}
-  if(action){
-   const text=action.closest('[data-task-card]')?.querySelector('[role=tabpanel]:not([hidden]) [data-reply-editor]')?.value;
-   handoff.dataset.task=context.data.task_references?.[action.dataset.taskHandoff]||action.dataset.taskHandoff;
-   handoff.draft=text||'';
-   handoff.querySelector('textarea').value='';handoff.showModal();
-  }
- });
- handoff.addEventListener('click',event=>{if(event.target===handoff||event.target.closest('[data-handoff-close]'))handoff.close()});
- handoff.addEventListener('submit',async event=>{
-  event.preventDefault();
-  if(await copy(taskPrompt(handoff.dataset.task,handoff.querySelector('textarea').value.trim(),handoff.draft),'Prompt copied'))handoff.close();
+  const task=event.target.closest('[data-task-reference]');
+  if(task){event.preventDefault();void copy(task.dataset.taskReference,'Task reference copied');}
  });
 }
 root.WorkbenchCompact={mount(value){if(!filter)install();context=value;apply()},refresh:apply};

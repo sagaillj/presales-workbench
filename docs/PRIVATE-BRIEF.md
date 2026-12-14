@@ -85,7 +85,7 @@ up to two recent extra-role outcomes. No minimum or notification. The manager's
 own performance draft is in My profile → Coaching → My coaching.
 
 Put deal-specific suggestions **on the existing deal card**. Prefer its demo
-task when multiple cards refer to the same verified record. Keep the Codex action
+task when multiple cards refer to the same verified record. Keep **Build this for me**
 and the editable agenda together. Do not create another task, feed or profile
 section for suggested demos or related resources. A verified uncovered obligation
 without a current task can surface once under Deal work. Review and copy any note

@@ -26,6 +26,12 @@ Execute only that claim using its snapshot and context. Verify latest requests,
 replies, permissions and prior receipts before any write. Skip unrelated searches.
 Continue independent tasks around blockers.
 
+For a claimed demo build, follow docs/DEMO-BUILD.md. Check the exact deal,
+current agenda, existing DDG jobs and this user's generation permissions.
+Reuse suitable work. Record intent before a single authorized submission and
+verify the native result. Return any missing scope or unsupported visual
+checks on the task. Never send a message or book a meeting from a build.
+
 Per wave, verify read-only evidence in up to three parallel lanes. Workers never
 send. One coordinator owns intent, saves and settlement. With the Slack connector,
 submit up to three independently approved drafts to distinct freshly verified DMs
@@ -80,8 +86,9 @@ either action cannot be verified. Use the ordinary completion path afterwards.
 
 Verified local runner in this workspace: new requests start immediately, legacy
 unmarked entries retain 30 minutes and Run now starts all eligible pending work.
-Activity shows claims, completions and returns with blockers. Otherwise Run now
-copies a scoped signed-in Codex chat prompt without changing the queue.
+Activity shows claims, completions and returns with blockers. Run now and
+Build this for me require a verified local runner. Ordinary queued tasks can
+still be picked up by an authorized scheduled check.
 
 Keep the authorized schedule until the replacement proves launch with the same
 approved Work connectors, exact claims and native outcomes. CLI login alone

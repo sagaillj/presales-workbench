@@ -185,12 +185,19 @@ class Store:
             references=task_references.assign(self.folder,state['morning_plan'])
             state['task_references']={key:references[key]['code'] for key in catalog(state) if key in references}
             if self.mode == 'personal':
-                batch = self.dfy_dashboard(state['progress'])
+                ledger = delegation_queue.entries(self.folder)
+                batch = self.dfy_dashboard(state['progress'], ledger=ledger)
                 returned = delegation_queue.returned_tasks(self.folder, state['progress'], batch)
                 existing = catalog(state)
                 state['tasks'].extend(card for card in returned if card['id'] not in existing)
                 delegation_queue.hide_active(state['morning_plan'], batch, returned)
                 state['delegation_queue'] = batch
+                # A returned/cancelled build needs a fresh click, even when the
+                # source evidence and agenda did not change between attempts.
+                for task in state['morning_plan']['priorities']:
+                    if task.get('demo_build'):
+                        attempt = ledger['items'].get(task['task_id'], {})
+                        task['demo_build']['build_attempt'] = attempt.get('queued_at', '')
             return state
     def workspace_schedule(self,snapshot,profile,*,reports=None):
         from calendar_snapshot import refresh_calendar
@@ -210,8 +217,8 @@ class Store:
         review=read_json(self.folder/'calendar-prep-review.json',{})
         return refresh_calendar(snapshot,review,owner=owner,profiles=profiles,
                                 portal=(profile.get('hubspot') or {}).get('portal_id'),zone=zone,existing_only=True)
-    def dfy_dashboard(self, progress):
-        batch=delegation_queue.dashboard(self.folder,progress)
+    def dfy_dashboard(self, progress, *, ledger=None):
+        batch=delegation_queue.dashboard(self.folder,progress,ledger=ledger)
         return {**batch,'dispatch':self.dfy.status(batch['items'])}
 
     def delegate(self, body):
@@ -233,26 +240,44 @@ class Store:
                     return {'status': existing['status']}
                 raise ValueError('Refresh the original task before queuing it.')
             progress = state['progress']['tasks'].get(ident, {})
-            if progress.get('done') or progress.get('archived'):
+            if any(progress.get(key) for key in ('done', 'archived', 'deleted', 'deleted_at')):
                 raise ValueError('This task is no longer active.')
+            if not task.get('demo_build') and (ident.startswith('demo-build:') or 'build_revision' in body or 'flow' in body):
+                raise ValueError('Refresh the original demo before building it.')
             context, approval, _ = delegation_inputs.resolve(task, body)
             title = task.get('title') or task.get('label') or ident
             saved = {key: task[key] for key in ('title', 'why', 'short_action', 'recommendation', 'done_when',
                                                 'link', 'source_url', 'deal_url', 'deal_id', 'task_ids') if key in task}
             prompt = 'Resolve this exact Workbench task using current source evidence and its permitted scope.'
-            if approval and approval['type'] == 'calendar_invite':
+            if task.get('demo_build'):
+                identity = state.get('profile', {}).get('identity') or {}
+                runner = self.dfy.runner
+                if (self.mode != 'personal' or runner is None or identity.get('verified') is not True
+                        or not identity.get('email') or identity['email'] != runner.email
+                        or not verified_settings(self.root, self.folder, runner.email)):
+                    raise ValueError('Connect the verified local runner to build this demo.')
+                if body.get('build_attempt') != task['demo_build']['build_attempt']:
+                    raise demo_preparation.Conflict('A previous build was returned. Refresh the demo before retrying.')
+                build = demo_preparation.build_request(demo_preparation.snapshot(self.folder, state), body)
+                prompt = build['prompt']
+            elif approval and approval['type'] == 'calendar_invite':
                 prompt = ('Recheck both calendars and use only the exact approved 30-minute slot. '
                           'Verify any existing invite or Slack send before attempting a write. '
                           'When a Slack draft is attached, verify the Slack send before inviting.')
             elif 'slack_text' in body:
                 approval = delegation_slack.approval_for(state, task, body)
                 prompt = 'Recheck the exact recipient and current need, then send only this approved Slack draft.'
-            if task.get('demo_build'):
-                result = demo_preparation.handoff(demo_preparation.snapshot(self.folder, state),
-                                                   ident, demo_preparation.flow(body.get('flow')))
-                prompt = result['prompt']
-            packet = {'task_id': ident, 'title': title, 'prompt': prompt+'\n'+json.dumps(saved, ensure_ascii=False),
+            elif task.get('automation_feature_id') == 'demo_prep_booking':
+                prompt = ('Follow docs/DEMO-PREP.md for this internal prep only. Recheck the demo, rep, '
+                          'both calendars, existing bookings and prior intent. Require existing exact booking '
+                          'authorization and event readback. Never invite customers, repeat an uncertain create '
+                          'or change automatic booking preferences.')
+            if not task.get('demo_build'):
+                prompt += '\n' + json.dumps(saved, ensure_ascii=False)
+            packet = {'task_id': ident, 'title': title, 'prompt': prompt,
                       'context': context, 'return_card': delegation_queue.return_card(task, 'internal' if task in lanes['internal'] else 'external')}
+            if task.get('demo_build'):
+                packet['build_guard'] = build['build_guard']
             if approval:
                 packet['approval'] = approval
             return {'status': delegation_queue.enqueue(self.folder, packet, dispatch_now=self.dfy.runner is not None)}
@@ -731,7 +756,7 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
                 ids=parse_qs(urlsplit(self.path).query).get('id',[])
                 if ids:
                     if len(ids)!=1:raise ValueError('Use one demo prep ID')
-                    return self.send(200,demo_preparation.handoff(packet,ids[0]))
+                    return self.send(200,demo_preparation.current_card(packet,ids[0]))
                 return self.send(200,packet)
             except LookupError as e:return self.send(404,{'error':str(e)})
             except (OSError,ValueError,TypeError):return self.send(503,{'error':'Demo preparation unavailable. Saved work is preserved.'})
@@ -843,12 +868,15 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
                 except (OSError,sqlite3.Error):return self.send(503,{'error':'Daily review could not start.'})
                 return self.send(202 if result['state']=='starting' else 200,result)
             if route=='/api/do-for-me':
-                if store.mode!='personal' or self.headers.get('Origin') not in allowed or self.headers.get('Host') != self.headers['Origin'].removeprefix('http://'):
+                if (self.server.store.mode!='personal' or store.mode!='personal' or self.headers.get('Origin') not in allowed
+                        or self.headers.get('Host') != self.headers['Origin'].removeprefix('http://')):
                     return self.send(403,{'error':'Personal Workbench origin required'})
                 if body=={'action':'run_now'}:
                     result={'status':store.dfy.request_now()}
                 else:
-                    result=store.delegate(body)
+                    try:result=store.delegate(body)
+                    except demo_preparation.Conflict as error:return self.send(409,{'error':str(error)})
+                    except FileExistsError:return self.send(409,{'error':'The batch changed. Refresh Workbench before retrying.'})
                     store.dfy.notify()
             elif route=='/api/slack-draft':
                 if self.headers.get('Origin') not in allowed or store.mode!='personal':

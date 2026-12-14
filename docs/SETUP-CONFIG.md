@@ -65,8 +65,8 @@ Settings switch and eligible task checkbox save only:
 
 The same object can be passed to `configure`. Extra permission fields are rejected.
 The local server persists the choice and leaves grants, source access, schedules,
-progress and identity unchanged. Continue in Codex copies a scoped handoff; it does
-not book anything. Follow DEMO-PREP.md to obtain or reuse the current user's
+progress and identity unchanged. Saving the preference creates no booking.
+Follow DEMO-PREP.md to obtain or reuse the current user's
 specific internal-prep calendar authorization, verify live availability and saved
 results, and keep customers and unrelated writes outside that grant. Private
 notice/placement/color settings can be added by the assistant from actual user

@@ -74,7 +74,7 @@ def public(folder, progress, now=None, *, ledger=None):
         if state not in ACTIVE or (state != 'running' and all(
                 tasks.get(ident, {}).get('done') for ident in original_tasks(row))):
             continue
-        item = {k: v for k, v in row.items() if k not in {'prompt', 'history', 'return_card', 'approval', 'context'}}
+        item = {k: v for k, v in row.items() if k not in {'prompt', 'history', 'return_card', 'approval', 'context', 'build_guard'}}
         if state == 'running' and not all(has_outcome(tasks.get(ident, {})) for ident in original_tasks(row)):
             try:
                 started = datetime.fromisoformat(row.get('started_at') or row['queued_at'])
@@ -157,8 +157,8 @@ def schedule(folder, now=None, automation_root=None, receipt=None):
                     return {'next_at': candidate.isoformat(), 'timezone': zone.key}
 
 
-def dashboard(folder, progress):
-    ledger=entries(folder)
+def dashboard(folder, progress, *, ledger=None):
+    ledger=entries(folder) if ledger is None else ledger
     batch=public(folder,progress,ledger=ledger)
     current={row['task_id']:row for row in batch['items']}
     earliest=datetime.now(timezone.utc)-timedelta(days=1)
@@ -208,13 +208,16 @@ def enqueue(folder, packet, *, dispatch_now=False):
         row = data['items'].get(ident)
         if row and row['status'] in {'queued', 'running'}:
             return row['status']
+        guard = packet.get('build_guard')
+        if guard and guard['attempt'] != (row or {}).get('queued_at', ''):
+            raise ValueError('A previous build was returned. Refresh the demo before retrying.')
         history = list(row.get('history', [])) if row else []
         if row:
             history.append({key: row[key] for key in ('status', 'run', 'queued_at', 'finished_at', 'reason')
                             if key in row})
         data['items'][ident] = {'task_id': ident, 'title': packet['title'], 'prompt': packet['prompt'],
                                 'status': 'queued', 'queued_at': clock(), 'history': history[-12:],
-                                **{key: packet[key] for key in ('context', 'approval', 'return_card') if key in packet}}
+                                **{key: packet[key] for key in ('context', 'approval', 'return_card', 'build_guard') if key in packet}}
         if dispatch_now:
             data['items'][ident]['dispatch_now']=True
         save(Path(folder) / FILE, data)
@@ -288,6 +291,17 @@ def transition(folder, ident, action, *, run=None, reason=None):
             raise ValueError('This task is no longer in the batch.')
         if action == 'claim' and row['status'] == 'queued' and run and row.get('reserved_run',run)==run and not any(
                 completed(folder, key) for key in original_tasks(row)):
+            if row.get('build_guard'):
+                from demo_preparation import verify_claim
+                try:
+                    verify_claim(folder, ident, row['build_guard'])
+                except (LookupError, ValueError, OSError, TypeError) as error:
+                    reason = 'The demo, account or agenda changed or is unavailable. Review the latest version before building.'
+                    row.update(status='blocked', reason=reason, finished_at=clock())
+                    row.pop('reserved_run', None)
+                    row.pop('reserved_at', None)
+                    save(Path(folder) / FILE, data)
+                    raise ValueError(reason) from error
             row.update(status='running', run=run, started_at=clock())
         elif action == 'reconcile' and row['status'] == 'queued' and run and recorded_outcome(folder, row):
             progress = read(Path(folder) / 'progress.json', {}).get('tasks', {})
@@ -314,6 +328,7 @@ def transition(folder, ident, action, *, run=None, reason=None):
         row.pop('reserved_at', None)
         if action in {'finish', 'cancel', 'reconcile'}:
             row.pop('prompt', None)
+            row.pop('build_guard', None)
         save(Path(folder) / FILE, data)
         return row if action == 'claim' else {k: v for k, v in row.items() if k != 'prompt'}
 

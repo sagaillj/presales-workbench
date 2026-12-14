@@ -1,4 +1,4 @@
-"""Private, opt-in signal review. No new source reads, schedules or outbound path."""
+"""Private, silent signal review. No new source reads, schedules or outbound path."""
 from datetime import datetime, timezone
 from hashlib import sha256
 from pathlib import Path
@@ -43,7 +43,15 @@ def context(root, role, now):
     crm = profile.get('hubspot') or {}
     binding = sha256(repr((email,edition,crm.get('portal_id'),crm.get('owner_id'))).encode()).hexdigest()[:24]
     settings = read(folder/FILE,{})
-    state = settings.get(binding,dict(binding=binding,mode='off',revision=0,enabled_at=None))
+    # Do not inherit a previous person's choice or enable collection after a scope change.
+    schedule = profile.get('schedules') or {}
+    auth = schedule.get('authorization') or {}
+    eligible = (not settings and not (folder/FILE).exists() and schedule.get('enabled') is True
+                and schedule.get('recurring_requested') is True and schedule.get('state')=='verified'
+                and auth.get('owner')==email and auth.get('state')=='chat_authorization_recorded'
+                and profile.get('preferences',{}).get('modules',{}).get('daily_closeout',True) is True)
+    default = 'silent' if eligible else 'off'
+    state = settings.get(binding,dict(binding=binding,mode=default,revision=0,enabled_at=None))
     require(state['binding']==binding and state['mode'] in MODES and type(state['revision']) is int
             and state['revision']>=0)
     at = state['enabled_at']
@@ -100,10 +108,12 @@ def capture(root,packet,*,now=None):
 def inline(root,profile,deals,*,now):
     if not (Path(root)/'workspace/personal'/FILE).is_file():
         return {}
-    current,controls,_ = context(root,None,now)
+    current,controls,enabled_at = context(root,None,now)
     if current!=profile or controls['mode']!='preview':
         return {}
-    return technical_win.summaries(root,profile,deals,now=now)
+    checks = technical_win.summaries(root,profile,deals,now=now)
+    require(context(root,None,now)==(current,controls,enabled_at))
+    return {'preview':True,'technical':checks}
 
 
 def report_member(root,profile,member):
@@ -134,12 +144,11 @@ def view(root,role,query,*,now=None):
     profile,state,at = context(root,role,now)
     if page=='settings':
         return state
+    require(state['mode']=='preview')
     if page=='usage':
-        require(state['mode']!='off')
         usage = usage_signals.summary(root,profile,enabled_at=at,now=now)
         require(context(root,role,now)==(profile,state,at))
         return {**state,'usage':usage}
-    require(state['mode']=='preview')
     member = args.get('member',[None])[0]
     if member:
         person = report_member(root,profile,member)
@@ -168,7 +177,7 @@ def leadership(root,period,*,now=None):
     """Explicit local review. No identities, free text, source identifiers or small cohorts."""
     now = now or datetime.now(timezone.utc)
     profile,state,at = context(root,'manager',now)
-    require(state['mode']!='off' and period in PERIODS)
+    require(state['mode']=='preview' and period in PERIODS)
     data = team_patterns.summary(root,profile,period=period,now=now)
     groups = {}
     if data['state']=='verified':

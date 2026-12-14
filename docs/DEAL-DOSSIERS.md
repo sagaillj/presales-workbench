@@ -73,7 +73,7 @@ existing approved review has independently confirmed the original CRM outcome,
 specific customer response, current access and internal reuse permission for
 a synthetic demo. An accessible link or a closed deal alone proves neither
 resonance nor permission. Never add a new Gong, Glean, Slack or Drive search.
-Use a generic title and a short, anonymized lesson. Exclude customer data,
+Use a generic title and a short, anonymized lesson. Only when an actual buyer reaction is verified, supply `buyer_feedback_verified: true` and `buyer_response` of `liked` or `disliked`. State what worked or missed in the lesson. Never infer sentiment from a win. Only the assigned IC's explicit private preview can show it inside existing deal prep. Exclude customer data,
 recordings, transcripts, private channels, credentials and link tokens.
 
 ```json

@@ -156,7 +156,7 @@ each week and retries previously attempted payloads unchanged.
 
 ### Task handoff and live activity
 
-The visible task reference copies a lookup prompt. You can also run `python3 scripts/task_recheck.py reference --task CW1` from the installation directory. The expanded card's **Do this for me** button can include your edited draft and optional instructions. It copies the prompt for you to review in Codex.
+Copying a task reference copies only its ID. You can also run `python3 scripts/task_recheck.py reference --task CW1` from the installation directory. The expanded card's **Do this for me** button can include your edited draft and optional instructions. It queues the request for the existing local runner. Check the saved result before counting it as complete.
 
 The header indicator reads active local Workbench review and onboarding markers. It hides when the run finishes or its heartbeat expires. Choose a style in Settings under **Live activity indicator**.
 

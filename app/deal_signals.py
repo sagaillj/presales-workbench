@@ -14,12 +14,13 @@ from crm_delta import ident, terminal
 from manager_continuity import obj, source
 from manager_policy import crm_matches, source_enabled, team_access
 from manager_sources import crm_filter, native, signed_in
+from recommendation_checks import current_evidence, disputed
 from usage_reporting import configured, edit_lock, read, require_acceptance, save
 from workbench_edition import public as edition
 
 FILE = 'deal-signals.json'
 MAX_PAGES, PAGE, SHORTLIST, VISIBLE = 24, 100, 6, 3
-EVIDENCE_VERSION = 2
+EVIDENCE_VERSION = 3
 TECHNICAL = re.compile(
     r'\b(?:migrat\w*|sync\w*|integrat\w*|apis?|sandbox|(?:ex|im)port(?:s|ed|ing|er)?|workflow\w*|'
     r'security|sso|saml|scim|oauth|audit|data (?:model|mapping|residency)|prototype|'
@@ -348,6 +349,11 @@ def verified_card(record, decision, scope, scanned, now):
         raise ValueError('The exact deal and latest context need current verification.')
     if decision.get('decision') == 'no_action':
         return None
+    if (disputed(decision) or not current_evidence(decision,instant(decision['checked_at']))
+            or decision.get('owner_email',scope['email'])!=scope['email']
+            or str(decision.get('portal_id',scope['portal']))!=scope['portal']
+            or str(decision.get('deal_id',record['id']))!=record['id']):
+        raise ValueError('Recheck the current deal, operator and contrary evidence.')
     quote = text(decision.get('quote'),500)
     change, blocker, move = [text(decision.get(k)) for k in ('change','blocker','action')]
     support = topics(quote)

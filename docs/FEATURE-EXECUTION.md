@@ -92,9 +92,8 @@ Exact fields (values must describe actual work, never placeholders):
 Settings → Automatic features → Version & execution status shows the installed
 version and these explicit receipts. A missing receipt is unknown execution,
 not zero calls or proof of failure. Changing settings marks old receipts as stale.
-Copy troubleshooting prompt is a handoff only. Use it to check the exact installed
-version, real native job, source/approval gaps and saved outputs while preserving
-custom workflows. For old native jobs reconcile the existing authorized prompt to
+**Do this for me** opens Review health to check the last review for source
+gaps. Retry only eligible unfinished reads. Preserve custom workflows. For old native jobs reconcile the existing authorized prompt to
 read current docs at runtime, retaining its custom instructions/model/time/scope.
 Never create a replacement job just because the software was updated.
 

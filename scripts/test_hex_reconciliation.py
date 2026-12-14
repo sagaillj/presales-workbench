@@ -92,6 +92,8 @@ class CreditTest(unittest.TestCase):
 
     def test_insufficient_hex_evidence_never_creates_a_flag(self):
         for changes in [dict(complete=False), dict(verified=False), dict(expected_count=0), dict(hasMore=True), dict(partial=True), dict(total=2),
+                        dict(sampled=True), dict(filtered_sample=True), dict(conflicting_evidence=True),
+                        dict(member='other'), dict(timezone='America/New_York'),
                         dict(deal_ids=['456', 456], expected_count=2), dict(credit_ready_through=None),
                         dict(observed_at=self.ago(49)), dict(observed_at=self.ago(-1)), dict(credit_ready_through=self.ago(-1)),
                         dict(portal_id='42'), dict(account_email='other@example.test'), dict(subject_email='other@example.test'),
@@ -121,6 +123,16 @@ class CreditTest(unittest.TestCase):
         self.assertEqual(self.capture(offset=12)['flagged'], 0)
         self.deal.update(outcome='won', eligible=False)
         self.assertEqual(self.capture(offset=13)['flagged'], 0)
+
+    def test_disputed_outcomes_never_create_credit_flags_or_erase_other_reports(self):
+        another = dict(self.deal, deal_id='124', source_url=LINK[:-1]+'4')
+        for i, changes in enumerate((dict(subject_email='other@example.test'), dict(closed_lost=True),
+                                     dict(closed_won=False), dict(closed=False), dict(contradicted=True),
+                                     dict(scope_changed=True), dict(source_unavailable=True))):
+            with self.subTest(changes=changes):
+                self.report['deals'] = [dict(self.deal, **changes), another]
+                self.assertEqual(self.capture(offset=i), dict(state='partial', checked=1, flagged=1))
+                self.assertEqual([item['deal_id'] for item in self.items(i)], ['124'])
 
     def test_partial_delayed_unavailable_or_ambiguous_snapshots_retire_prior_flags(self):
         for i, coverage in enumerate(('partial', 'delayed', 'unavailable')):

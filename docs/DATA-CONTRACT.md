@@ -144,8 +144,8 @@ the receipts by owning Workbench run and reopens the report. Its date uses the
 run's start in the user's configured time zone. Run logs carry the saved
 per-stage outcomes and repair attempts. For a confirmed human-only follow-up,
 include `action` and `requires_user: true` in `review.pending_work`. Only saved
-terminal failures appear as failures. The copy-only repair prompt asks for an
-exact record of each attempt, including failures. Verified DFY completions
+terminal failures appear as failures. Only the latest matching incomplete review with
+safe unfinished reads can offer a direct retry. Recheck eligibility at launch. Verified DFY completions
 from that day can supplement one recap. Time saved uses the established
 assumptions for supported actions and is an estimate. The report stays local.
 

@@ -1,8 +1,18 @@
-# Workbench v0.17.9
+# Workbench v0.17.10
 
-- ICs and managers can review their own mentoring, reusable work and cross-team contributions in My profile. The five-minute performance review drafts the current or previous quarter or year from local evidence. Review and edit it before sharing.
-- ICs get private talking points on the day of a verified manager 1:1. Only changed deals with a real ask, recent impact and supported open topics appear.
-- Demo prep, the Codex build action and an optional verified example stay together on the same deal card. Other deal cards can reuse the latest verified work and next step.
-- Confirmed time away can flag overlapping commitments, suggest a verified available backup and prepare an editable handoff. Workbench never sends or reassigns from these suggestions.
-- Skip for now uses a curved arrow over a dot so it is distinct from the expand control. It still moves a card to the bottom.
-- Existing authorized checks feed these views. Repeated observations and weekly receipts are deduplicated. No extra scheduled agent, broad search, shared performance feed or new source permission is required.
+## Everyday work
+
+- Choose **Build this for me** on the deal card to start a demo with the current agenda through the verified runner. Workbench checks for an existing DDG job and rechecks the request before starting. Missing access, changed evidence and unverified results stay visible.
+- Choose **Do this for me** for other supported tasks. An incomplete daily recap can retry the latest review's safe unfinished reads. Routine scheduling still requires existing approval and verification.
+- Both editions check for changed owners, later replies, resolved blockers and conflicting evidence before recommending action. Existing forecast and migration suggestions need revalidation at the next regular scan.
+
+## Local intelligence starts silently
+
+- Verified installations with approved routine daily reviews can reuse existing evidence for technical criteria, possible Hex credit gaps and manager coaching patterns. No extra scheduled job, source permissions or sharing. Saved local choices are respected.
+- To review the results privately, open **My Profile → Workbench Usage → Local signal pilot** and select **Show local preview**. Choose **Off** to stop new collection. Optional active time stays off unless separately enabled.
+- An assigned IC can see verified feedback about a similar demo inside deal prep in preview. Managers get concise examples with inline links to deals and evidence. Hover, focus or use touch for source details. Coaching requires three corroborating examples.
+- Results depend on authorized, current evidence. Scorecard totals cannot prove missing credit, and an objection on a lost deal does not establish why it was lost.
+
+## Updating
+
+Use the normal Workbench update flow. It preserves personal work and checks for overlapping local edits before installing. Existing access and reporting choices still apply.

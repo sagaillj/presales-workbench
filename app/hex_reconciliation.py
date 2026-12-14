@@ -52,8 +52,10 @@ def _scope(root, profile, now):
 
 
 def _complete(row):
-    return terminal(row) and row.get('complete',True) is True and not any(row.get(k) for k in
-        ('truncated','partial','delayed','next','superseded','revoked','nextPageToken','next_page'))
+    return (terminal(row) and row.get('complete',True) is True and row.get('verified',True) is True
+            and not any(row.get(k) for k in ('truncated','partial','delayed','next','superseded',
+                'revoked','nextPageToken','next_page','filtered_sample','sampled','contradicted',
+                'conflicting_evidence','scope_changed','source_unavailable')))
 
 
 def _report(scope, report, checked):
@@ -75,6 +77,8 @@ def _report(scope, report, checked):
     _require(detail['verified'] is True and detail['complete'] is True and _complete(detail)
              and detail.get('coverage', 'verified') == 'verified' and detail.get('total', len(ids)) == len(ids)
              and str(detail.get('se_owner_id', owner)) == owner
+             and detail.get('member', member) == member
+             and detail.get('timezone', report['timezone']) == report['timezone']
              and detail['account_email'] == scope['email'] and str(detail['portal_id']) == scope['portal']
              and detail['subject_email'] == report['subject_email'] and detail['period'] == period
              and (not scope['revision'] or detail.get('source_revision') == scope['revision'])
@@ -119,6 +123,13 @@ def _compare(scope, packet, checked):
                      and row['outcome'] in ('open', 'won', 'lost'))
             seen.add(key)
             if row['outcome'] == 'open' or row.get('eligible') is False:
+                continue
+            if (not _complete(row) or row.get('subject_email', report['subject_email']) != report['subject_email']
+                    or row.get('closed', True) is not True
+                    or any(row.get('closed_'+outcome, row['outcome']==outcome) is not (row['outcome']==outcome)
+                           for outcome in ('won','lost'))):
+                # One disputed CRM candidate does not erase other verified comparisons.
+                state = 'partial'
                 continue
             _require(row['eligible'] is True and not any(row.get(k) for k in
                      ('open', 'reopened', 'archived', 'superseded', 'withdrawn')))

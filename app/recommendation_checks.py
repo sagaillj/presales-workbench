@@ -4,7 +4,7 @@ import re
 from urllib.parse import unquote, urlsplit
 
 from hourly_qci import SENSITIVE
-from manager_continuity import obj, rows, source
+from manager_continuity import HOSTS, obj, rows, source
 from task_freshness import MAX_AGE, stamp
 from task_identity import PLAN_LANES
 
@@ -35,56 +35,91 @@ def disputed(row):
             row.get('status') in ('obsolete','resolved','closed','withdrawn','declined','superseded'))
 
 
-def linked(url,portal,deal):
-    if (not isinstance(url,str) or len(url)>2000 or not source(url)
-            or re.search(r'[\s\\\x00-\x1f]',url) or SENSITIVE.search(unquote(url))):
-        return False
-    try:
-        parts=urlsplit(url)
-        if not parts.path.strip('/') or parts.port is not None:
+def current_evidence(row,at):
+    if row.get('advice_gap_at') is not None:
+        gap=stamp(row['advice_gap_at'])
+        if not gap or at<=gap:
             return False
+    for key in ('latest_reply_at','source_modified_at','scope_changed_at'):
+        if row.get(key) is not None:
+            latest=stamp(row[key])
+            if not latest or latest>at:
+                return False
+    return True
+
+
+def evidence_link(value, hosts):
+    """Cite a specific native item, never a provider home page or a channel alone."""
+    link = source(value, hosts)
+    if not link or link != value or SENSITIVE.search(unquote(link)) or re.search(r'[\s\\\x00-\x1f]',link):
+        return None
+    parsed=urlsplit(link)
+    path=parsed.path.strip('/')
+    try:
+        if parsed.port is not None or parsed.username is not None:
+            return None
     except ValueError:
+        return None
+    if not path:
+        return None
+    if parsed.hostname.endswith('.slack.com') or parsed.hostname=='slack.com':
+        if not re.fullmatch(r'archives/[A-Za-z0-9]+/p[0-9]+|client/[^/]+/[^/]+/.+',path):
+            return None
+    if parsed.hostname=='mail.google.com' and not (
+            re.fullmatch(r'(?:[^/]+/)+[a-zA-Z0-9:_-]{6,}',parsed.fragment)
+            or re.search(r'(?:^|&)th=[a-zA-Z0-9_-]{6,}(?:&|$)',parsed.query)):
+        return None
+    if parsed.hostname in ('google.com','www.google.com'):
+        return None
+    return link
+
+
+def linked(url,portal,deal):
+    if not evidence_link(url,HOSTS):
         return False
-    if parts.hostname=='app.hubspot.com':
+    parts=urlsplit(url)
+    if parts.hostname=='hubspot.com' or parts.hostname.endswith('.hubspot.com'):
         match=re.match(r'/contacts/(\d+)/(?:record/0-3|deal)/(\d+)(?:/|$)',parts.path)
         if match and (portal and str(portal)!=match[1] or deal and str(deal)!=match[2]):
             return False
     return True
 
 
-def supported(task,brief,profile,now):
+def supported(task,brief,profile,now,*,canonical=None):
     """A direct request needs one current, traceable source. Trends have stricter checks."""
-    if any(disputed(x) for x in (task,brief)):
-        return False
+    # Keep both copies in scope. A merged dict can erase a changed owner,
+    # a newer reply or a conflicting deal on either side of a sparse update.
+    canonical=canonical or {}
+    context=(task,canonical,brief)
     ident=task.get('task_id') or task.get('id')
-    deal=task.get('deal_id') or brief.get('deal_id')
-    if ((brief.get('task_id') and brief['task_id']!=ident) or
-            (brief.get('deal_id') and str(brief['deal_id'])!=str(deal))):
+    portal=obj(profile.get('hubspot')).get('portal_id')
+    deals={str(row['deal_id']) for row in context if row.get('deal_id')}
+    if (any(disputed(x) for x in context) or len(deals)>1 or
+            any(row.get('task_id') and row['task_id']!=ident for row in context) or
+            any(row.get('portal_id') and str(row['portal_id'])!=str(portal) for row in context)):
         return False
+    deal=next(iter(deals),None)
     owner=obj(profile.get('identity'))
     if owner.get('verified') is not True or not isinstance(owner.get('email'),str) or '@' not in owner['email']:
         return False
     if any('owner_email' in x and str(x['owner_email']).casefold()!=owner['email'].casefold()
-           for x in (task,brief)):
+           for x in context):
         return False
-    at=stamp(brief.get('as_of') or brief.get('checked_at') or task.get('verified_at'))
-    gap=stamp(task.get('advice_gap_at'))
-    if not at or not timedelta(0)<=now-at<MAX_AGE or (gap and at<=gap):
+    at=stamp(brief.get('as_of') or brief.get('checked_at'))
+    if not at or not timedelta(0)<=now-at<MAX_AGE:
         return False
-    for row in (task,brief):
-        for key in ('latest_reply_at','source_modified_at','scope_changed_at'):
-            if row.get(key) is not None:
-                latest=stamp(row[key])
-                if not latest or latest>at:
-                    return False
-    portal=obj(profile.get('hubspot')).get('portal_id')
+    if not all(current_evidence(row,at) for row in context):
+        return False
     requests=rows(brief.get('requests'))
+    if any(r.get('contradicted') or r.get('conflicting_evidence') or r.get('scope_changed')
+           or not current_evidence(r,at) for r in requests):
+        return False
     if requests and not any(not disputed(r) and linked(r.get('url') or r.get('source_url'),portal,deal)
                             for r in requests):
         return False
     links=[x.get('url') or x.get('source_url') for x in
            requests+rows(brief.get('sources')) if not disputed(x)]
-    links.extend([brief.get('source_url'),task.get('source_url'),task.get('deal_url')])
+    links.extend(row.get(key) for row in context for key in ('source_url','deal_url'))
     # A supporting external reference must not disqualify a direct native request.
     native=[u for u in links if isinstance(u,str) and source(u)]
     return bool(native and all(linked(u,portal,deal) for u in native))
@@ -113,15 +148,16 @@ def project(state,*,now=None):
         versions=[]
         for card in cards:
             brief=saved or obj(card.get('decision_brief'))
-            advice=brief.get('recommended_answer') or brief.get('recommendation')
-            if isinstance(advice,str) and advice.strip():
-                versions.append((card,brief,advice))
+            for key in ('recommended_answer','recommendation'):
+                advice=brief.get(key)
+                if isinstance(advice,str) and advice.strip():
+                    versions.append((card,brief,advice))
         if not versions:
             continue
         # A duplicate plan view cannot outvote a newer source gap or resurface a stale copy.
         if (ident not in communications and not disputed(original) and not any(map(disputed,cards))
                 and len({text.strip() for _,_,text in versions})==1
-                and all(specific(text) and supported({**card,**original},brief,profile,now)
+                and all(specific(text) and supported(card,brief,profile,now,canonical=original)
                         for card,brief,text in versions)):
             continue
         for card in cards:

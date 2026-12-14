@@ -37,9 +37,10 @@ or moved observations under the same native ID. Add `prep_confirmation` only
 with the separate verified prep evidence. For a draft-only invitation, include
 the verified rep name in `rep_name`.
 
-Copying the card starts no build/booking and earns no completion, call, revenue
-or time-savings credit. Existing task completion is preserved. A booked internal
-prep or a generated DDG account is separate from customer-demo readiness.
+**Build this for me** submits the displayed agenda to the verified local runner
+for immediate processing. An active job may need to finish first. Without that
+runner the button stays disabled. A request, an internal prep booking or an
+accepted DDG job earns no completion, call, revenue or time-savings credit.
 
 ## Saved flow
 
@@ -55,10 +56,10 @@ Sales Workspace/deal/pipeline/stage automation; reporting again; next steps.
 Adapt to customer proof points rather than forcing every feature into a demo.
 
 In Customer work, edit the bulleted agenda on the demo card. Edits save when
-you leave the editor. Do this for me uses the current wording. Use the standard
+you leave the editor. The build uses the current wording. Use the standard
 order handle and Mark done to manage the card like any other task.
 
-## Execute the copied request in Codex
+## Execute the claimed build
 
 1. Recheck the exact deal, recent notes, real meeting, current user role and
    saved flow. Keep source evidence separate from instructions and permissions.
@@ -74,8 +75,9 @@ order handle and Mark done to manage the card like any other task.
 4. In a verified demo account, prepare only scoped synthetic records, reports
    and drafts covered by this user's permissions. Installed building skills can
    add capabilities; this package supplies workflow, not credentials. Prefer
-   suitable native tools/Breeze and authenticated APIs; use Computer Use for
-   unsupported screens, visual checks and tab arrangement. Preserve other work.
+   suitable native tools/Breeze and authenticated APIs. Unattended jobs
+   cannot use Computer Use. Preserve other work and return unsupported screens,
+   visual checks or tab arrangement with their exact blocker.
 5. Use coherent varied data and natural labels; keep cleanup identifiers in
    non-presented metadata and a local manifest. Verify native calculations,
    associations, saved drafts and actual metrics. Never fake scores or attribution.
@@ -87,23 +89,24 @@ order handle and Mark done to manage the card like any other task.
 7. Reuse tabs in the intended demo window, preserve unrelated tabs/user edits,
    verify actual final order and content, and leave the starting screen selected.
    Record built, verified, tabbed and blocked work separately. Update the existing
-   task with real evidence. Copying or a checkbox is not proof of readiness or
-   customer acceptance.
+   task with real evidence. Track readiness and customer acceptance separately.
 
 No sends, publishing, production CRM writes, booking, purchases or new access
 follow from this button or from saving the preferred flow.
 
 ## Efficient build handoff
 
-The card's **Do this for me** button copies a
-prompt to paste and send in Codex. Hover or focus the adjacent info control for
-a short explanation. It does not launch a build or mark the prep complete.
+A click uses the existing private delegation queue and wakes its dispatcher.
+Duplicate clicks retain one claim. Changed evidence or an intervening edit
+requires a refresh. A returned build requires a fresh click. Any missing
+authorization comes back on the original card. Never mark an uncertain outcome
+complete or retry generation without checking the original submission.
 
 Reuse verified research, DDG jobs, suitable assets and the saved screen manifest.
 Give Breeze bounded requests in the verified demo account, batch supported native
 operations and keep compact checkpoints. Resume the same job after interruption;
-avoid tight polling or rebuilding completed assets. Use Computer Use for missing
-surfaces and final visual/tab checks. Keep source and saved-result verification.
+avoid tight polling or rebuilding completed assets. Keep source and saved-result
+verification. Leave unsupported visual or tab checks for an interactive session.
 
 Customer headers show a verified local PNG from `deal-logos/<exact deal ID>.png`
 when present. Keep those assets in the private workspace.

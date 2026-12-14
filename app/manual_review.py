@@ -147,9 +147,8 @@ class ManualReview:
                 start = {'run_id':run,'state':'starting','started_at':now().isoformat()}
                 if recover is not None:
                     last=review_audit.health(self.folder)
-                    lanes={row['lane']:row['tickets'] for row in last['lanes'] if row.get('retryable')}
-                    if (not recover or recover!=last.get('run') or not lanes
-                            or last['state'] not in ('partial','failed','timed_out','usage_lease_expired','deadline_expired')):
+                    lanes=review_audit.retry_scope(last,recover)
+                    if not lanes:
                         raise ValueError('Review changed or no incomplete reads are safe to retry.')
                     start['recovery']=True
                     start['retry_scope']={'run':recover,'lanes':lanes}

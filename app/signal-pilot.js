@@ -83,7 +83,7 @@
   }
   async function load(view,params={}){
     const state=await ready;
-    if(!state || state.mode==='off' || (view!=='usage' && state.mode!=='preview'))return;
+    if(state?.mode!=='preview')return;
     const data=await request(view,params);
     if(data.binding===state.binding && data.revision===state.revision)return data[view];
   }
@@ -181,16 +181,74 @@
       if(data.state!=='verified')host.append(el('small','Hex credit check incomplete · Verify eligible deal detail and reporting cutoff.'));
     }catch{}
   }
-  function theme(row){
-    const kind={strength:'Strength',friction:'Friction',stop:'Consider stopping'}[row.kind];
-    const card=fold(kind+' · '+row.title+' · '+row.count+' deals');
-    card.append(el('p',row.detail),el('strong',row.action));
-    for(const proof of row.evidence){
-      const item=el('div',null,'pilot-proof');
-      item.append(el('p',proof.observation),ref(proof.source_url,'Evidence · '+proof.at.slice(0,10)));
-      if(proof.source_url!==proof.deal_url)item.append(ref(proof.deal_url,'Deal'));
-      card.append(item);
+  function inlineRef(url,text,context){
+    const link=ref(url,text);
+    link.textContent=text;
+    if(link.tagName==='A'){
+      link.title=context;
+      link.setAttribute('aria-label',text+' · '+context);
     }
+    return link;
+  }
+  function example(proof){
+    const item=el('li',null,'pilot-example'),line=el('span');
+    const {source_url:source,deal_url:deal,se_name:name,offset_seconds:offset}=proof;
+    const same=source===deal;
+    const date=proof.at_local || proof.at.slice(0,10);
+    const via=same?'HubSpot':Number.isInteger(offset)?
+      'Call '+Math.floor(offset/60)+':'+String(offset%60).padStart(2,'0'):'Slack';
+    const origin=via+' · '+date;
+    const record='HubSpot deal '+deal.split('/').pop();
+    const link=text=>inlineRef(deal,text,record+(same?' · '+date:''));
+    const cite=text=>inlineRef(source,text,origin+' · '+record);
+    let text=proof.observation;
+    if(proof.counterexample){
+      line.append(el('strong','Exception · '));
+      text=text.replace(/^Exception — /,'');
+    }
+    if(proof.debrief){
+      line.append(el('strong','Post-close debrief · '));
+      text=text.replace(/^Verified post-close debrief — /,'');
+    }
+    // The owner identifies a deal. Do not turn that person into the speaker.
+    const verb=/\b(?:asked|needed|required|requested|rejected|confirmed|reported|said|held up|blocked|tested|could not [a-z]+)\b/.exec(text);
+    const buyer=name && proof.buyer_verified===true && verb &&
+      /^(?:The|A) (buyer|customer) $/.exec(text.slice(0,verb.index));
+    if(buyer){
+      line.append(name+'’s ');
+      if(same)line.append(link(buyer[1]+' '+verb[0]));
+      else line.append(link(buyer[1]),' ',cite(verb[0]));
+      line.append(text.slice(verb.index+verb[0].length));
+    }else{
+      const subject=name?name+'’s deal':'this deal';
+      if(/^(The|A|An) /.test(text)){
+        line.append('On ',link(subject),', ');
+        text=text[0].toLowerCase()+text.slice(1);
+      }else line.append(link(name?subject:'This deal'),' — ');
+      if(same)line.append(text);
+      else if(verb)line.append(text.slice(0,verb.index),cite(verb[0]),text.slice(verb.index+verb[0].length));
+      else line.append(cite(text));
+    }
+    item.append(line,el('small',origin,'pilot-origin'));
+    return item;
+  }
+  function theme(row,rollup){
+    const kind={strength:'Strength',friction:'Friction',stop:'Consider stopping'}[row.kind];
+    const facts=[];
+    let count=row.count+' deals';
+    if(Number.isInteger(row.lost_with_issue) && row.lost_with_issue>=3 && rollup?.lost>=row.lost_with_issue){
+      const losses='Buyers flagged this on '+row.lost_with_issue+' of '+rollup.lost+' lost deals';
+      if(row.count===row.lost_with_issue)count=losses;
+      else facts.push(losses+'.');
+    }
+    const card=fold(kind+' · '+row.title+' · '+count);
+    if(row.exception_count>1)facts.push(row.exception_count+' exceptions, one shown.');
+    if(row.debrief_count>row.evidence.filter(p=>p.debrief).length)
+      facts.push('Includes '+row.debrief_count+' post-close debrief'+(row.debrief_count===1?'.':'s.'));
+    if(facts.length)card.append(el('p',facts.join(' ')));
+    const list=el('ul',null,'pilot-examples');
+    for(const proof of row.evidence)list.append(example(proof));
+    card.append(el('p',row.action,'pilot-action'),list);
     return card;
   }
   async function patterns(node,member){
@@ -218,7 +276,7 @@
           list.append(el('p',data.start+' – '+data.end+' · '+r.closed+' closed · '+r.won+' won · '+r.lost+' lost'));
           if(r.closed)list.append(el('small',r.accepted+' with buyer acceptance · '+r.accepted_then_lost+' later lost · '+r.unknown_technical+' with unknown technical outcome'));
         }else if(!member)list.append(el('small','Incomplete close history. Period totals withheld.'));
-        for(const row of data.items)list.append(theme(row));
+        for(const row of data.items)list.append(theme(row,r));
         if(!data.items.length)list.append(el('small','No pattern with three independent examples in this period.'));
       }catch{if(ticket===attempt)list.replaceChildren(el('small','Evidence unavailable.'));}
     }

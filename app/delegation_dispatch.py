@@ -32,6 +32,13 @@ def batch_window(items, *, now=None, runner_ready=False):
             'task_ids': [ident for _, ident in sorted(manual or queued)[:8]]}
 
 
+def _attempts(items, ids):
+    # A fresh user retry can arrive while an earlier launch is finishing.
+    # Suppress only the exact queue entries already handed to the runner.
+    return tuple(sorted((row['task_id'], row['queued_at']) for row in items
+                        if row['status'] == 'queued' and row['task_id'] in ids))
+
+
 class Dispatcher:
     """The host supplies an authenticated runner that claims and settles exact IDs."""
 
@@ -47,7 +54,8 @@ class Dispatcher:
 
     def status(self, items):
         result = batch_window(items, runner_ready=self.runner is not None)
-        result['failed'] = bool(self.failed_batch or self.failed) and self.active_since is None
+        same_attempt = bool(self.failed_batch) and self.failed_batch == _attempts(items, result['task_ids'])
+        result['failed'] = (same_attempt or self.failed) and self.active_since is None
         result['running'] = self.active_since is not None
         return result
 
@@ -88,16 +96,18 @@ class Dispatcher:
                 plan = batch_window(items, now=now, runner_ready=True)
                 deadline = plan['next_at']
                 ids = tuple(plan['task_ids'])
+                attempts = _attempts(items, ids)
                 if (any(row['status'] == 'running' for row in items) or not deadline
-                        or datetime.fromisoformat(deadline) > now or ids == self.failed_batch):
+                        or datetime.fromisoformat(deadline) > now or attempts == self.failed_batch):
                     return False
-                self.failed_batch = ids
+                self.failed_batch = attempts
+                self.failed = False
                 self.active_since = now.isoformat()
                 try:
                     self.runner(ids)
                 finally:
                     self.active_since = None
-                if not any(row['task_id'] in ids and row['status'] == 'queued' for row in self._items()):
+                if attempts != _attempts(self._items(), ids):
                     self.failed_batch = ()
                 return True
         except FileExistsError:
@@ -111,7 +121,7 @@ class Dispatcher:
                 items = self._items()
                 plan = self.status(items)
                 delay = None
-                if plan['next_at'] and tuple(plan['task_ids']) != self.failed_batch:
+                if plan['next_at'] and _attempts(items, plan['task_ids']) != self.failed_batch:
                     delay = max(1, (datetime.fromisoformat(plan['next_at']) -
                                     datetime.now(timezone.utc)).total_seconds())
                     # Native reviews can settle a claim outside this app process.

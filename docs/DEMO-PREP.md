@@ -55,8 +55,8 @@ booking. All external-write permissions remain off for new users, including
 rep/customer messages, customer invitations, CRM updates and call logging.
 
 When the preference is off or the necessary grant is absent, retain the booking
-task and use the copy-only **Continue in Codex** handoff to handle the exact
-remaining action with the user. Turning the switch off stops future automatic
+task. Its **Do this for me** action checks the exact booking scope and returns
+any missing permission without changing future preferences. Turning the switch off stops future automatic
 prep creation; it does not cancel meetings already created. Do not repeatedly ask
 for a grant the user has already explicitly provided in the current scope.
 
@@ -85,7 +85,9 @@ invitation and authorizes no unrelated calendar edit, message or external write.
 
 ## Demo build cards
 
-Use DEMO-BUILD.md for the Customer work demo-flow card, source-backed capture, editable standard flow and Codex build handoff. Build with Codex queues the selected agenda in the existing delegation flow. Without delegation the copy action prepares a prompt. Keep the verified similar demo and related resources on the same card. This is separate from booking the internal prep sync.
+Use DEMO-BUILD.md for the Customer work card and editable agenda. **Build this
+for me** requests the selected build through the verified local runner. Keep
+similar demos private during the pilot. Internal prep booking stays separate.
 
 ## Reuse evidence
 

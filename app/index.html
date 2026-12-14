@@ -200,7 +200,7 @@ function compactHeading(i){
  return `<span class="work-card-name"><span class="work-card-title-text" title="${esc(ordinal)}">${prose(ordinal)}</span></span>${names?`<span class="work-card-subtitle">${links.length===1?`<a class="deal-link-label" href="${esc(links[0].url)}" title="Open deal" target="_blank" rel="noopener">${image}${prose(names)} ↗</a>`:prose(names)}</span>`:''}`;
 }
 function compactControls(i){
- return `<div class="task-row-controls">${(i.demo_build||i.delegation_form?.action==='calendar_invite')?'':`<button type="button" class="quiet-button work-task-handoff" title="Copy a task prompt for Codex" data-task-handoff="${esc(i.task_id)}">Do this for me</button>`}${doneButton(i)}</div>`;
+ return `<div class="task-row-controls">${(i.demo_build||i.delegation_form?.action==='calendar_invite')?'':`<button type="button" class="quiet-button work-task-handoff" disabled title="Available on active tasks in your personal workspace." data-task-handoff="${esc(i.task_id)}">Do this for me</button>`}${doneButton(i)}</div>`;
 }
 function compactSummary(i,rank){
  return `<span class="compact-line"><span class="rank">${String(rank).padStart(2,'0')}</span><span class="expand-caret" aria-hidden="true">›</span><span class="compact-summary-copy">${compactHeading(i)}${createdDate(i)}</span></span>${taskDates(i)}`;
@@ -358,7 +358,8 @@ const taskArchive=WorkbenchArchive.install({document,getData:()=>data,getTask:co
 document.addEventListener('workbench-dfy-activity',()=>{setSidebar(true);selectTimeline('activity')});
 WorkbenchSchedule.trackJobs({getQueue:()=>data?.delegation_queue,setQueue:next=>{if(data)data.delegation_queue=next},redraw:renderTimeline,refresh:refreshIfIdle});
 const navigation=WorkbenchNavigation.install({document,select:selectLane});
-load().catch(()=>{$('#external-work').innerHTML='<p class="error">The workbench could not load. Refresh the page or ask me to check it.</p>'});
+// Fast local responses can otherwise beat deferred delegation and card controls.
+document.addEventListener('DOMContentLoaded',()=>load().catch(()=>{$('#external-work').innerHTML='<p class="error">The workbench could not load. Refresh the page or ask me to check it.</p>'}),{once:true});
 $('#settings-toggle').addEventListener('click',()=>$('#settings-dialog').showModal());if(new URLSearchParams(location.search).get('settings')==='1')$('#settings-dialog').showModal();$('#settings-dialog').addEventListener('click',e=>{const d=e.currentTarget,r=d.getBoundingClientRect();if(e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))d.close()});$('#settings-dialog').addEventListener('close',()=>$('#settings-toggle').focus());for(const b of document.querySelectorAll('[data-close]'))b.addEventListener('click',()=>document.getElementById(b.dataset.close).close());
 </script><script src="/appearance.js"></script>
 <script src="/product-feedback.js"></script>

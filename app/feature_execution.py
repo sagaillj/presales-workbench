@@ -9,7 +9,7 @@ TRACKED = {'call_logging': 'Call logging', 'weekly_qci_reviews': 'Weekly QCI',
            'private_deal_channels': 'Private deal channels'}
 STATES = {'completed', 'partial', 'failed', 'source_blocked', 'approval_required', 'no_matches', 'not_due'}
 REASONS = {'none', 'source_access', 'write_approval', 'native_job', 'ambiguous_match', 'unknown_save', 'source_coverage', 'not_due', 'no_matches', 'other'}
-REPAIR_PROMPT = '''Diagnose my existing Workbench without resetting it. Read docs/FEATURE-EXECUTION.md (or docs/workbench-feature-execution.md in a private checkout), my effective automatic settings and feature-status. Verify my installed VERSION and actual native daily job's active state, folder, prompt and last run. Reconcile the agreed job to read current settings and docs at runtime, preserving its model, time, permissions and custom instructions. Do not create duplicate jobs. For enabled call logging, verify my real capture source, current CRM identity, correct deal matching, duplicates and my own explicit CALL-write approval. Reuse existing approval; if missing, ask once for this specific scope. Then complete high-confidence eligible calls through the native timeline and verify saved IDs, associations, owner, type and body. For enabled weekly QCI, prepare the due evidence-backed local packet and Coaching update within my existing approved daily review; catch up once this week if due, without a new weekly job or messages. For private deal channels, verify my own explicit channel-creation approval and internal membership policy before any creation; no messages. Save actual feature-record receipts with verified local evidence for each enabled tracked feature, including no matches, not due or the precise blocker. Preserve completed work, my custom settings and unresolved source windows. A switch, copied prompt or installed update is not execution. Never invent a past run or bypass an approval rule.'''
+
 
 
 def read(folder):
@@ -84,5 +84,5 @@ def status(folder, settings, profile=None):
                      'last_finished_at': last['finished_at'] if last else None,
                      'checked': last['checked'] if last else None, 'saved': last['saved'] if last else None,
                      'reason': last['reason'] if last else None})
-    return {'version': version, 'rows': rows, 'load_error': error, 'repair_prompt': REPAIR_PROMPT,
+    return {'version': version, 'rows': rows, 'load_error': error,
             'note': 'On is a preference. Only an actual receipt shows execution; approvals and source access are checked during the review.'}

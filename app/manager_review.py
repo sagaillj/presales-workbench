@@ -3,10 +3,10 @@ from datetime import date, datetime, timedelta, timezone
 import hashlib
 import json
 import re
-from urllib.parse import parse_qs, unquote, urlsplit
+from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
-from hourly_qci import SENSITIVE
+from recommendation_checks import current_evidence, disputed as unreliable, evidence_link
 from manager_continuity import HOSTS, clip, lock, moment, obj, read, rows, source
 from tempfile import NamedTemporaryFile
 from pathlib import Path
@@ -41,23 +41,6 @@ def safe_packet(packet, scope, at):
             and observed is not None and observed <= at)
 
 
-def evidence_link(value, hosts):
-    """Cite a specific native item, never a provider home page or a channel alone."""
-    link = source(value, hosts)
-    if not link or link != value or SENSITIVE.search(unquote(link)) or re.search(r'[\s\\]',link):
-        return None
-    parsed=urlsplit(link)
-    path=parsed.path.strip('/')
-    if not path:
-        return None
-    if parsed.hostname.endswith('.slack.com') or parsed.hostname=='slack.com':
-        if not re.fullmatch(r'archives/[A-Za-z0-9]+/p[0-9]+|client/[^/]+/[^/]+/.+',path):
-            return None
-    if parsed.hostname in ('google.com','www.google.com'):
-        return None
-    return link
-
-
 def deal_url(url, definition):
     link = evidence_link(url, ('hubspot.com',))
     match = DEAL.fullmatch(urlsplit(link).path) if link else None
@@ -80,7 +63,8 @@ def receipt_version(row, *, legacy=False):
 def _decision(item, members, seen):
     member = item.get('member')
     ask, changed = moment(item.get('request_at')), moment(item.get('changed_at'))
-    if (item.get('status')!='pending' or item.get('verified') is not True
+    if (item.get('status')!='pending' or item.get('verified') is not True or unreliable(item)
+            or not current_evidence(item,seen)
             or not isinstance(member,str) or member not in members
             or not isinstance(item.get('action_kind'),str) or item['action_kind'] not in ASKS
             or not ask or ask>seen or not changed or changed>seen
@@ -275,7 +259,7 @@ def coaching(scope, packet, *, preview=False, at=None, zone='America/New_York', 
             occurs=moment(call.get('occurred_at'))
             if (not isinstance(key,str) or not IDENTIFIER.fullmatch(key) or not occurs or
                     not lower<=occurs.astimezone(local).date().isoformat()<upper or occurs>checked or
-                    not readable(call,preview) or call.get('member')!=member['id'] or
+                    unreliable(call) or not readable(call,preview) or call.get('member')!=member['id'] or
                     call.get('participation_verified',True) is not True or call.get('customer_call') is not True or
                     not evidence_link(call.get('call_url'),('hubspot.com','gong.io','zoom.us','google.com'))):
                 continue
@@ -292,7 +276,7 @@ def coaching(scope, packet, *, preview=False, at=None, zone='America/New_York', 
             if (call.get('disposition')!='reviewed' or card.get('kind') not in STYLES
                     or card.get('scope','call')!='call'
                     or card.get('member',member['id'])!=member['id'] or card.get('call_id')!=call.get('call_id')
-                    or card.get('verified') is not True or not readable(card,preview)):
+                    or card.get('verified') is not True or unreliable(card) or not readable(card,preview)):
                 continue
             label,point,goal=(clip(card.get(k)) for k in ('title','point','goal'))
             if not label or not point:
@@ -308,7 +292,7 @@ def coaching(scope, packet, *, preview=False, at=None, zone='America/New_York', 
                         and seconds<=(checked-moment(call['occurred_at'])).total_seconds()
                         and native and _recording_matches(call['call_url'],native) and summary
                         and anchor.get('call_id')==card['call_id'] and anchor.get('member',member['id'])==member['id']
-                        and anchor.get('speaker_verified') is True and readable(anchor,preview)):
+                        and anchor.get('speaker_verified') is True and not unreliable(anchor) and readable(anchor,preview)):
                     key=(card['call_id'],seconds)
                     if key in anchors:
                         if anchors[key]!=card['kind']:

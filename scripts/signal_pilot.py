@@ -1,4 +1,4 @@
-"""Process a private delta for the opt-in local signal pilot."""
+"""Process a private delta for the local signal pilot."""
 import argparse
 from datetime import datetime, timezone
 import json

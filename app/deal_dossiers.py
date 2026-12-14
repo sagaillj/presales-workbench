@@ -180,6 +180,8 @@ def _win(row, scope, now):
     item.update(_details(row),deal_id=key,title=signals.text(row.get('title'),120),
                 lesson=signals.text(row.get('lesson'),300))
     _require(_match_key(item) and item['title'] and len(item['lesson']) >= 24)
+    if row.get('buyer_feedback_verified') is True and row.get('buyer_response') in ('liked','disliked'):
+        item.update(buyer_response=row['buyer_response'],buyer_feedback_verified=True)
     return item
 
 
@@ -269,7 +271,7 @@ def summary(root, profile, *, now=None):
                 item['next_step'] = ''
             declined = item.pop('demo_declined',False)
             win = None if hold or declined or resolved else best.get(_match_key(item))
-            item['precedent'] = ({k:win[k] for k in ('title','lesson','artifact_url','source_url','won_at')}
+            item['precedent'] = ({k:win.get(k) for k in ('title','lesson','artifact_url','source_url','won_at','buyer_response')}
                                  if win else None)
             result.append(item)
         return {'deals':result}

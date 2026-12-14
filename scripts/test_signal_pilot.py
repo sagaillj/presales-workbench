@@ -57,10 +57,9 @@ class Signals(unittest.TestCase):
 
     def test_default_silent_preview_and_disable(self):
         t=self.t
-        self.assertEqual(self.get('settings')['mode'],'off')
-        with self.assertRaises(ValueError):
-            pilot.capture(t.root,{'technical':self.packet},now=t.now)
-        self.mode('silent')
+        self.assertEqual(self.get('settings')['mode'],'silent')
+        self.assertFalse(self.get('settings')['activity'])
+        self.assertFalse((t.folder/pilot.FILE).exists())
         local=lambda: private_review.view(t.root,'ic','work',now=t.now)['deals'][0]
         for n in (1,0):
             result=pilot.capture(t.root,{'technical':self.packet},now=t.now)
@@ -76,6 +75,37 @@ class Signals(unittest.TestCase):
         self.assertNotIn('Split shipment',json.dumps(private_review.view(t.root,'ic','profile',now=t.now)))
         self.mode('off')
         self.assertNotIn('technical',local())
+        with self.assertRaises(ValueError):
+            pilot.capture(t.root,{'technical':self.packet},now=t.now)
+
+    def test_default_respects_daily_scope_for_both_roles(self):
+        t=self.t
+        for role in ('ic','manager'):
+            t.profile['edition']['edition']=role
+            for key,blocked in (('enabled',False),('recurring_requested',False),('state','proposed'),
+                                ('authorization',{'owner':'someone@example.test'})):
+                saved=t.profile['schedules'][key]
+                for val,mode in ((blocked,'off'),(saved,'silent')):
+                    t.profile['schedules'][key]=val
+                    save(t.root/'workspace/profile.json',t.profile)
+                    self.assertEqual(self.get('settings')['mode'],mode)
+            t.profile['preferences']={'modules':{'daily_closeout':False}}
+            save(t.root/'workspace/profile.json',t.profile)
+            self.assertEqual(self.get('settings')['mode'],'off')
+            del t.profile['preferences']
+
+    def test_prior_demo_requires_explicit_preview_and_buyer_reaction(self):
+        t=self.t
+        def deal():
+            return private_review.view(t.root,'ic','work',now=t.now)['deals'][0]
+        self.mode('preview')
+        self.assertNotIn('precedent',deal())
+        t.now+=timedelta(minutes=1)
+        t.update(wins=[dict(t.win,buyer_feedback_verified=True,buyer_response='liked',checked_at=t.now.isoformat())])
+        self.assertEqual(deal()['precedent']['buyer_response'],'liked')
+        for mode in ('silent','off'):
+            self.mode(mode)
+            self.assertNotIn('precedent',deal())
 
     def test_technical_requires_explicit_decision_and_independent_total(self):
         t=self.t
@@ -152,10 +182,14 @@ class Signals(unittest.TestCase):
         packet=dict(binding=c['binding'],revision=c['revision'],seconds=17)
         t.now+=timedelta(seconds=20)
         self.assertTrue(pilot.update(t.root,'ic',packet,now=t.now)['recorded'])
+        with self.assertRaises(ValueError):
+            self.get('usage')
+        self.mode('preview',activity=True)
         self.assertTrue(self.get('usage')['usage']['activity_enabled'])
         self.mode('silent')
         with self.assertRaises(ValueError):
             pilot.update(t.root,'ic',packet,now=t.now)
+        self.mode('preview')
         self.assertFalse(self.get('usage')['usage']['activity_enabled'])
         t.profile['hubspot']['portal_id']='98'
         save(t.root/'workspace/profile.json',t.profile)
@@ -201,8 +235,12 @@ class Signals(unittest.TestCase):
         packet=dict(t.packet,checked_at=t.at,**t.full)
         result=pilot.capture(t.root,dict(patterns=packet),now=t.now)
         self.assertTrue(result['patterns']['changed'])
-        self.assertEqual(pilot.leadership(t.root,'month',now=t.now)['groups'],[])
+        with self.assertRaises(ValueError):
+            pilot.leadership(t.root,'month',now=t.now)
+        with self.assertRaises(ValueError):
+            self.get('patterns',t)
         self.mode('preview',t)
+        self.assertEqual(pilot.leadership(t.root,'month',now=t.now)['groups'],[])
         data=self.get('patterns',t)['patterns']
         self.assertEqual(data['rollup']['accepted_then_lost'],1)
         self.assertEqual([r['scope'] for r in data['items']],['team'])

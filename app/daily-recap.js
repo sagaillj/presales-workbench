@@ -159,21 +159,32 @@ window.WorkbenchDailyRecap = (() => {
         area.append(element('h4','Your next steps'));
         const list=element('ul');for(const action of manual)list.append(element('li',action));area.append(list);
       }
-      if(run.repair_prompt){
-        const copy=element('button','Copy repair prompt','recap-repair');copy.type='button';
-        const feedback=element('span',null,'recap-copy-feedback');feedback.setAttribute('role','status');
-        copy.addEventListener('click',async()=>{
-          try{await navigator.clipboard.writeText(run.repair_prompt);feedback.textContent='Copied for Codex';}
-          catch(_){
-            const field=element('textarea');field.value=run.repair_prompt;field.readOnly=true;
-            field.setAttribute('aria-label','Repair prompt');area.append(field);field.select();
-          }
-        });
-        area.append(copy,feedback);
-      }
       contents.append(area);
     }else if(run.partial){
       contents.append(element('p','The run finished with some source coverage limits.','recap-coverage'));
+    }
+    if(run.can_retry_reads===true && run.partial && run.run_id){
+      const action=element('button','Do this for me','recap-repair');action.type='button';
+      const feedback=element('span','Retry only unfinished reads.','recap-copy-feedback');
+      feedback.setAttribute('role','status');
+      action.addEventListener('click',async()=>{
+        if(action.disabled)return;
+        action.disabled=true;
+        feedback.textContent='Checking the latest review…';
+        const url=new URL('/api/manual-review',endpoint);
+        if(new URL(endpoint).searchParams.get('mode')==='personal')url.searchParams.set('mode','personal');
+        try{
+          const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({action:'retry_reads',run:run.run_id})});
+          const result=await response.json();
+          feedback.textContent=result.message||result.error||'Check Review health for the current status.';
+          action.disabled=response.ok && ['starting','active'].includes(result.state);
+        }catch{
+          feedback.textContent='Could not confirm the retry. Check Review health before trying again.';
+          action.disabled=false;
+        }
+      });
+      contents.append(action,feedback);
     }
     if(run.logs?.length||run.coverage_limits?.length||run.new_task_titles?.length){
       const logs=element('details',null,'recap-run-logs');logs.append(element('summary','Run log'));

@@ -14,3 +14,16 @@
 @media(max-width:560px){.pilot-card,.pilot-technical{padding:10px 12px}.pilot-options{gap:8px}}
 
 .pilot-stack>*{min-width:0}
+
+.pilot-stack .pilot-action{font-weight:600;margin:6px 0}
+.pilot-examples{margin:6px 0 0;padding:0;list-style:none}
+.pilot-example{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;column-gap:8px;padding:6px 4px;font-size:14px;border-radius:6px}
+.pilot-example>span{min-width:0;flex:1 1 260px}
+.pilot-stack .pilot-example a{margin:0;font-size:inherit;text-decoration-style:dotted}
+.pilot-example:is(:hover,:focus-within){background:color-mix(in srgb,#318a83 10%,transparent)}
+.pilot-example:is(:hover,:focus-within) a{text-decoration-style:solid}
+.pilot-example a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.pilot-stack .pilot-origin{font-size:12px;white-space:nowrap}
+@media(hover:hover) and (pointer:fine){
+  .pilot-example:not(:hover,:focus-within) .pilot-origin{opacity:0}
+}

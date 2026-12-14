@@ -284,6 +284,9 @@ class SignalTests(unittest.TestCase):
     def test_false_or_partial_verdict_cannot_become_a_card(self):
         for mismatch in [{'quote':'Missing'}, {'action':'Follow up with customer about the migration.'},
                          {'action':'Ping the AE.'}, {'can_help_now':False}, {'technical_gap_open':False},
+                         {'contradicted':True}, {'conflicting_evidence':True}, {'scope_changed':True},
+                         {'latest_reply_at':(self.now+timedelta(seconds=1)).isoformat()},
+                         {'portal_id':'99'}, {'deal_id':'456'}, {'owner_email':'other@example.test'},
                          {'latest_context_checked':False}, {'version':'old'}, {'checked_at':'yesterday'}]:
             scan=self.run_cli()
             with self.assertRaises(ValueError):

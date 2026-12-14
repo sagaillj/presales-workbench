@@ -93,10 +93,9 @@ class DemoPreparationTests(unittest.TestCase):
         for field in [{'coverage_role': 'backup'}, {'kind': 'internal_prep'}, {'user_joining_verified': False}]:
             self.assertEqual(self.packet([], demo_calendar={'events': [{**self.event(), **field}]})['cards'], [])
 
-    def test_completion_survives_and_copy_is_not_completion(self):
+    def test_completion_survives_and_generating_instructions_is_not_completion(self):
         packet = self.packet();ident = packet['cards'][0]['id']
-        copied = demo.handoff(packet, ident)
-        self.assertTrue(copied['copy_only'])
+        self.assertEqual(demo.handoff(packet, ident)['card_id'], ident)
         self.assertEqual(list(self.folder.iterdir()), [])
         self.assertEqual(self.packet(progress={'tasks': {ident: {'done': True}}})['cards'], [])
         self.signal['parent_task_id'] = 'existing-demo'
@@ -133,7 +132,7 @@ class DemoPreparationTests(unittest.TestCase):
         profile['preferences']['modules']['demo_prep'] = True
         self.assertEqual(len(self.packet(profile=profile)['cards']), 1)
 
-    def test_deal_agenda_wins_over_saved_default_and_stale_copy_fails(self):
+    def test_deal_agenda_wins_over_saved_default_and_stale_request_fails(self):
         demo.update_preferences(self.folder, {'action': 'preferences', 'revision': 0, 'flow': ['Default changed'], 'notes': ''})
         self.signal['flow'] = ['Customer agenda']
         packet = self.packet();self.assertEqual(packet['cards'][0]['flow'], ['Customer agenda'])

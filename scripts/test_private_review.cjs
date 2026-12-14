@@ -12,7 +12,7 @@ const deal = 'https://app.hubspot.com/contacts/32/record/0-3/123';
 const demo = 'https://docs.google.com/presentation/d/demo123/edit';
 const work = {
   deals:[{source_url:deal, change:'New pilot', next_step:'Map bundles',
-    precedent:{title:'Example',lesson:'Verified prior demo',artifact_url:demo,source_url:deal+'4'}}],
+    precedent:{buyer_response:'liked',lesson:'Verified prior demo',artifact_url:demo,source_url:deal+'4'}}],
 };
 const profile = {
   qci:{has_evidence:true,initiatives:[{scope:'expanded',title:'Peer coaching',action:'Led a lab',
@@ -284,7 +284,7 @@ test('verified absence and prior demo share one deal card, without copying the h
  assert.doesNotMatch(task.textContent,/Taylor/);
 });
 
-test('a matching manager intervention absorbs approved demo evidence even if it loads second',async()=>{
+test('manager interventions never expose private buyer feedback even when loaded second',async()=>{
  const a=setup();a.role='manager';a.lead('work');await settle();
  assert.doesNotMatch(a.manager.textContent,/Verified prior demo/);
  const intervention=new Element('details');
@@ -292,7 +292,7 @@ test('a matching manager intervention absorbs approved demo evidence even if it 
  intervention.dataset.interventionUrl=deal;
  a.manager.append(intervention);
  a.window.WorkbenchPrivate.interventions(a.manager);
- assert.match(intervention.textContent,/Verified prior demo/);
+ assert.doesNotMatch(intervention.textContent,/Verified prior demo/);
  a.denied=true;await a.window.events.focus();
  assert.doesNotMatch(a.manager.textContent,/Verified prior demo/);
 });

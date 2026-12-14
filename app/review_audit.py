@@ -79,6 +79,13 @@ def plan(trace, at):
     return result
 
 
+def retry_scope(last, run):
+    if (not run or run!=last.get('run') or
+            last['state'] not in ('partial','failed','timed_out','usage_lease_expired','deadline_expired')):
+        return {}
+    return {row['lane']:row['tickets'] for row in last['lanes'] if row.get('retryable') and row.get('tickets')}
+
+
 def health(folder, now=None):
     at=time.time() if now is None else now
     try:

@@ -67,6 +67,7 @@ class Checks(unittest.TestCase):
                        dict(source_url=deals.URL+'456'),dict(source_url=LINK.replace('/32/','/54/')),
                        dict(requests=[dict(REQUEST,url='https://app.hubspot.com.evil.invalid/123')]),
                        dict(requests=[dict(REQUEST,url=LINK+'?access_token=private')]),
+                       dict(requests=[REQUEST,dict(REQUEST,conflicting_evidence=True)]),
                        dict(requests=[dict(REQUEST,verified=False)]),dict(recommended_answer='Check in.'),
                        dict(recommended_answer='Follow up with the rep for an update.')]:
             with self.subTest(change=change):
@@ -82,6 +83,52 @@ class Checks(unittest.TestCase):
         state['communications']['items'][0]['scope_changed']=True
         self.disposition(state,False)
 
+    def test_no_projection_can_mask_a_conflicting_assignment_or_later_reply(self):
+        for change in (dict(deal_id='777'),dict(owner_email='other@example.test'),dict(portal_id='8'),
+                       dict(latest_reply_at=(NOW+timedelta(seconds=1)).isoformat()),
+                       dict(advice_gap_at=AT)):
+            state=example()
+            state['tasks'][0].update(owner_email=deals.OWNER,portal_id='32',latest_reply_at=AT,
+                                     advice_gap_at=(NOW-timedelta(minutes=1)).isoformat())
+            state['morning_plan']['priorities'][0].update(change)
+            with self.subTest(change=change):
+                self.disposition(state,False)
+        state=example(as_of=None)
+        state['tasks'][0]['verified_at']=AT
+        self.disposition(state,False)
+
+    def test_require_a_specific_native_request_even_for_regional_links(self):
+        regional=LINK.replace('app.hubspot','app-eu1.hubspot')
+        for url in (regional.replace('/32/','/99/'),regional+'4','https://example.slack.com/archives/C1234',
+                    'https://mail.google.com/mail/u/0/#inbox'):
+            with self.subTest(url=url):
+                self.disposition(example(requests=[dict(REQUEST,url=url)]),False)
+        for url in (regional,'https://mail.google.com/mail/u/0/#inbox/12345abc',
+                    'https://example.slack.com/archives/C1234/p684356432'):
+            self.disposition(example(requests=[dict(REQUEST,url=url)]),True)
+
+    def test_explicit_refresh_uses_its_own_answer_and_timestamp(self):
+        old=(NOW-timedelta(hours=4)).isoformat()
+        state=example(as_of=old)
+        replacement='Run an export of the two warehouses separately.'
+        update={'task_briefs':{'items':{'prep':dict(checked_at=AT,recommendation=replacement)}}}
+        merged=state_import.merge(state,update)
+        check.project(merged,now=NOW)
+        current=merged['task_briefs']['items']['prep']
+        self.assertEqual(current.get('recommended_answer') or current.get('recommendation'),replacement)
+        self.assertEqual(current.get('as_of') or current.get('checked_at'),AT)
+        self.assertFalse(merged['morning_plan']['priorities'][0].get('advice_withheld'))
+        self.disposition(example(recommendation=replacement),False)
+
+    def test_an_old_replay_cannot_reconfirm_a_withheld_answer(self):
+        state=example()
+        state['task_briefs']['items']['prep']['advice_pending']=True
+        stale=dict(as_of=(NOW-timedelta(hours=1)).isoformat(),recommended_answer=ACTION)
+        for _ in range(2):
+            state=state_import.merge(state,{'task_briefs':{'items':{'prep':stale}}})
+            self.disposition(state,False)
+            self.assertEqual(state['task_briefs']['items']['prep']['as_of'],AT)
+
     def test_sparse_refresh_holds_old_advice_until_actually_rechecked(self):
         source=example(as_of=(NOW-timedelta(hours=5)).isoformat())
         packet=lambda **x:{'task_briefs':{'items':{'prep':x}}}
@@ -90,6 +137,8 @@ class Checks(unittest.TestCase):
         self.assertEqual(merged['task_briefs']['items']['prep']['recommended_answer'],ACTION)
         self.disposition(state_import.merge(merged,packet(as_of=AT,recommended_answer=ACTION)),True)
         self.disposition(state_import.merge(source,packet(display_order=2)),True)
+        disputed=example(contradicted=True)
+        self.disposition(state_import.merge(disputed,packet(contradicted=False)),False)
         stale=state_import.merge(merged,packet(as_of=(NOW-timedelta(minutes=30)).isoformat(),recommended_answer=ACTION))
         self.disposition(stale,False)
         legacy=example(as_of=None)
@@ -155,8 +204,44 @@ class Checks(unittest.TestCase):
         technical_win.capture(t.root,t.profile,case.packet,now=t.now)
         row,=private_review.view(t.root,'ic','work',now=t.now)['deals']
         self.assertEqual(row['technical']['accepted'],1)
-        self.assertFalse(row['precedent'] or row['next_step'])
+        self.assertFalse(row.get('precedent') or row['next_step'])
         self.assertEqual(row['se_work'],t.deal['se_work'])
+
+    def test_technical_decision_requires_matching_subject_and_criteria(self):
+        case=self.fixture(pilot.Signals)
+        t=case.t
+        case.mode('preview')
+        for change in (dict(deal_id='456'),dict(se_owner_id='99'),dict(portal_id='28'),
+                       dict(subject_email='someone@example.test')):
+            row=dict(case.row,criteria=[case.open,dict(case.done,**change)])
+            with self.subTest(change=change),self.assertRaises(ValueError):
+                technical_win.capture(t.root,t.profile,dict(case.packet,deals=[row]),now=t.now)
+        technical_win.capture(t.root,t.profile,case.packet,now=t.now)
+        self.assertTrue(case.get('pipeline')['pipeline'])
+        reassigned=dict(t.deals()[0],owner_email='replacement@example.test')
+        self.assertFalse(technical_win.summaries(t.root,t.profile,[reassigned],now=t.now))
+
+    def test_a_later_check_cannot_reverse_a_buyer_decision_at_the_same_time(self):
+        case=self.fixture(pilot.Signals)
+        t=case.t
+        case.mode('preview')
+        def capture():
+            technical_win.capture(t.root,t.profile,case.packet,now=t.now)
+            t.now+=timedelta(minutes=1)
+            case.row['checked_at']=t.now.isoformat()
+            return case.get('pipeline')['pipeline']
+        self.assertTrue(capture())
+        accepted=deepcopy(case.done)
+        case.row['criteria'][0]=dict(case.open,id=accepted['id'],requirement=accepted['requirement'])
+        self.assertFalse(capture())
+        case.row['criteria'][0]=accepted
+        self.assertFalse(capture())
+        accepted['at']=t.now.isoformat()
+        self.assertTrue(capture())
+        for denial in ("Buyer didn't approve the sync.",'The customer did not accept it.',
+                       'Buyer has yet to confirm the sync.'):
+            accepted.update(at=t.now.isoformat(),evidence=denial)
+            self.assertFalse(capture())
 
     def test_keep_a_known_blocker_without_a_made_up_next_step(self):
         case=self.fixture(pilot.Signals)

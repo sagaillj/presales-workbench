@@ -6,6 +6,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -117,6 +118,17 @@ class DailyRecapTests(unittest.TestCase):
         self.assertEqual(latest(folder)['cards'][0]['title'],card['title'])
         self.assertTrue(latest(folder)['partial'])
 
+    def test_direct_retry_only_for_current_review_with_unfinished_reads(self):
+        self.save_review('older',status='failed')
+        self.save_review('newer',status='failed',offset=1)
+        health=dict(state='partial',run='newer',actions=[],lanes=[dict(lane='slack',retryable=True,tickets=['r1'])])
+        with patch('review_audit.health',return_value=health):
+            newest,older=execution_history(self.store.folder,self.zone.key)
+            self.assertTrue(newest['can_retry_reads'])
+            self.assertNotIn('can_retry_reads',older)
+            health['lanes'][0]['retryable']=False
+            self.assertNotIn('can_retry_reads',execution_history(self.store.folder,self.zone.key)[0])
+
     def test_history_groups_repairs_and_keeps_failure_visible(self):
         card={'kind':'calls','title':'Logged two calls','detail':'Fictional readback',
               'actor':'workbench','verified':True,'receipt':self.proof(),'count':2,'label':'Calls logged'}
@@ -126,7 +138,8 @@ class DailyRecapTests(unittest.TestCase):
         runs=execution_history(self.store.folder,self.zone.key)
         self.assertEqual([run['run_id'] for run in runs],['failed','daily'])
         self.assertEqual(runs[0]['status'],'attention')
-        self.assertIn('including the reason and whether user action is required',runs[0]['repair_prompt'])
+        self.assertNotIn('repair_prompt',runs[0])
+        self.assertNotIn('can_retry_reads',runs[0])
         self.assertEqual(runs[1]['estimated_minutes'],20)
         self.assertEqual(runs[1]['cards'][0]['count'],2)
 

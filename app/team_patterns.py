@@ -1,5 +1,5 @@
 """Local manager-only pattern pilot. No source calls, employee scoring or outbound writes."""
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 import re
@@ -31,6 +31,28 @@ def require(ok):
 def batch(items, limit):
     require(isinstance(items,list) and len(items)<=limit and all(isinstance(x,dict) for x in items))
     return items
+
+
+def display_names(members):
+    """Use only current roster names. Never substitute IDs or addresses."""
+    names = {}
+    for key,member in members.items():
+        name = ' '.join(member['name'].split())
+        if '@' in name or not name or not name[0].isalpha():
+            continue
+        names[key] = name
+    firsts = Counter(name.split()[0].casefold() for name in names.values())
+    labels = {}
+    for key,name in names.items():
+        first,*rest = name.split()
+        if firsts[first.casefold()]==1:
+            labels[key] = first
+        elif rest:
+            labels[key] = f'{first} {rest[-1][0]}.'
+    initials = Counter(label.casefold() for label in labels.values())
+    full = Counter(name.casefold() for name in names.values())
+    return {key:label if initials[label.casefold()]==1 else names[key]
+            for key,label in labels.items() if full[names[key].casefold()]==1}
 
 
 def context(root, profile, now):
@@ -75,7 +97,7 @@ def context(root, profile, now):
     folder = root/'workspace/leadership/team-patterns'
     path = folder/(binding+'.json')
     require(path.resolve()==path and not (folder/'.capture.lock').is_symlink())
-    return dict(owner=email,portal=portal,members=members,zone=zone,path=path,binding=binding,owner_id=scope['owner'],
+    return dict(owner=email,portal=portal,members=members,labels=display_names(members),zone=zone,path=path,binding=binding,owner_id=scope['owner'],
                 workspace=access.get('workspace'),allowed=allowed,coaching=coaching,scorecard=scorecard)
 
 
@@ -406,7 +428,7 @@ def card(theme, deals, ctx, start, end, verified, checked, now):
     rows.sort(key=lambda r:r['position']!='counterexample')
     for row in rows:
         deal = deals[row['deal_id']]
-        day = instant(row['at']).astimezone(ctx['zone']).date()
+        observed = day = instant(row['at']).astimezone(ctx['zone']).date()
         close = instant(deal.get('closed_at'))
         # A later buyer decision can settle this exact issue, never unrelated objections.
         if valid['kind']=='friction' and row.get('criterion_id') and row['position']=='support':
@@ -428,7 +450,9 @@ def card(theme, deals, ctx, start, end, verified, checked, now):
         seen.add(row['native'])
         observations.add(words)
         source = {k:row[k] for k in ('at','source_url','observation','offset_seconds') if k in row}
-        source['deal_url'] = deal['source_url']
+        source.update(deal_url=deal['source_url'],se_name=ctx['labels'].get(row['member'],''),
+                      at_local=str(observed),buyer_verified=row['customer_barrier'],
+                      counterexample=row['position']=='counterexample',debrief=debrief)
         if row['position']=='counterexample':
             source['observation'] = 'Exception — '+source['observation']
             exceptions.append(source)
@@ -452,7 +476,7 @@ def card(theme, deals, ctx, start, end, verified, checked, now):
     if verified and barriers>=3:
         detail += f" Buyers identified this barrier on {barriers} closed-lost deals. Other factors may also apply."
     return dict(**result,count=len(evidence),member_count=len(members),detail=detail,
-                member_name=ctx['members'][person]['name'] if person else '',
+                member_name=ctx['labels'].get(person,''),exception_count=len(exceptions),debrief_count=debriefs,
                 evidence=evidence[:4]+exceptions[:1] if exceptions else evidence[:5],lost_with_issue=barriers if verified and barriers>=3 else None)
 
 

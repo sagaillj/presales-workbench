@@ -4,6 +4,10 @@ This is a private manager pilot. It reuses evidence already verified in approved
 
 For example, if five of ten closed deals were lost and buyers identified a Data Hub limitation on four of those deals, review the four sources. Consider testing a discovery question or an objection-handling exercise. The four are a subset of the five. A product mention alone cannot support the claim that the product caused a loss.
 
+In the manager’s local preview, a sentence like “Alex’s buyer asked for a sample sync” links “buyer” to the deal and “asked” to the evidence. If both point to the same record, there is one link. Hover or focus either link for the local observation date, source and call offset when available. Touch screens show these details directly. Exceptions and post-close debriefs stay labeled.
+
+The name identifies the verified SE owner, never the speaker by inference. The preview looks up first names from the current roster, disambiguates duplicates and falls back to a neutral deal reference when needed. Keep names out of observations and aggregate reports. No name field is needed in the capture packet.
+
 ## During an existing review
 
 Use the local pilot only when enabled. Work within the signed-in manager's current source grants and verified direct reports. Capture changes only, including changes to older records. Use the following command from the repository root.
@@ -127,4 +131,4 @@ The summary accepts `month`, `quarter`, `year`, their `previous-` variants or ex
 
 The cache stays under `workspace/leadership/team-patterns/` and is bound to the verified manager, portal, roster, source grants and time zone. Changes to access or scope can hide prior evidence. A review older than seven days is unavailable. No source, observation, action, free-text label, custom ID or personal detail belongs in an organization-wide export.
 
-Run `python3 scripts/test_team_patterns.py` for the offline synthetic checks.
+Run `python3 scripts/test_team_patterns.py` and `node scripts/test_team_pattern_ui.cjs` for the offline synthetic checks.

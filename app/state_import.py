@@ -179,21 +179,37 @@ def merge(old, new, path=''):
             result[field] = merge(before, value, f'{path}.{field}' if path else field)
             if path == 'task_briefs.items' and isinstance(before,dict):
                 # A sparse source refresh cannot re-date or re-endorse a prior answer by accident.
+                from recommendation_checks import DENIED, UNRELIABLE
                 advice = ('recommended_answer','recommendation')
                 supplied = any(isinstance(value.get(k),str) and value[k].strip() for k in advice)
                 changed = any(k in value and before.get(k)!=value[k] for k in
                               ('as_of','checked_at','requests','source_url','sources','deal_id','owner_email',
-                               'task_id','latest_reply_at','trigger','request_summary','source_modified_at','facts'))
+                               'task_id','latest_reply_at','trigger','request_summary','source_modified_at','facts',
+                               'coverage','status','portal_id','scope_changed_at','advice_gap_at',*UNRELIABLE,*DENIED))
                 # Identical replays (including older, undated records) are a no-op.
                 if value == before:
                     continue
                 from task_freshness import stamp
                 previous = stamp(before.get('as_of') or before.get('checked_at'))
                 current = stamp(value.get('as_of') or value.get('checked_at'))
+                if previous and current and current<previous:
+                    # An out-of-order replay must not roll back the clock. Otherwise
+                    # replaying it twice can confirm an answer we already withheld.
+                    result[field] = before
+                    continue
                 revised = any(k in value and value[k]!=before.get(k) for k in advice)
-                if supplied and current and (not previous or current>=previous):
+                if current:
+                    # Each pair is an alias. Do not let a previous, higher-priority
+                    # spelling win over an explicitly refreshed time or answer.
+                    for key in ('as_of','checked_at'):
+                        if key not in value:
+                            result[field].pop(key,None)
+                if supplied and current and not value.get('advice_pending'):
+                    for key in advice:
+                        if key not in value:
+                            result[field].pop(key,None)
                     result[field].pop('advice_pending',None)
-                elif before.get('advice_pending') or ((changed or revised) and any(before.get(k) for k in advice)):
+                elif before.get('advice_pending') or revised or (changed and any(before.get(k) for k in advice)):
                     result[field]['advice_pending'] = True
         return result
     return deepcopy(new)
