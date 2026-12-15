@@ -15,7 +15,12 @@ function fitDayTray(doc){
  }
  measure();
  root.addEventListener('resize',measure);
- if(root.ResizeObserver)new root.ResizeObserver(measure).observe(header);
+ if(root.ResizeObserver){
+  const observer=new root.ResizeObserver(measure);
+  observer.observe(header);
+  const reviewNotice=doc.getElementById('nightly-review-notice');
+  if(reviewNotice)observer.observe(reviewNotice);
+ }
 }
 function install({document:doc,select}){
  const byId=id=>doc.getElementById(id),primary=doc.querySelector('.work-navigation .tabs');

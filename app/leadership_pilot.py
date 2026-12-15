@@ -109,15 +109,22 @@ def rows(value):
     return [x for x in value if isinstance(x, dict)] if isinstance(value, list) else []
 
 
-def directory_profile(row):
+def directory_profile(row, directory=None):
     profile = {}
     slack_id = label(row.get('slack_id'))
     if SLACK_ID.fullmatch(slack_id):
         profile['profile_url'] = 'https://app.slack.com/team/' + slack_id
-        avatar = label(row.get('avatar_url'))
-        if (re.fullmatch(r'https://ca\.slack-edge\.com/[A-Z0-9]+-' + slack_id + r'-[0-9a-f]+-(72|192)', avatar)
-                or re.fullmatch(r'https://avatars\.slack-edge\.com/\d{4}-\d\d-\d\d/[\w.-]+', avatar)):
-            profile['avatar_url'] = avatar
+        address = label(row.get('work_email')).casefold()
+        person = manager_continuity.obj((directory or {}).get(address))
+        saved_photo = (person.get('avatar_url') if address and person.get('email') == address
+                       and person.get('slack_id') == slack_id and stamp(person.get('verified_at')) else None)
+        for candidate in (row.get('avatar_url'), row.get('image_192'), row.get('image_512'),
+                          row.get('image_original'), saved_photo):
+            avatar = label(candidate, 350)
+            if (re.fullmatch(r'https://ca\.slack-edge\.com/[A-Z0-9]+-' + slack_id + r'-[0-9a-f]+-(72|192|512)', avatar)
+                    or re.fullmatch(r'https://avatars\.slack-edge\.com/\d{4}-\d\d-\d\d/[\w.-]+', avatar)):
+                profile['avatar_url'] = avatar
+                break
     zone = label(row.get('timezone'), 80)
     if zone:
         try:
@@ -168,6 +175,8 @@ class Leadership:
         members = []
         seen = set()
         workspace = label(roster.get('slack_workspace_id'))
+        directory_root = self.preview_roster.parent if self.preview_roster else self.root/'workspace/personal'
+        directory = manager_continuity.obj(read_object(directory_root/'workbench-usage-directory.json').get('people'))
         for row in rows(roster.get('members')):
             member = row.get('id')
             if (not isinstance(member, str) or not RECORD_ID.fullmatch(member)
@@ -175,7 +184,7 @@ class Leadership:
                     or row.get('relationship') != 'direct_report' or not label(row.get('name'))):
                 continue
             seen.add(member)
-            profile = directory_profile(row)
+            profile = directory_profile(row, directory)
             work_email = label(row.get('work_email')).casefold()
             slack_id = label(row.get('slack_id'))
             if SLACK_WORKSPACE.fullmatch(workspace) and SLACK_ID.fullmatch(slack_id):

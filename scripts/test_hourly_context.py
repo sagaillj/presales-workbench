@@ -128,7 +128,9 @@ class HourlyProbe(unittest.TestCase):
         result = self.review()
         self.client.tool.assert_called_once_with(
             "fixture-thread", "slack.slack_read_user_profile", {"response_format": "detailed"})
-        self.assertEqual(self.client.call.call_count, 2)
+        requests = [call.args[1]["arguments"] for call in self.client.call.call_args_list]
+        self.assertEqual([args["channel_types"] for args in requests],
+                         ["im", "mpim", "public_channel,private_channel"])
         self.assertIn(SLACK_ID, self.client.call.call_args.args[1]["arguments"]["filters"])
         self.assertEqual(result["sources"], {"gmail": "disabled", "slack": "no_new_matches"})
         self.assertEqual(result["state"], "probe_complete")

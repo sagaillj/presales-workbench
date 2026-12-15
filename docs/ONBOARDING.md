@@ -245,8 +245,8 @@ email and keeps the edition receipt in this private install. A clear people-mana
 title selects Manager Edition. A verified IC title selects IC Edition. An
 ambiguous title leaves the edition pending. Verify the manager's actual current
 direct reports separately using the approved directory or org chart before using
-their data. Prepare the roster with [Leadership](MANAGER-REVIEW.md) and confirm
-the manager screen opens from the normal personal URL. The Personal view remains
+their data. Follow the [manager roster, headshot and Hex checks](MANAGER-REVIEW.md)
+and confirm the manager screen opens from the normal personal URL. The Personal view remains
 available for managers. Edition selection grants no additional source access.
 
 Across the approved windows, reconcile latest exact answers, sent replies,

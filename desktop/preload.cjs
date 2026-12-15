@@ -229,7 +229,9 @@ function mountSidebarControls() {
   trays.append(view.sheet);
   if (daySidebar) trays.append(daySidebar);
   if (managerSchedule) trays.append(managerSchedule);
-  header.after(trays);
+  const reviewNotice = document.getElementById('nightly-review-notice');
+  const trayAnchor = reviewNotice && reviewNotice.parentElement === header.parentElement ? reviewNotice : header;
+  trayAnchor.after(trays);
   const fitLeft = () => document.body.style.setProperty('--wb-workbench-left', header.getBoundingClientRect().left + 'px');
   fitLeft();
   new ResizeObserver(fitLeft).observe(header);

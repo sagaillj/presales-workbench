@@ -13,6 +13,22 @@ and [deal evidence](DEAL-DOSSIERS.md) for coverage. Treat direct-report evidence
 as separate from the manager's own contributions. Never ingest another
 person's private 1:1 brief, QCI ledger or self-review draft.
 
+## Verify team headshots and metrics
+
+Use the approved directory or org chart to identify each current direct report.
+Record the report's exact work email and Slack user ID when verified. Read the
+photo from that same Slack profile. Store its direct Slack CDN URL in that
+report's local roster row as `avatar_url`. Reuse a previously verified matching
+email and Slack ID from the private directory. When the connector does not
+return a photo, an approved existing signed-in Slack profile is the fallback.
+A missing or unreachable photo uses initials. Leave that source gap visible.
+Never interpolate a photo URL or copy a photo from a name-only match.
+
+Reopen the manager's normal Workbench URL and check Manager Edition, the actual
+direct reports and their displayed pictures. Confirm the manager's current Hex
+scorecard and capacity in Metrics. Keep any unmatched or inaccessible Hex rows
+visible as gaps and preserve the last verified date for retained figures.
+
 ## Parallel team intake
 
 Run this in the manager's own verified Workbench during the existing evening review.

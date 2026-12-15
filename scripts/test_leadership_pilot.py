@@ -113,6 +113,24 @@ class LeadershipTest(unittest.TestCase):
         self.assertEqual(preview.coaching('one'), [])
         self.assertIsNone(preview.coaching('peer'))
 
+    def test_roster_uses_exact_directory_headshot_and_native_sizes(self):
+        self.roster()
+        path = self.root/'workspace/leadership/roster.json'
+        roster = json.loads(path.read_text())
+        roster['members'][0].update(slack_id='U0123456789', work_email='one@example.test')
+        roster['members'][1].update(slack_id='U9876543210', work_email='two@example.test')
+        avatar = 'https://ca.slack-edge.com/E0123456789-U0123456789-ab123-512'
+        people = {email: {'email':email,'slack_id':'U0123456789','avatar_url':avatar,'verified_at':self.now}
+                  for email in ('one@example.test','two@example.test')}
+        self.save('personal/workbench-usage-directory.json', {'people':people})
+        self.save('leadership/roster.json', roster)
+        first, second = self.pilot.scope()['members']
+        self.assertEqual(first['avatar_url'], avatar)
+        self.assertNotIn('avatar_url', second)
+        roster['members'][1]['image_192'] = avatar.replace('U0123456789', 'U9876543210')
+        self.save('leadership/roster.json', roster)
+        self.assertEqual(self.pilot.scope()['members'][1]['avatar_url'], roster['members'][1]['image_192'])
+
     def test_avatar_and_capacity_are_bound_to_the_verified_report(self):
         self.roster()
         roster_path = self.root/'workspace/leadership/roster.json'

@@ -66,15 +66,18 @@ test('desktop IC and manager share a tray anchor and reveal chat without scrolli
   const element=()=>({value:'',children:[],append(...nodes){this.children.push(...nodes)},classList:{add(){}},
    dataset:{},style:{setProperty(){}},setAttribute(){},addEventListener(){},toggleAttribute(){}});
   const utility=element(),day=element(),header={after(row){this.row=row},getBoundingClientRect:()=>({left:90})};
+  const notice={after(row){this.row=row},parentElement:header.parentElement={}};
   const nodes={'sidebar-toggle':{closest:()=>utility},[role==='ic'?'day-sidebar':'manager-schedule']:day};
+  if(role==='ic')nodes['nightly-review-notice']=notice;
   const document={body:element(),createElement:element,getElementById:id=>nodes[id],
    querySelector:selector=>selector==='.compact-header'?header:role==='ic'?element():null};
   const Observer=class{observe(){}};
   const context=vm.createContext({document,window:element(),require:()=>({}),MutationObserver:Observer,
    ResizeObserver:Observer,matchMedia:()=>({matches:false,addEventListener(){}}),getComputedStyle:node=>node.style});
   vm.runInContext(preload+'\nmountSidebarControls()',context);
-  const [sheet,schedule]=header.row.children;
-  assert.equal(header.row.className,'wb-desktop-trays');
+  const anchor=role==='ic'?notice:header;
+  const [sheet,schedule]=anchor.row.children;
+  assert.equal(anchor.row.className,'wb-desktop-trays');
   assert.equal(schedule,day);
   assert.equal(sheet.id,'workbench-ask-sidebar');
   const reveals=[];
