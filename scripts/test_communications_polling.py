@@ -163,6 +163,23 @@ class LocalPolling(unittest.TestCase):
         self.assertEqual(row['sources'],{'slack':'no_new_matches','gmail':'unavailable'})
         self.assertTrue(all(k.startswith('slack.') for k,_ in self.client.calls))
 
+    def test_new_dm_lanes_restart_from_legacy_staged_boundary_without_its_cursor(self):
+        journal = Journal(self.folder, OWNER, 'ic', 'fixture')
+        journal.bind('slack', 'U01OWNER')
+        journal.put('slack', 'direct_and_group_dms', 100, 200, 100, 'legacy', 'bounded', [])
+        received = []
+
+        def fetch(tool, args):
+            received.append((args['channel_types'], args['after'], args.get('cursor')))
+            if args['channel_types'] == 'mpim' and args.get('cursor') is None:
+                return {'results': '# Search\n\nNo results found.\n', 'pagination_info': 'Next cursor `group`'}
+            return {'results': '# Search\n\nNo results found.\n', 'pagination_info': 'End of results'}
+
+        _, coverage = journal.slack(fetch, 'U01OWNER', 180, 250, ())
+        self.assertEqual(coverage['direct_dms'], 'checked')
+        self.assertEqual(coverage['group_dms'], 'checked')
+        self.assertEqual(received[:3], [('im', '99', None), ('mpim', '99', None), ('mpim', '99', 'group')])
+
     def test_rotation_continues_after_empty_windows(self):
         save(self.inventory,{'owner_email':OWNER,'verified':True,'items':{str(i):
             {'channel_id':f'C{i:03}','status':'channel_verified'} for i in range(17)}})

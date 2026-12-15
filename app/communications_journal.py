@@ -161,7 +161,19 @@ class Journal:
         import slack_fast
         from slack_daily_scan import formatted_end
         self.mapped = set(channels)
-        lanes = [('direct_and_group_dms', {'channel_types': 'im,mpim'}, ()),
+        direct_lanes = ('direct_dms', 'group_dms')
+        dm_start = start
+        if not self.preview:
+            # A combined-query cursor cannot resume an individual DM lane.
+            # Start new lanes at the last fully staged combined boundary;
+            # the exact-ID journal deduplicates already captured pages.
+            with closing(connect(self.folder)) as db:
+                previous = db.execute('SELECT staged FROM windows WHERE scope=? AND lane=?',
+                                      (self.scopes['slack'], 'direct_and_group_dms')).fetchone()
+            if previous and previous['staged'] <= end:
+                dm_start = previous['staged']
+        lanes = [('direct_dms', {'channel_types': 'im'}, ()),
+                 ('group_dms', {'channel_types': 'mpim'}, ()),
                  ('verified_user_tag', {'channel_types': 'public_channel,private_channel',
                                         'filters': f'to:<@{owner}>'}, ())]
         # Stable sets keep a continuation bound to its exact channel query.
@@ -196,14 +208,16 @@ class Journal:
                 if data.get('owner_id', owner) != owner:
                     raise ValueError('Wrong account')
                 rows, valid = slack_fast.parse_results(data['results'],
-                    datetime.fromtimestamp(left, timezone.utc), datetime.fromtimestamp(right, timezone.utc))
+                    datetime.fromtimestamp(left, timezone.utc), datetime.fromtimestamp(right, timezone.utc),
+                    owner=owner)
                 if (not valid or any(allowed and item['channel'] not in allowed for item in rows.values())
-                        or lane == 'direct_and_group_dms' and any(
-                            not (item['direct'] or item['group_dm']) for item in rows.values())):
+                        or lane == 'direct_dms' and any(not item['direct'] for item in rows.values())
+                        or lane == 'group_dms' and any(not item['group_dm'] for item in rows.values())):
                     raise ValueError('Unverified Slack page')
                 terminal, token = formatted_end(data, 'End of results')
                 return [{**item, 'mapped_only': bool(allowed)} for item in rows.values()], token, terminal
-            rows, coverage[lane] = self.page('slack', lane, start, end, fetch, pages=3)
+            rows, coverage[lane] = self.page('slack', lane, dm_start if lane in direct_lanes else start,
+                                             end, fetch, pages=3)
             found.extend(rows)
         if len(groups) > 1:
             coverage['additional_mapped_channels'] = 'rotating'

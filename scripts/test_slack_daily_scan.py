@@ -151,5 +151,81 @@ class SlackDailyScanTest(unittest.TestCase):
                          'deal_channel_histories'][0]['state'], 'unverified')
 
 
+class SlackGroupPaginationTests(unittest.TestCase):
+    def discover(self, fetch):
+        from datetime import datetime, timezone
+        import slack_fast
+
+        class Client:
+            def call(self, method, params, **kwargs):
+                return {'structuredContent': fetch(params['arguments'])}
+
+        start = datetime.fromtimestamp(1797000000, timezone.utc)
+        end = datetime.fromtimestamp(1797000010, timezone.utc)
+        return slack_fast.discover(Client(), 'fixture', 'U01OWNER', start, end)
+
+    @staticmethod
+    def page(*seconds, cursor=None, terminal=True, body='Could you review this?'):
+        headings = ''.join(
+            f'\n### Result {i} of {len(seconds)}\nChannel: Group DM (ID: C01GROUP)\n'
+            f'Participants: Alex Owner (ID: U01OWNER), Jamie Teammate (ID: U02TEAMMATE)\n'
+            f'From: Jamie Teammate (ID: U02TEAMMATE)\nMessage_ts: 17970000{second:02d}.000000\n'
+            f'Permalink: [link](https://testing.slack.com/archives/C01GROUP/p17970000{second:02d}000000)\n'
+            f'Text: \n{("> " + body) if body else ""}\n'
+            for i, second in enumerate(seconds, 1)
+        )
+        return {'results': '# Search\n' + (headings or '\nNo results found.\n'),
+                'pagination_info': (f'Next page cursor `{cursor}`' if cursor
+                                    else 'End of results' if terminal else 'Limited results')}
+
+    def test_group_follows_cursor_without_sharing_direct_message_page_budget(self):
+        seen = []
+
+        def fetch(args):
+            seen.append((args['channel_types'], args.get('cursor')))
+            if args['channel_types'] != 'mpim':
+                return self.page()
+            return self.page(4) if args.get('cursor') else self.page(7, cursor='page2')
+
+        rows, coverage = self.discover(fetch)
+        self.assertEqual(coverage['direct_and_group_dms'], 'checked')
+        self.assertEqual({row['key'] for row in rows}, {'C01GROUP:1797000004.000000', 'C01GROUP:1797000007.000000'})
+        self.assertIn(('mpim', 'page2'), seen)
+        self.assertNotIn(('im', 'page2'), seen)
+        self.assertEqual({row['owner_first'] for row in rows}, {'Alex'})
+
+    def test_nonterminal_group_window_splits_and_keeps_boundary_once(self):
+        def fetch(args):
+            if args['channel_types'] != 'mpim':
+                return self.page()
+            left, right = int(args['after']), int(args['before'])
+            if right-left > 5:
+                return self.page(5, terminal=False)
+            return self.page(0, 5) if left == 1797000000 else self.page(5, 9)
+
+        rows, coverage = self.discover(fetch)
+        self.assertEqual(coverage['direct_and_group_dms'], 'checked')
+        self.assertEqual(sorted(row['key'] for row in rows), [f'C01GROUP:17970000{i:02d}.000000' for i in (0, 5, 9)])
+
+    def test_unrecoverable_group_cap_is_partial_and_bounded(self):
+        calls = []
+
+        def fetch(args):
+            if args['channel_types'] != 'mpim':
+                return self.page()
+            calls.append(args)
+            return self.page(5, cursor='same')
+
+        rows, coverage = self.discover(fetch)
+        self.assertEqual(coverage['direct_and_group_dms'], 'bounded')
+        self.assertEqual(len(rows), 1)
+        self.assertLessEqual(len(calls), 16)
+
+    def test_textless_provider_message_does_not_break_page_or_become_candidate(self):
+        rows, coverage = self.discover(lambda args: self.page(5, body='') if args['channel_types']=='mpim' else self.page())
+        self.assertEqual(rows, [])
+        self.assertEqual(coverage['direct_and_group_dms'], 'checked')
+
+
 if __name__ == '__main__':
     unittest.main()

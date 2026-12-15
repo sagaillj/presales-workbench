@@ -1,10 +1,12 @@
 """Bounded Slack discovery, read-only Luna screening, and Sol comparison."""
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
+from math import ceil
 import json
 from pathlib import Path
 import re
 from threading import Event, Thread
+from time import monotonic
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
@@ -23,6 +25,11 @@ LINK = re.compile(r'^Permalink: \[link\]\((https://[^\s)]+)\)\s*$', re.M)
 CURSOR = re.compile(r'cursor `([A-Za-z0-9+/=_-]+)`')
 REQUEST = re.compile(r'(?i)^(?:(?:hi|hey)\b[^.!?\n]{0,35}[,:]\s*)?(?:please\s+|(?:can|could|would) you\s+)(?:check|confirm|review|verify|validate|share|send|look|help|update|prepare|schedule|book|investigate|find|follow up)\b')
 VALIDATION_HELP = re.compile(r'(?i)^(?:we|i) (?:(?:may|might) )?need (?:your )?help (?:reviewing|checking|validating|verifying)\b')
+GROUP_ACTION = re.compile(
+    r'(?i)^(?:(?:can|could|would) you\s+(?:please\s+)?|(?:please|need you to)\s+)'
+    r'(?:join|run point|take point|schedule|review|check|validate|add)\b'
+)
+GROUP_CONTEXT = re.compile(r'(?i)^any (?:chance|chnace) you can (?:add to|help with|review|check) (?:my |the |these |those )?(?:answers|draft|responses)\b')
 MODEL_OPTIONS = ('--disable', 'shell_tool', '--disable', 'computer_use', '--disable', 'plugins',
                  '--disable', 'remote_plugin', '-c', 'web_search="disabled"', '-c',
                  'agents.enabled=false', '-c', 'mcp_servers.codex_apps={command="/usr/bin/false",enabled=false}',
@@ -44,7 +51,7 @@ def profile_id(client, thread, email):
     return ident[1] if ident else None
 
 
-def parse_results(content, start, end):
+def parse_results(content, start, end, *, owner=None):
     """Preserve source identity and mark malformed/clipped pages as partial."""
     headings = list(HEADER.finditer(content))
     rows = {}
@@ -61,20 +68,21 @@ def parse_results(content, start, end):
                 url.username or url.path != f'/archives/{channel[1]}/p{stamp[1].replace(".", "")}'):
             continue
         excerpt = '\n'.join(line.lstrip()[1:].lstrip() for line in quoted.splitlines() if line.lstrip().startswith('>')).strip()
-        if not excerpt:
-            continue
         parsed += 1
-        if not start <= when < end:
+        if not start <= when < end or not excerpt:
             continue
         ident = f'{channel[1]}:{stamp[1]}'
         version = sha256(body.strip().encode()).hexdigest()
         if ident in rows and rows[ident]['version'] != version:
             return {}, False
         # DM channel IDs are more reliable than a display title.
-        direct = channel[1].startswith('D') or bool(re.search(r'^Channel:\s*(?:Direct Message|DM with)\b', fields, re.M | re.I))
+        direct = channel[1].startswith('D') or bool(re.search(r'^Channel:\s*(?:Direct Message|DM(?: with)?)\b', fields, re.M | re.I))
+        participants = re.search(r'^Participants:\s*(.+)$', fields, re.M)
+        owned = re.search(rf'(?:^|,\s*)([^\s,]+)[^,]* \(ID: {re.escape(owner)}\)', participants[1]) if owner and participants else None
         rows[ident] = {'key': ident, 'channel': channel[1], 'author_id': author[2],
                        'at': when.isoformat(), 'source_url': link[1], 'text': excerpt[:650],
                        'direct': direct, 'group_dm': bool(re.search(r'^Channel:\s*Group DM\b', fields, re.M | re.I)),
+                       'owner_first': owned[1] if owned else None,
                        'clipped': len(excerpt) > 650 or excerpt.endswith(('…', '...')),
                        'version': version}
     empty = '\nNo results found.\n' in content
@@ -83,49 +91,85 @@ def parse_results(content, start, end):
 
 def discover(client, thread, owner, start, end, *, deal_channels=(), pages=1):
     from hourly_review import payload
-    windows = [('direct_and_group_dms', {'channel_types': 'im,mpim'}),
-               ('verified_user_tag', {'channel_types': 'public_channel,private_channel',
-                                      'filters': f'to:<@{owner}>'})]
+    from slack_daily_scan import formatted_end
+
+    def scan(filters, limit, *, in_scope, split=False):
+        # Follow cursors first. A capped or looping group search is retried in
+        # smaller windows. Bound the work even if Slack cannot exhaust them.
+        remaining = max(16, limit) if split else limit
+        deadline = monotonic() + 45
+
+        def window(left, right):
+            nonlocal remaining
+            rows, cursors = {}, set()
+            cursor, malformed = None, False
+            for _ in range(min(remaining, limit)):
+                time_left = deadline - monotonic()
+                if time_left < 1:
+                    return rows, 'bounded'
+                remaining -= 1
+                args = {'after': str(int(left.timestamp())), 'before': str(ceil(right.timestamp())),
+                        'limit': 14, 'response_format': 'detailed', 'include_context': False, 'include_bots': True,
+                        'sort': 'timestamp', 'sort_dir': 'desc', 'content_types': 'messages', **filters}
+                if cursor:
+                    args['cursor'] = cursor
+                try:
+                    data = payload(client.call('mcpServer/tool/call', {'threadId': thread, 'server': 'codex_apps',
+                                   'tool': 'slack.slack_search_public_and_private', 'arguments': args},
+                                   timeout=min(12, time_left)))
+                except (OSError, RuntimeError, TimeoutError, ValueError):
+                    return rows, 'unavailable'
+                if not isinstance(data.get('results'), str):
+                    return rows, 'unavailable'
+                found, valid = parse_results(data['results'], left, right, owner=owner)
+                if data.get('owner_id', owner) != owner or any(not in_scope(row) for row in found.values()):
+                    return rows, 'wrong_scope'
+                if any(key in rows and rows[key]['version'] != row['version'] for key, row in found.items()):
+                    return rows, 'conflict'
+                rows.update(found)
+                malformed |= not valid
+                try:
+                    complete, next_cursor = formatted_end(data, 'End of results')
+                except ValueError:
+                    return rows, 'conflict'
+                if complete:
+                    return rows, 'partial_parse' if malformed else 'checked'
+                if not next_cursor or next_cursor in cursors:
+                    break
+                cursor = next_cursor
+                cursors.add(cursor)
+            first, last = int(left.timestamp()), int(right.timestamp())
+            if not split or remaining < 2 or last - first < 2:
+                return rows, 'bounded'
+            middle = datetime.fromtimestamp((first + last) // 2, timezone.utc)
+            earlier, early_state = window(left, middle)
+            later, late_state = window(middle, right)
+            recovered = {**earlier, **later}
+            if early_state == late_state == 'checked':
+                consistent = all(key in recovered and recovered[key]['version'] == row['version']
+                                 for key, row in rows.items())
+                return (recovered, 'checked') if consistent else ({**rows, **recovered}, 'conflict')
+            return {**rows, **recovered}, early_state if early_state != 'checked' else late_state
+
+        return window(start, end)
+
+    direct, direct_state = scan({'channel_types': 'im'}, max(pages, 3),
+                                in_scope=lambda row: row['direct'], split=True)
+    group, group_state = scan({'channel_types': 'mpim'}, max(pages, 3),
+                              in_scope=lambda row: row['group_dm'], split=True)
+    rows = {**direct, **group}
+    coverage = {'direct_dms': direct_state, 'group_dms': group_state,
+                'direct_and_group_dms': direct_state if direct_state != 'checked' else group_state}
+    tagged, coverage['verified_user_tag'] = scan(
+        {'channel_types': 'public_channel,private_channel', 'filters': f'to:<@{owner}>'}, pages,
+        in_scope=lambda row: not (row['direct'] or row['group_dm']))
+    rows.update(tagged)
     if deal_channels:
-        windows.append(('mapped_deal_channels', {'filters': ' '.join(f'in:<#{item}>' for item in deal_channels)}))
-    rows, coverage = {}, {}
-    for label, filters in windows:
-        cursor, state, malformed = None, 'bounded', False
-        for _ in range(pages):
-            args = {'after': str(int(start.timestamp())), 'before': str(int(end.timestamp())),
-                    'limit': 14, 'response_format': 'detailed', 'include_context': False,
-                    'sort': 'timestamp', 'sort_dir': 'desc', 'content_types': 'messages', **filters}
-            if cursor:
-                args['cursor'] = cursor
-            try:
-                data = payload(client.call('mcpServer/tool/call', {'threadId': thread, 'server': 'codex_apps',
-                               'tool': 'slack.slack_search_public_and_private', 'arguments': args}, timeout=12))
-            except (OSError, RuntimeError, TimeoutError, ValueError):
-                data = {}
-            if not isinstance(data.get('results'), str):
-                state = 'unavailable'
-                break
-            found, valid = parse_results(data['results'], start, end)
-            if (data.get('owner_id',owner)!=owner or
-                    label=='mapped_deal_channels' and any(r['channel'] not in deal_channels for r in found.values()) or
-                    label=='direct_and_group_dms' and any(not (r['direct'] or r['group_dm']) for r in found.values())):
-                state = 'wrong_scope'
-                break
-            rows.update(found)
-            malformed = malformed or not valid
-            pagination = data.get('pagination_info') or ''
-            if pagination.startswith('End of results') and CURSOR.search(pagination):
-                state = 'conflict'
-                break
-            if pagination.startswith('End of results'):
-                state = 'checked'
-                break
-            next_cursor = CURSOR.search(pagination)
-            if not next_cursor or next_cursor[1] == cursor:
-                break
-            cursor = next_cursor[1]
-        coverage[label] = ('partial_parse' if state == 'checked' and malformed else state)
-    return list(rows.values()), coverage
+        mapped, coverage['mapped_deal_channels'] = scan(
+            {'filters': ' '.join(f'in:<#{item}>' for item in deal_channels)}, pages,
+            in_scope=lambda row: row['channel'] in deal_channels)
+        rows.update(mapped)
+    return sorted(rows.values(), key=lambda row: row['at'], reverse=True), coverage
 
 
 def eligible_preview(row, route, owner):
@@ -135,8 +179,19 @@ def eligible_preview(row, route, owner):
         return route == 'candidate' and bool(REQUEST.match(row['text']))
     if not row.get('group_dm') or route not in {'review', 'candidate'}:
         return False
-    addressed = re.match(rf'^<@{re.escape(owner)}(?:\|[^>\n]+)?>[,:]?\s+(.+)', row['text'], re.S)
-    return bool(addressed and (REQUEST.match(addressed[1]) or VALIDATION_HELP.match(addressed[1])))
+    text = re.sub(r'(?i)^hey\s+(?:team[,!:]\s*)?', '', row['text']).strip()
+    mentioned = [match[1] for match in re.finditer(r'<@([UW][A-Z0-9]+)(?:\|[^>\n]+)?>', text)]
+    first = row.get('owner_first')
+    # Accept a leading run of mentions or an exact first-name address verified
+    # by provider participant metadata. A mention elsewhere is not ownership.
+    mentions = re.match(r'^((?:<@[UW][A-Z0-9]+(?:\|[^>\n]+)?>[,:]?\s*)+)(.+)', text, re.S)
+    named = re.match(rf'^{re.escape(first)}[,:]\s+(.+)', text, re.I|re.S) if first else None
+    if mentions:
+        leaders = re.findall(r'<@([UW][A-Z0-9]+)', mentions[1])
+        return owner in leaders and bool(REQUEST.match(mentions[2]) or VALIDATION_HELP.match(mentions[2]) or GROUP_ACTION.match(mentions[2]))
+    if named:
+        return bool(REQUEST.match(named[1]) or GROUP_ACTION.match(named[1]))
+    return not mentioned and bool(GROUP_CONTEXT.match(text))
 
 
 def mapped_channels(folder, path=None):
@@ -342,7 +397,8 @@ class SlackFast:
             routes = {}
             observed_now = self.clock().isoformat()
             if changed:
-                batch = changed[:12]
+                batch = sorted(changed, key=lambda row: eligible_preview(row, 'candidate', owner),
+                               reverse=True)[:12]
                 receipt['model_started'] = True
                 routes, tokens, cost = self.classify(self.root, owner, batch, self.client)
                 receipt.update(tokens=tokens, reported_cost_usd=cost, screened=len(routes))

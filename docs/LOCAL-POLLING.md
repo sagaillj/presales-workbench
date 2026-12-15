@@ -50,6 +50,13 @@ answer or missing ID needs reconciliation. Keep gaps open.
 
 ## Slack
 
+Direct and group DMs have independent page budgets. The five-minute check
+follows group-DM continuations and splits a capped time window when needed.
+Exact conversation and message IDs deduplicate overlapping window results.
+A remaining gap stays partial. On upgrade, hourly polling resumes each DM lane
+from the last fully staged combined boundary with a fresh query cursor. Keep
+Slack reads on the connector so polling leaves unread markers alone.
+
 Keep `workspace/personal/slack-channel-inventory.json` private. Use a verified
 current map with `owner_email`, `verified: true`, optional matching `owner_id`,
 `workspace_id` and `edition`, plus an `items` object keyed by stable record ID.

@@ -266,8 +266,8 @@
       "bytes": 4048
     },
     "app/communications_journal.py": {
-      "sha256": "335ec2085c0ec238f6210a46653f42a9c6781ab2323bfd7efe3c945c4f140455",
-      "bytes": 19334
+      "sha256": "f8d3bd1a3383dd6287071bffd7d5284633164b4c889c89f7d4d11216e4e2b876",
+      "bytes": 20211
     },
     "app/compact-work.css": {
       "sha256": "23b6bf6db543dcaec2c69093e822c7758018d68d138c4adbbdd75dc2d4f32588",
@@ -778,8 +778,8 @@
       "bytes": 3749
     },
     "app/slack_fast.py": {
-      "sha256": "bb55245a3541202ffa2b92877768092d513e5baf63ba0c31da9b4937284d1f17",
-      "bytes": 19665
+      "sha256": "f16da1b83dab0846d7517a1f3cf29052330227a1e0e3f0fa3a3377185b1efdf1",
+      "bytes": 23223
     },
     "app/slack_read_plan.py": {
       "sha256": "567afe734be3c872a023ce33ef0b7c2580d9cef19b5a0c3e19f3cf1f0b57563a",
@@ -1106,8 +1106,8 @@
       "bytes": 7786
     },
     "docs/LOCAL-POLLING.md": {
-      "sha256": "5b9bad6efd5313bbd80cea3cca2f990690b9e769ec107ff9cf052448c5676417",
-      "bytes": 6767
+      "sha256": "f17aa4e2f4d21d286390494b4968e155ad0ae8e2b60259c74ac26f47f8e35a0e",
+      "bytes": 7218
     },
     "docs/MANAGER-REVIEW.md": {
       "sha256": "873e04d80afffd7155a984bb38fbebb4e16b5b5d7c9c18a142fecf1c1f5ab5b8",
@@ -1374,8 +1374,8 @@
       "bytes": 1670
     },
     "scripts/test_communications_polling.py": {
-      "sha256": "a7e0ba62f6e3bd30c4b037198006a7903ffda19b2532796a21e58add7d9ebc5c",
-      "bytes": 15316
+      "sha256": "873f33ab00899fbe057c730391441a0449b0c6fd9bdf6614a5df71a02e1fe51b",
+      "bytes": 16336
     },
     "scripts/test_completion.cjs": {
       "sha256": "de963e8bfc109c4b0fbf119b491ab0368ff05063424601295b69e958bef8dea4",
@@ -1698,8 +1698,8 @@
       "bytes": 9138
     },
     "scripts/test_slack_daily_scan.py": {
-      "sha256": "dbdfc9eb8efa9b5abb07565d0b728ad9378be5ca59c7e1776627b47f6a0a7e94",
-      "bytes": 7360
+      "sha256": "2dc02fdba0f5b4230d75090201f63cd32707533f9ddaa811c3de69e97fede3df",
+      "bytes": 10971
     },
     "scripts/test_slack_read_plan.py": {
       "sha256": "08aad5b2351761196942e6e21eea17193fa90999a6a99507f179b5b49d4cc52c",
