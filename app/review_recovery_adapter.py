@@ -82,6 +82,8 @@ def _outcomes(receipt):
 
 
 def _category(outcome):
+    if outcome.get('error_code') == 'channel_not_found':
+        return 'source_visibility_limit'
     explicit = outcome.get('recovery_category')
     if isinstance(explicit, str) and explicit in CATEGORIES:
         return explicit

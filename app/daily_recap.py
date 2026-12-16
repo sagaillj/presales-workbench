@@ -369,12 +369,24 @@ def report_for(day, review, status, finished, cards, *, portable=False, new_task
         if isinstance(item,dict) and item.get('requires_user') is True:
             note=clean_text(item.get('action') or item.get('reason'),260)
             if note:manual.append(note)
-    attention=[row for row in logs if not row['label'].startswith('Repair · ') and row['state'] in STOPPED | {'partial','incomplete','needs_attention'}]
-    if not complete and not attention:
+    scope_limits = set()
+    for key, stage in (phases.items() if isinstance(phases,dict) else ()):
+        if isinstance(stage,dict) and (stage.get('error_code') == 'channel_not_found'
+                or stage.get('recovery_category') == 'source_visibility_limit'):
+            scope_limits.add(LABELS.get(key,clean_text(key,80).replace('_',' ').capitalize()))
+    required_work_pending = any(
+        isinstance(stage,dict) and stage.get('required_work_unfinished') is True
+        and stage.get('evidence') and stage.get('state') in STOPPED | {'partial','incomplete','needs_attention'}
+        and LABELS.get(key,clean_text(key,80).replace('_',' ').capitalize()) not in scope_limits
+        for key, stage in (phases.items() if isinstance(phases,dict) else ()))
+    attention=[row for row in logs if not row['label'].startswith('Repair · ') and row['label'] not in scope_limits
+               and row['state'] in STOPPED | {'partial','incomplete','needs_attention'}]
+    if not complete and not attention and (status in STOPPED or not scope_limits):
         attention=[{'label':'Daily review','state':status,'detail':clean_text(review.get('error') or review.get('completion_note'),380) or 'Check the saved terminal review for the last completed step.','verified':False}]
     run_id=clean_text(review.get('run_id'),150)
     state='attention' if status in STOPPED else 'partial' if not complete or attention else 'complete'
-    limits=[]
+    limits=[f"{row['label']} · {row['detail']}" for row in logs
+            if row['label'] in scope_limits and row['detail']]
     residuals=review.get('retained_residuals')
     for row in (residuals if isinstance(residuals,list) else []):
         if not isinstance(row,dict) or row.get('kind') not in {'independent_historical_window','documented_coverage_limitation'}:
@@ -398,7 +410,7 @@ def report_for(day, review, status, finished, cards, *, portable=False, new_task
             'estimated_minutes':sum(estimates) if estimates else None,'estimated_cards':len(estimates),
             'attention':attention[:8],'manual':manual[:8],'coverage_limits':limits[:16],
             'tasks_added':len(new_tasks) if new_tasks else None,'new_task_titles':new_tasks[:12],
-            'historical':historical,'logs':logs[:24]}
+            'historical':historical,'logs':logs[:24],'required_work_pending':required_work_pending}
 
 
 def collect_dated(folder, runs, owner, now):

@@ -48,7 +48,7 @@ class SlackDailyScanTest(unittest.TestCase):
             calls.append(page)
             if page == 8:
                 return native_thread(REPLY)
-            packet = native_thread(*(f'1796999998.{page*100+j:06d}' for j in range(1,101)))
+            packet = native_thread(*(f'1797000001.{page*100+j:06d}' for j in range(1,101)))
             packet['slack_data'].update(has_more=True,response_metadata={'next_cursor':str(page+1)})
             return packet
 
@@ -122,12 +122,12 @@ class SlackDailyScanTest(unittest.TestCase):
                 return search_result((REPLY, ROOT))
             if tool.endswith('read_channel'):
                 return {'error': 'invalid_arguments'}
-            thread_reads.append(params['message_ts'])
-            return native_thread(ROOT, REPLY)
+            thread_reads.append((params['message_ts'], params['oldest'], params['latest']))
+            return native_thread(REPLY)
 
         result = scan(call, OWNER, START, START+10, [CHANNEL])
-        self.assertEqual(thread_reads, [ROOT])
-        self.assertEqual([r['ts'] for r in result['messages']], [ROOT, REPLY])
+        self.assertEqual(thread_reads, [(ROOT, f'{START}.000000', f'{START+10}.000000')])
+        self.assertEqual([r['ts'] for r in result['messages']], [REPLY])
         self.assertTrue(all(r['native_body'] for r in result['messages']))
         self.assertEqual(result['deal_channel_histories'][0]['state'], 'unverified')
 

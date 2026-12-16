@@ -14,7 +14,12 @@ window.WorkbenchDailyRecap = (() => {
     complete:'<path d="m5 12 4 4L19 6"/>',
     attention:'<path d="M12 7v6m0 4h.01M4 19h16L12 4 4 19Z"/>'
   };
-  const statusLabels={complete:'Run complete',partial:'Run partially complete',attention:'Run needs attention'};
+  const statusLabels={complete:'Run complete',partial:'Partially complete',attention:'Run stopped'};
+  function statusLabel(run){
+    if(run.required_work_pending)return 'Required work unfinished';
+    if(run.status==='complete'&&run.partial)return 'Complete with source limits';
+    return statusLabels[run.status]||'Run saved';
+  }
   const seenKey='workbench-daily-recap-seen-v2';
   const morningKey='workbench-daily-recap-morning';
   const seenNow=new Set();
@@ -50,7 +55,7 @@ window.WorkbenchDailyRecap = (() => {
   function statusBadge(run){
     const badge=element('span',null,'recap-status');
     badge.dataset.status=run.status;
-    badge.append(icon(run.status==='complete'?'complete':'attention'),element('span',statusLabels[run.status]||'Run saved'));
+    badge.append(icon(run.status==='complete'?'complete':'attention'),element('span',statusLabel(run)));
     return badge;
   }
   function isSeen(id){
@@ -113,7 +118,7 @@ window.WorkbenchDailyRecap = (() => {
       row.dataset.runId=run.run_id;
       const replay=element('button',null,'recap-history-open');replay.type='button';
       replay.setAttribute('aria-label','Open recap for '+dateLabel(run)+' at '+finishedLabel(run));
-      replay.append(icon(run.status==='complete'?'complete':'attention'),element('span',dateLabel(run)+' · '+finishedLabel(run)),element('small',statusLabels[run.status]||'Run saved'));
+      replay.append(icon(run.status==='complete'?'complete':'attention'),element('span',dateLabel(run)+' · '+finishedLabel(run)),element('small',statusLabel(run)));
       replay.addEventListener('click',()=>openReport(run,replay));
       const body=element('div',null,'recap-history-body');
       const list=element('ul');

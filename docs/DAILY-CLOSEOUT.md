@@ -228,13 +228,36 @@ Hourly comparison receipts: reconcile a stale ready/pending occurrence against t
 
 Use `python3 app/slack_daily_scan.py --run RUN_ID --email EMAIL --start FROM --end TO --scope SCOPE.json --output reports/RUN/slack-native.json`
 with the cutoff and verified current `channels` and unresolved `roots` as
-`[channel_id, message_ts]` pairs. Start it alongside independent source reads.
-Use the indexed shards, stitched thread evidence and exact per-channel history
-receipts. Continue unresolved histories, older-root replies and attachments
-through the existing approved recovery path. Indexed search leaves exact
-history gaps open. Resume incomplete pages with the original output path and
-unchanged scope and bounds. Reconcile conflicted versions, edits, removals and
-late replies on older threads. Check the fresh final delta independently.
-Keep the existing decision and save guards.
+`[channel_id, message_ts]` pairs. Run one bounded Slack pass near closeout while
+other independent sources finish. Save that pass as the final delta receipt.
+If its cutoff becomes stale before publication, read only the newly arrived tail.
+Use the last verified cutoff for each scope. Look for new messages and replies
+to older threads within the delta. Retrieve older context when it helps explain
+a current message or a saved open request. If no cutoff is available, prioritize
+the most recent 24 to 72 hours and record the actual range covered.
+
+Use the existing signed-in Slack Computer Use fallback if the connector is
+unavailable or leaves an active channel gap. Use search-only reads where
+possible and preserve unread boundaries. Consult older history where relevant
+and available. A zero-result search or an older visibility limit belongs in
+the run's source notes. Record a current channel gap only when the channel is
+verified active and its bounded contents remain unread. Skip a channel
+confirmed missing, superseded, or archived before the window. A connector
+error alone cannot establish that disposition.
+
+Reserve failure alerts for a required source that remains inaccessible after
+available approved fallbacks. Keep historical gaps at their own cutoffs,
+independent of current delta coverage. Use the indexed shards, bounded thread
+evidence and exact per-channel receipts in the existing decision, final-delta
+and save guards. Current volume and historical coverage are separate.
+
+Resume incomplete pages with the original output path, scope, and bounds.
 
 Use the [local signal pilot](SIGNAL-PILOT.md) only as directed by the main daily template. Leave mandatory closeout and its deadlines intact.
+
+When a confirmed held call remains unlogged, or other explicitly required work
+is unfinished, save the exact owning stage in the run with
+`required_work_unfinished: true`, scoped evidence, the reason, and the next
+action. Surface it as required work unfinished. A scheduled call without
+attendance or held-call evidence stays in verification. Missing optional Slack
+history remains a source note.

@@ -1,5 +1,6 @@
-# Workbench v0.17.13
+# Workbench v0.17.14
 
-- Slack checks now page direct and group DMs independently and retry capped search windows in smaller slices. Replayed results keep their original message identities.
-- The desktop schedule and activity tray starts below the nightly review alert, keeping the repair and dismiss controls visible.
-- Manager setup retains verified roster photos when available. Usage reporting resolves confirmed email addresses against verified directory profiles.
+- The daily review uses one bounded Slack pass near closeout. It saves that pass as the final delta and reads a short tail only when the cutoff becomes stale.
+- Slack finds new replies to older threads without rereading all earlier replies. It uses the approved signed-in fallback when available.
+- The recap keeps inaccessible individual channels and older coverage gaps in source notes. A required source that remains inaccessible can still require attention.
+- Confirmed calls that could not be logged and other evidenced unfinished required work stay visible in the recap.

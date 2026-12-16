@@ -230,6 +230,7 @@ def scan(call, owner, left, right, channels, roots=(), *, max_pages=8, checkpoin
         save(checkpoint/'scope.json',{'owner_id':owner,'start':left,'end':right,'channels':channels,'roots':roots})
     for label, filters, expected in (
         ('direct_and_group_dms', {'channel_types': 'im,mpim'}, ()),
+        ('direct_and_group_dm_replies', {'channel_types': 'im,mpim', 'filters': 'is:thread'}, ()),
         ('verified_user_tag', {'filters': f'to:<@{owner}>'}, ()),
         ('deal_channel_indexed_replies', {'filters': 'is:thread ' + ' '.join(f'in:<#{c}>' for c in channels)}, channels),
     ):
@@ -256,7 +257,7 @@ def scan(call, owner, left, right, channels, roots=(), *, max_pages=8, checkpoin
                 inventory[key] = combine(inventory.get(key),row)
                 if inventory[key].get('index_conflict') or inventory[key].get('clipped'):
                     history[-1]['evidence_pending'] = True
-    # Hydrate only verified roots, once per channel, across all search partitions.
+    # Read only new replies. An older parent may be absent from a bounded thread read.
     all_roots = set(roots) | {(r['channel'], r['root']) for r in inventory.values() if r['root']}
     threads = []
     if checkpoint:
@@ -270,14 +271,17 @@ def scan(call, owner, left, right, channels, roots=(), *, max_pages=8, checkpoin
                                    lambda d: exact_thread(d, channel, root, owner), thread_end,
                                    max_pages=max_pages, checkpoint=checkpoint, accept=lambda row: row['channel'] == channel,
                                    params={'channel_id': channel, 'message_ts': root, 'limit': 100,
-                                           'latest': f'{right}.000000', 'include_structured_content': True})
+                                           'oldest': f'{left}.000000', 'latest': f'{right}.000000',
+                                           'include_structured_content': True})
         keys = {(channel, r['ts']) for r in rows}
         expected = by_root.get((channel,root),set())
-        if state == 'terminal' and ((channel, root) not in keys or not expected <= keys):
+        if left <= Decimal(root) < right:
+            expected.add((channel, root))
+        if state == 'terminal' and not expected <= keys:
             state = 'missing_expected_message'
         threads.append({'channel': channel, 'root': root, 'state': state, 'pages': count, 'rows': len(keys)})
         for row in rows:
-            if Decimal(row['ts']) < right:
+            if left <= Decimal(row['ts']) < right:
                 key = (channel, row['ts'])
                 inventory[key] = combine(inventory.get(key),row)
                 if inventory[key].get('index_conflict') or inventory[key].get('clipped'):
@@ -292,7 +296,7 @@ def scan(call, owner, left, right, channels, roots=(), *, max_pages=8, checkpoin
         'messages': sorted(inventory.values(), key=lambda row: (row['channel'], row['root'] or row['ts'], row['ts'])),
         'limits': ['Indexed discovery covers returned searchable messages only.',
                    'Channel history covers exact native history for this root window.',
-                   'Known and discovered old roots are hydrated. Undiscovered older roots and media still need coverage.',
+                   'Thread replies are read within the requested window. Older context and unavailable media can be checked separately.',
                    'Terminal transport is separate from action decisions, attachment review and final closeout.'],
     }
 

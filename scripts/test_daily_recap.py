@@ -91,6 +91,26 @@ class DailyRecapTests(unittest.TestCase):
         self.assertEqual([item['kind'] for item in recap['cards']],['calls','feedback','dfy'])
         self.assertEqual(recap['cards'][-1]['detail'],'Verified task')
 
+    def test_channel_lookup_limit_stays_in_source_notes(self):
+        from daily_recap import report_for
+        review = {'run_id': 'test-run', 'stage_outcomes': {
+            'slack': {'state': 'blocked', 'error_code': 'channel_not_found',
+                      'reason': 'Current lookup could not resolve the saved channel.'}}}
+        report = report_for(self.started.date(), review, 'completed_partial', self.finished, [])
+        self.assertEqual(report['status'], 'partial')
+        self.assertEqual(report['attention'], [])
+        self.assertEqual(len(report['coverage_limits']), 1)
+
+    def test_confirmed_unsaved_call_flags_required_work(self):
+        from daily_recap import report_for
+        stage = {'state': 'partial', 'required_work_unfinished': True,
+                 'evidence': ['held-call-receipt.json'], 'reason': 'Confirmed held call not logged.'}
+        review = {'run_id': 'test-required-work', 'stage_outcomes': {'calls': stage}}
+        args = (self.started.date(), review, 'completed_partial', self.finished, [])
+        self.assertTrue(report_for(*args)['required_work_pending'])
+        stage.pop('evidence')
+        self.assertFalse(report_for(*args)['required_work_pending'])
+
     def test_unbound_daily_receipt_counts_once_without_counting_manual_or_poll(self):
         self.save_review('actual-daily')
         self.save_review('actual-daily')
