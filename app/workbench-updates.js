@@ -14,6 +14,18 @@ function render(state,doc=root.document){
  // Remove the former normal-work card, including obsolete approval/copy controls.
  doc.getElementById('workbench-update')?.remove();
  const target=doc.getElementById('release-result');if(target)target.textContent=summary(state);
+ const version=doc.getElementById('workbench-footer-version');
+ if(version)version.textContent=state.installed?'Workbench v'+state.installed:'Workbench';
+ const button=doc.getElementById('workbench-update-now');
+ if(button){
+  const running=state.approval?.status==='running';
+  button.hidden=!state.available||!state.managed_install||Boolean(state.update_hold);
+  button.disabled=running;
+  button.dataset.version=state.latest||'';
+  button.textContent=running?'Updating…':'Update now';
+  const notice=doc.getElementById('workbench-footer-update-notice');
+  if(notice){notice.hidden=button.hidden;notice.textContent=running?'Installing v'+state.latest:'Update available · v'+state.latest;}
+ }
  const automatic=doc.getElementById('release-install-auto');automatic?.closest('label')?.remove();
  let diagnostics=doc.getElementById('release-update-diagnostics');
  const blocked=Boolean(state.update_hold)||state.approval?.status==='blocked';
@@ -26,13 +38,35 @@ function render(state,doc=root.document){
 }
 async function install(doc){
  let busy=false;
+ const footer=doc.createElement('footer');footer.className='workbench-version-footer';
+ const version=doc.createElement('span');version.id='workbench-footer-version';version.textContent='Workbench';
+ const notice=doc.createElement('span');notice.id='workbench-footer-update-notice';notice.hidden=true;notice.setAttribute('role','status');
+ const update=doc.createElement('button');update.id='workbench-update-now';update.type='button';update.className='quiet-button';update.hidden=true;
+ footer.append(version,notice,update);(doc.querySelector('main')||doc.body).append(footer);
  async function request(body){const mode=new URLSearchParams(root.location.search).get('mode'),response=await root.fetch('/api/workbench-update'+(mode?'?mode='+encodeURIComponent(mode):''),body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{}),state=await response.json();if(!response.ok)throw Error(state.error||'Update status is unavailable.');return state;}
  async function act(body){if(busy)return;busy=true;try{render(await request(body),doc);}catch(error){const target=doc.getElementById('release-result');if(target)target.textContent=error.message;}finally{busy=false;}}
+ update.addEventListener('click',async()=>{
+  if(update.disabled||!update.dataset.version)return;
+  const wanted=update.dataset.version;
+  update.disabled=true;notice.textContent='Checking release v'+wanted+'…';
+  try{
+   await request({action:'update_now',version:wanted});
+   for(let polls=0;polls<120;polls++){
+    await new Promise(resolve=>root.setTimeout(resolve,2500));
+    const current=await request().catch(()=>null);
+    if(!current)continue;
+    if(current.installed===wanted){root.location.reload();return;}
+    render(current,doc);
+    if(current.approval?.status==='blocked')throw Error('Update stopped. See Settings for details.');
+   }
+   throw Error('Update is still running. Check Settings for its status.');
+  }catch(error){notice.textContent=error.message;update.disabled=false;}
+ });
  await act();
  doc.getElementById('release-check')?.addEventListener('click',()=>act({action:'check'}));
  doc.getElementById('release-launch')?.addEventListener('change',event=>act({action:'install_at_launch',enabled:event.target.checked}));
  doc.getElementById('release-auto')?.addEventListener('change',event=>act({action:'daily_enabled',enabled:event.target.checked}));
- root.setInterval(()=>{if(doc.visibilityState==='visible')void act();},3600000);
+ root.setInterval(()=>{if(doc.visibilityState==='visible')void act();},300000);
 }
 root.WorkbenchUpdates={summary,render,install};if(typeof module!=='undefined')module.exports=root.WorkbenchUpdates;
 if(root.document){if(root.document.readyState==='loading')root.document.addEventListener('DOMContentLoaded',()=>install(root.document));else void install(root.document);}

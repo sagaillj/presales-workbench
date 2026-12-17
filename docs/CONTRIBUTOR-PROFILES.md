@@ -147,3 +147,18 @@ completion includes the exact `source_url`, actual `at` and `verified: true`.
 A manager can include their own accepted 1:1 actions in the same running
 record and task list. Record only approved sharing visibility. Do not create
 another user's tasks from the delegated preview.
+
+## Pipeline activity
+
+The personal and direct-report Pipeline tabs use the same card renderer. The
+refresh button reads native CRM records for the selected deal. It verifies the
+signed-in portal, the deal's current SE assignment, and manager CRM access for
+that report before saving activity. Managers can see associated HubSpot mail and
+attributable calls their connector can read. A contributor can also pull matching
+messages from their own approved Gmail account. That mailbox cache stays private.
+
+A shared cache, if enabled later, should carry verified deal and activity IDs,
+source links, timestamps, coverage and expiry. Use the company’s directory group
+permissions and recheck direct-report scope before reading or writing the cache.
+Keep message bodies, private Slack channels, personal Gmail and account tokens in
+their source systems. HubSpot remains the fallback source for team activity.

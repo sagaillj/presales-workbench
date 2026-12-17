@@ -289,3 +289,43 @@ def local_preview_hold(folder,root=None):
                     'marker_path':str(path),'source_digest':hashlib.sha256(raw).hexdigest(),
                     'provenance':marker.get('provenance',{})}
     return None
+
+
+def start_immediate(server, root, folder, version):
+    """Stage the exact user-selected release before gracefully stopping this listener."""
+    from automatic_updates import stage
+    from runtime_lock import exclusive
+    root, folder = Path(root), Path(folder)
+    if (root/'.git').exists() or not (root/'BUNDLE-MANIFEST.json').is_file() or local_preview_hold(folder,root):
+        raise ValueError('Update now requires an installed release without a local preview hold.')
+    require_update_terms(root,folder)
+    with _LOCK:
+        current=state(folder,installed=(root/'VERSION').read_text().strip(),root=root)
+        if current.get('latest')!=version or not current.get('available') or current.get('status')!='checked':
+            raise ValueError('That verified update is no longer available.')
+        if getattr(server,'explicit_update_running',False):
+            return public(feedback.read(folder/FILE,{}),root)
+        update(folder,{'action':'approve','version':version})
+        approved=feedback.read(folder/FILE,{})['approval']
+        finish(folder,version,'running','Downloading and verifying the requested update.')
+        server.explicit_update_running=True
+
+    def prepare():
+        try:
+            with exclusive(root/'workspace/.daily-update.lock'):
+                receipt=stage(root,current)
+                require_update_terms(root,folder)
+                if local_preview_hold(folder,root):
+                    raise ValueError('Local preview hold became active.')
+                queued=feedback.read(folder/FILE,{}).get('approval') or {}
+                if any(queued.get(key)!=approved.get(key) for key in ('version','release_id')) or queued.get('status')!='running':
+                    raise ValueError('The requested update changed during download.')
+                server.explicit_update_install=(folder,queued,receipt['sha256'])
+                server.shutdown()
+        except (OSError,ValueError,KeyError,RuntimeError,TypeError,zipfile.BadZipFile) as error:
+            finish(folder,version,'blocked',str(error))
+        finally:
+            server.explicit_update_running=False
+
+    threading.Thread(target=prepare,name='workbench-update-now',daemon=True).start()
+    return public(feedback.read(folder/FILE,{}),root)

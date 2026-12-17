@@ -6,13 +6,12 @@ runtime="$desktop/node_modules/electron/dist/Electron.app"
 cache="$desktop/node_modules/.workbench"
 bundle="$cache/Workbench.app"
 executable="$bundle/Contents/MacOS/Workbench"
-fingerprint="$(shasum launch-macos.sh Workbench.icns package-lock.json | shasum | cut -d ' ' -f 1)"
 
 if [ ! -x "$runtime/Contents/MacOS/Electron" ]; then
-  echo "Workbench Desktop needs the app-local Electron runtime." >&2
-  exit 1
+  runtime="$(/bin/sh "$desktop/install-macos-runtime.sh")"
 fi
 
+fingerprint="$({ shasum launch-macos.sh Workbench.icns package-lock.json; printf '%s\n' "$runtime"; } | shasum | cut -d ' ' -f 1)"
 if [ ! -x "$executable" ] || [ "$(cat "$cache/stamp" 2>/dev/null || true)" != "$fingerprint" ]; then
   mkdir -p "$cache"
   staging="$(mktemp -d "$cache/build.XXXXXXXX")"

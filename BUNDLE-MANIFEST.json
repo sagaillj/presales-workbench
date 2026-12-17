@@ -1,5 +1,5 @@
 {
-  "release": "0.17.14",
+  "release": "0.17.15",
   "files": {
     ".agents/skills/presales-daily-closeout/SKILL.md": {
       "sha256": "b95b19429da1f8d69d7cb6e1b66f493e372d665d8afe284cb1eee2e7d4171af9",
@@ -54,16 +54,16 @@
       "bytes": 1070
     },
     "PACKAGE-REPORT.json": {
-      "sha256": "487bd52d1b6d82d9ad763b5267ede1f2ad3d5fd9e5f44131b2e7ea5349eba271",
-      "bytes": 46121
+      "sha256": "9f20835f868229ae4623341d1d6b2829e0a3945d60c3e738d2e3aa6f5b61d29b",
+      "bytes": 49324
     },
     "README.md": {
-      "sha256": "26f5e258b6324594c337ce416871e2b6a4945d9b4671640d74eaacd071ba674a",
-      "bytes": 10740
+      "sha256": "0f82e68ebca0f76b7e244efeb36486c834d30905d55650c9a7517c459131f9c7",
+      "bytes": 10837
     },
     "RELEASE-NOTES.md": {
-      "sha256": "7d21f8de829b2cb81740db003165974152522d960d982f40eef9cfde66a91907",
-      "bytes": 599
+      "sha256": "954a74884845ab8e4e7898663084de5ede074999c767f6d3c5e32d2468147d66",
+      "bytes": 789
     },
     "SETUP-PROMPT.txt": {
       "sha256": "0d6692043fb448e74b5ede40da50b3b8af4027ea2c9c35fab2dc66c1032ffb7d",
@@ -82,15 +82,15 @@
       "bytes": 78
     },
     "Start Workbench.command": {
-      "sha256": "0fff7523dcaf412334c928c5f2b12541fa972d5ea81f35d4c0b6a3732edbb3e0",
-      "bytes": 719
+      "sha256": "f8dba1ffa928ccec23c411fd3ef6b048a9601a1a011185e9bd2592da8516b262",
+      "bytes": 554
     },
     "USAGE-TERMS.md": {
       "sha256": "310b56d8482d99e35339f2b57ebeb4cd1e6f99bd5d08ba18ef0022fb17bfcd0a",
       "bytes": 8747
     },
     "VERSION": {
-      "sha256": "82dd0e91a2464de02483af715677288a0cee3d7fa515aaa0ee62eb5911699d53",
+      "sha256": "6bd37c39caa0552e9aba60751c2256a7874bea780691073c1f0060a4c5695a89",
       "bytes": 8
     },
     "app/THIRD-PARTY-NOTICES.txt": {
@@ -157,6 +157,10 @@
       "sha256": "361d84ebdb1ad652316c69e2cf35d92ecd1a44cb4ad0dbed3af46a8031c905de",
       "bytes": 1257
     },
+    "app/branding/hex-icon.png": {
+      "sha256": "a4c0e49c47455e642a8b18621ebcfa0779c8b593a83711760be880644f18bc66",
+      "bytes": 1412
+    },
     "app/branding/hubspot-sprocket.svg": {
       "sha256": "c5cc9f11d85d9af1f0e05dda2735023a837371d7491f95749ef4bfd6167c99de",
       "bytes": 2205
@@ -173,9 +177,101 @@
       "sha256": "b94ea61d860fae6f82f43571f36f17111fcf5d348e8e9cc22ae4b441c7560011",
       "bytes": 2961
     },
+    "app/branding/pipeline-landscapes/CREDITS.md": {
+      "sha256": "d081f2b98d7fc81140e14291495917ba207f5d33a99a703d113b686961d521e1",
+      "bytes": 4921
+    },
+    "app/branding/pipeline-landscapes/antelope-canyon.jpg": {
+      "sha256": "8c40834b8adf66500925301ea596339ee4b9e3a423b381240f51a182b65aeab4",
+      "bytes": 125246
+    },
+    "app/branding/pipeline-landscapes/anza-borrego.jpg": {
+      "sha256": "d3d51f5b3cc914ac7e1ab4725578a948d5ffe86f8338b94cad300ed6419da7d5",
+      "bytes": 141699
+    },
+    "app/branding/pipeline-landscapes/bryce-canyon.jpg": {
+      "sha256": "34fbeb8e91e5b3ee85f46a0dbe0aa98830c273087106338ef3191504fa0d30ab",
+      "bytes": 258433
+    },
+    "app/branding/pipeline-landscapes/catoctin-mountain.jpg": {
+      "sha256": "f859abc7ce036305968ca87c068ebb680cc9cfcf847e7ff413662bf257e49d69",
+      "bytes": 138711
+    },
+    "app/branding/pipeline-landscapes/donner-lake.jpg": {
+      "sha256": "4a264afc5c5e5347472399b83753c8fee970700db25e79f201df3ffbc80e925d",
+      "bytes": 151838
+    },
+    "app/branding/pipeline-landscapes/eagle-river.jpg": {
+      "sha256": "96ed023f20bcab8c7332663ddd523115718490e8e26d4b420b20c869750ad2c2",
+      "bytes": 311650
+    },
+    "app/branding/pipeline-landscapes/grand-canyon.jpg": {
+      "sha256": "a2995e4c66c4d84d8f02caee120295c53db588842a677b6106dc16bc81a1cec1",
+      "bytes": 149567
+    },
+    "app/branding/pipeline-landscapes/great-sand-dunes.jpg": {
+      "sha256": "af4de3a521d6565f4b7cddb8c3dceb9c2bb52d1f1485c1c81cf2af128680c154",
+      "bytes": 122928
+    },
+    "app/branding/pipeline-landscapes/hubbard-glacier.jpg": {
+      "sha256": "22537ee9b2793c5a81c0530dafa3e6a9f1ea87c8404ef5f4be07dc05f2ed7f47",
+      "bytes": 33264
+    },
+    "app/branding/pipeline-landscapes/joshua-tree.jpg": {
+      "sha256": "584d5f87e0b9fa07b634a5a2b3fc5f452b9562af5f6905d148da20932a03f83f",
+      "bytes": 208453
+    },
+    "app/branding/pipeline-landscapes/lake-mcclure.jpg": {
+      "sha256": "e3cc7144a5839a2554b2a5ab619b3ae5105b2effa168fe71b3693594aaddd1aa",
+      "bytes": 134105
+    },
+    "app/branding/pipeline-landscapes/maroon-bells.jpg": {
+      "sha256": "58a036486acc6902bcfe1a201110d378b97150aef86ca36f76a2bdf3b75b3cd5",
+      "bytes": 235463
+    },
+    "app/branding/pipeline-landscapes/mcway-falls.jpg": {
+      "sha256": "c2b09a9f93452ba81fecc97fe30852dc9d9abfb497e4cdc741a2c16990f242b6",
+      "bytes": 257954
+    },
+    "app/branding/pipeline-landscapes/monument-valley.jpg": {
+      "sha256": "47546eabec37f54fbadfd465539cc5d81f45f2b8afa47ae2b0a7a9ff9d3bde1b",
+      "bytes": 176808
+    },
+    "app/branding/pipeline-landscapes/moraine-lake.jpg": {
+      "sha256": "20e0fa98f24cd853dd10ed663ade15e9be92924aef41d65166ff2148e7d7d782",
+      "bytes": 107874
+    },
+    "app/branding/pipeline-landscapes/quinault-rain-forest.jpg": {
+      "sha256": "92a6f922f09afa42bfeed7b86b2a6335797164ada402c642fbf74d77120cb0ab",
+      "bytes": 424623
+    },
+    "app/branding/pipeline-landscapes/sawtooth-valley.jpg": {
+      "sha256": "fca6d500b7d6801c92ef74eae889265a0cbcefb677cf0b48e89a7e57cf37ae7a",
+      "bytes": 311830
+    },
+    "app/branding/pipeline-landscapes/schwabacher-landing.jpg": {
+      "sha256": "d3f6f732e688bbdad872a3a3ae7cf54dff015de2842dc4f46f03f45e46a83d3f",
+      "bytes": 372374
+    },
+    "app/branding/pipeline-landscapes/tetlin-refuge.jpg": {
+      "sha256": "aa89ce151a3e9e480b3d55d87eb19b39a2665a6792febec830d1798ed3666c50",
+      "bytes": 99915
+    },
+    "app/branding/pipeline-landscapes/yosemite-glacier-point.jpg": {
+      "sha256": "3ae41248bc1a99f192c545527968f7d47952f84a8060750480b2f7eaeef054c5",
+      "bytes": 126316
+    },
+    "app/branding/pipeline-landscapes/zabriskie-point.jpg": {
+      "sha256": "951b4bb71e35c5cd3a6d0bcf7c84040110d8a2d27bbe99271b4edc5df1481d9d",
+      "bytes": 52445
+    },
     "app/branding/slack-icon.svg": {
       "sha256": "c67e63040258c1bf925560dbb60868d9bf6ad02a457b8156edc8f2f9fa3400fa",
       "bytes": 1041
+    },
+    "app/branding/trumpet-icon.png": {
+      "sha256": "e0a17d00460594a6114c3fb96e61cdcdd52c49970b08db7ea22544d725e381d5",
+      "bytes": 2661
     },
     "app/branding/workbench-hammock.png": {
       "sha256": "a1d237973a690738970c92bdc14c5799ed1339aad55ba943a87f1726669e6cb2",
@@ -246,12 +342,12 @@
       "bytes": 22101
     },
     "app/coaching-profile.css": {
-      "sha256": "c7f2ea536b7560662749fee8ae4b6f091d9393543d52965bfc4add5f33e5600b",
-      "bytes": 8507
+      "sha256": "8fa73cec05815d496bd0353c47a434088fc99784a94df87dbfd3a56e49d5e4c6",
+      "bytes": 41351
     },
     "app/coaching-profile.js": {
-      "sha256": "cb144880aed34163f66d27727a8d0c8cf9c44c012223346a999b378773b0b7a4",
-      "bytes": 18011
+      "sha256": "1f698e674bb1d8081e0f49583c1bbec3276a30bec0b670c6f9c7936e1182f8dd",
+      "bytes": 72035
     },
     "app/codex-usage.js": {
       "sha256": "914d46d55f9d48dce6326889243f85a0f05d49f40636893c7c74d46413e138cf",
@@ -458,12 +554,12 @@
       "bytes": 11426
     },
     "app/leadership/app.js": {
-      "sha256": "15a0954e0a8ad29e17f19c43078510b4d3e80927dfd8ccf24620bc859dc68e90",
-      "bytes": 59223
+      "sha256": "676f1f46ec860801208844ef87c839080465554c3f214486ef424f68b5f6d783",
+      "bytes": 59834
     },
     "app/leadership/index.html": {
-      "sha256": "85f248f6a8069dec7e20c8dedc8d5065f508b22b9067b8e619c2de3127e3f1bc",
-      "bytes": 5564
+      "sha256": "f58a3ba8b21c09f9809eadad32d354e553f1c09dd3b715e2d3ff92221de97e9e",
+      "bytes": 5616
     },
     "app/leadership/sample.json": {
       "sha256": "98e3ff407ff5f1e26fb74bd01226bd710bdb9433795fcf6359c09f9ddf8396f2",
@@ -632,6 +728,10 @@
     "app/pilot-usage.js": {
       "sha256": "cb32b72382aff9b865fb534773cb776d894999871a96eee80e9edeeb955e195a",
       "bytes": 6305
+    },
+    "app/pipeline_activity.py": {
+      "sha256": "9e198bcede00d701408222ed8725e459fd727bdb035310f0aae2e100791759f1",
+      "bytes": 15179
     },
     "app/presentation.js": {
       "sha256": "cf5e818d6be74e77f5429959eeb26efa28fb59daaac60e54bb9acc4a9b616fed",
@@ -922,8 +1022,8 @@
       "bytes": 4769
     },
     "app/workbench-updates.js": {
-      "sha256": "4135d8a8fd574c57232a001d275981291886cebbc531bde8529347992417414c",
-      "bytes": 4360
+      "sha256": "80838f26f843aa03ca7a9faa5baa19e9fbea9961a74f002ea0d4fbbf5f86b114",
+      "bytes": 6443
     },
     "app/workbench_edition.py": {
       "sha256": "31ddfa9145b0638880ffa00206a6ac4bb1bed32ff8cb55aa609b0dd639a90654",
@@ -934,8 +1034,8 @@
       "bytes": 21691
     },
     "app/workbench_updates.py": {
-      "sha256": "fef42999c07c06310d781085415b4208cef894074f3b6730748b2064c07d11c6",
-      "bytes": 16541
+      "sha256": "11ab1dca40a1aa3c84e9b75e8c1a26f009a01294c0c325b15eaa7718bb0ba82e",
+      "bytes": 18811
     },
     "automations/daily-closeout.md": {
       "sha256": "e92bac84e2a234c24bc3e3ca40185b0515be87ae6fe9ca999d9188ab8619eb83",
@@ -977,9 +1077,13 @@
       "sha256": "b64d2c482563b02861d683cc8ad9941d0ed6231a8ed203ab2980cb19f06e71f1",
       "bytes": 8276
     },
+    "desktop/install-macos-runtime.sh": {
+      "sha256": "cba1f160d65a733c7adf385442b3662aace0c7907ba07bdcb2c3360e78d787d7",
+      "bytes": 1610
+    },
     "desktop/launch-macos.sh": {
-      "sha256": "2ff09d219426e2afb905ea58d556b38c839cf63fefdc3685951b9ee88632b89a",
-      "bytes": 2312
+      "sha256": "53f88fc63ef31a19de7ad371d4ebe10e97ea468e8e9c8044ac3933f2cebd16ab",
+      "bytes": 2324
     },
     "desktop/main.cjs": {
       "sha256": "ae2bf938f5c2ac8698661c4a4c6fdbd274c65da77943c83338f2797c5a2ee210",
@@ -1038,8 +1142,8 @@
       "bytes": 1386
     },
     "docs/CONTRIBUTOR-PROFILES.md": {
-      "sha256": "3588ee8106ddef04c1f5e21d96562d6c001ba13234c78e573f2f50cd4996d992",
-      "bytes": 9217
+      "sha256": "26cadb391fd01e130baac27b9e2695b036439437aef308cb61cddde7862704df",
+      "bytes": 10123
     },
     "docs/CUSTOMER-REQUIREMENTS.md": {
       "sha256": "6fe5f6228c733148a710636c03195a6985c593c0a7fad8aca7d84ecb5016ddc0",
@@ -1114,8 +1218,8 @@
       "bytes": 12438
     },
     "docs/ONBOARDING.md": {
-      "sha256": "63bcbbf04a203e83f3a00e88c99e3f5f5ceffbc87a6f966a0a8b9fc077360db2",
-      "bytes": 29540
+      "sha256": "79fa4e555ab53ff5e941f5cb9d8b95b0f36dd84634c4bf3518e09ae3396175f0",
+      "bytes": 29595
     },
     "docs/OPERATIONS.md": {
       "sha256": "9c510ae6d6ebd590f795c2837a959ed6a6cb2e06d8e94f7e612557b491c353d6",
@@ -1178,8 +1282,8 @@
       "bytes": 1494
     },
     "docs/UPGRADING.md": {
-      "sha256": "c9006270335bfb9be5e463aa15b3f0453c5d69189f06c303b11a508a719eba38",
-      "bytes": 6733
+      "sha256": "f696be61f292450611a364b3710c511a4f95081cdeb6db908c2ff484441b1089",
+      "bytes": 7242
     },
     "docs/USAGE-PROVIDER-SCHEMA2.md": {
       "sha256": "9e209c5065adc58610931b94d2ec1234430ccbcae30f4980c07f02a73452180e",
@@ -1810,8 +1914,8 @@
       "bytes": 337
     },
     "workbench.py": {
-      "sha256": "3f74b09dd6a03491cbc645285c863fe2f787da13b990a951f9e767ab58b4a922",
-      "bytes": 88666
+      "sha256": "c351ea36569d7c2d82a97d98aa62d46141626e3a8cb9156d21bc2aea898bc66e",
+      "bytes": 92764
     }
   }
 }

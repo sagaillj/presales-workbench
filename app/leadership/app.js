@@ -229,6 +229,17 @@ function closeProfile() {
     render();
   }
 }
+function memberHexLink(member, href) {
+  const link = href ? source(href) : linkToProfile(member.id, '');
+  link.className = 'member-slack';
+  link.title = 'Open ' + member.name + '’s Hex scorecard';
+  link.setAttribute('aria-label', link.title);
+  const icon = el('img');
+  icon.src = '/branding/hex-icon.png';
+  icon.alt = '';
+  link.append(icon);
+  return link;
+}
 function reportCard(member) {
   const snapshot = data.hex_capacity;
   const metrics = snapshot?.members[member.id];
@@ -250,13 +261,16 @@ function reportCard(member) {
     icon.alt = '';
     slack.append(icon);
   }
+  const score = data.scorecard?.members?.[member.id];
+  const hexUrl = member.hex_profile_url || score?.hex_profile_url || metrics?.hex_profile_url;
+  const hex = data.mode === 'sample' && !hexUrl ? null : memberHexLink(member, hexUrl);
   const capacity = Number.isFinite(metrics?.capacity_t30) ?
     append(el('p',undefined,'member-capacity'),el('span','Capacity'),el('strong',capacityValue(metrics,'capacity_t30'))) : null;
   if(capacity)capacity.title = '30-day capacity · Observed ' + calendarDate(snapshot.observed_on);
   return append(el('article', undefined, 'card member-card'),
     append(el('header', undefined, 'member-head'), portrait(member),
       append(el('div'), append(el('div',undefined,'member-name-line'),append(el('h2'),data.mode==='sample' ? el('span',member.name) : linkToProfile(member.id,member.name)),badge), el('p',member.role,'muted'),
-        member.timezone ? el('p',member.timezone.replaceAll('_',' '),'muted') : null, capacity), slack));
+        member.timezone ? el('p',member.timezone.replaceAll('_',' '),'muted') : null, capacity), slack, hex));
 }
 const weekLabel = new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
 const weekdayLabel = new Intl.DateTimeFormat('en-US',{weekday:'short',timeZone:'UTC'});

@@ -21,9 +21,9 @@ is valid; sample cards never become your real work.
 
 ## Open Workbench
 
-The browser version needs Python 3.10+. Workbench Desktop on macOS also uses Node.js and the pinned Electron runtime. Both open the same local workspace.
+The browser version needs Python 3.10+. Workbench Desktop on macOS downloads the pinned Electron runtime into the Workbench folder as needed. Both open the same local workspace.
 
-- macOS: open `Start Workbench.command`. It sets up the app-local Electron runtime when needed and opens the Workbench desktop app. If installation or startup fails, it opens the same workspace in your browser. Use `./Start\ Workbench.command --browser` to open the browser directly.
+- macOS: open `Start Workbench.command`. It downloads and checksum-verifies the app-local Electron runtime when needed, then opens Workbench Desktop. A separate Node.js or npm installation is unnecessary. If installation or startup fails, it opens the same workspace in your browser. Use `./Start\ Workbench.command --browser` to open the browser directly.
 - Windows: open `Start Workbench.cmd` with Python installed. Workbench opens in your browser without Electron.
 - Any supported computer: run `python3 workbench.py serve --open` from this folder. On Windows, `py -3` can replace `python3`.
 

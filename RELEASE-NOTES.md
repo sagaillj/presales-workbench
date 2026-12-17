@@ -1,6 +1,9 @@
-# Workbench v0.17.14
+# Workbench v0.17.15
 
-- The daily review uses one bounded Slack pass near closeout. It saves that pass as the final delta and reads a short tail only when the cutoff becomes stale.
-- Slack finds new replies to older threads without rereading all earlier replies. It uses the approved signed-in fallback when available.
-- The recap keeps inaccessible individual channels and older coverage gaps in source notes. A required source that remains inaccessible can still require attention.
-- Confirmed calls that could not be logged and other evidenced unfinished required work stay visible in the recap.
+- Personal and manager Pipeline use the same deal cards. Active and Tracking sit at the side. Collapsed sections keep a scrollable row of deal logos.
+- Search, close-date and sales manager filters follow the deals in the current view.
+- Activity timelines highlight calls and logged emails. The deal refresh uses the signed-in viewer’s approved sources. Private mailbox content stays in the contributor’s workspace.
+- The call ring is larger with a clear center and a flatter phone icon.
+- Workbench shows its installed version and lets you install a verified stable update from the footer.
+- Teamwork uses a bundled Hex icon for scorecard shortcuts.
+- The macOS launcher downloads and verifies Electron on first launch using the existing Python and macOS tools.

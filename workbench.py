@@ -48,6 +48,7 @@ import run_metrics
 import review_evals
 import usage_reporting
 import backend_metrics
+import pipeline_activity
 import codex_usage
 import career_opportunities
 import demo_preparation
@@ -635,7 +636,7 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             if result:
                 snapshot=read_json(store.state_path,{}).get('snapshot') or {}
                 result['metrics']=own_profile_metrics(snapshot)
-                result['pipeline']=own_pipeline(store.root)
+                result['pipeline']=pipeline_activity.enrich(own_pipeline(store.root),store.folder,pipeline_activity.authorize(profile,None,''))
             return self.send(200,result)
         if route=='/api/edition':
             edition=self.edition() if self.selected_store().mode=='personal' else workbench_edition.public({})
@@ -687,6 +688,11 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             if route=='/api/leadership/contributor':
                 selected=query.get('person',[])
                 profile=pilot.contributor(selected[0]) if len(selected)==1 else None
+                if profile and self.selected_store().mode=='personal':
+                    store=self.selected_store()
+                    operator=read_json(store.profile_path,store.profile)
+                    access=pipeline_activity.authorize(operator,pilot,selected[0])
+                    profile['pipeline']=pipeline_activity.enrich(profile['pipeline'],store.folder,access,selected[0])
                 return self.send(200,profile) if profile else self.send(404,{'error':'Direct report unavailable'})
             if route=='/api/leadership/daily-recap':
                 store=self.selected_store()
@@ -797,7 +803,12 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             profile=read_json(store.profile_path,store.profile)
             report=operations.usage_report(store.folder,read_json(store.progress_path,{}),(store.root/'VERSION').read_text().strip(),profile.get('organization',{}).get('timezone') or 'UTC')
             return self.send(200,report)
-        if route=='/api/workbench-update':return self.send(200,workbench_updates.state(self.selected_store().folder))
+        if route=='/api/workbench-update':
+            store=self.selected_store()
+            installed=(ROOT/'VERSION').read_text().strip()
+            if store.mode!='personal':return self.send(200,{'installed':installed,'available':False})
+            state=workbench_updates.state(store.folder,installed=installed,root=ROOT)
+            return self.send(200,{**state,'installed':installed,'managed_install':not (ROOT/'.git').exists()})
         if route=='/api/review-failure-reporting':
             store=self.selected_store();sync=store.sync_review_recovery();result=failure_reporting.settings(store.folder,read_json(store.root/'app/review-recovery-config.json',{}));result['recovery_ingestion_state']=sync['state'];result['maintainer_email']=read_json(store.root/'app/product-contact.json',{}).get('feedback_email');return self.send(200,result)
         if route=='/api/release':return self.send(200,product_feedback.release_status())
@@ -822,11 +833,16 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
         for asset in ['weekly-review.js','weekly-review.css','signal-pilot.js','signal-pilot.css','pilot-usage.css','pilot-usage.js','private-review.js','private-review.css','review-health.js','review-health.css','deal-signals.css','deal-signals.js','run-metrics.css','run-metrics.js','ooo.css','ooo.js','workbench-edition.css','workbench-edition.js','manual-review.js','manual-review.css','sprocket-spin.js','task-card-actions.js','task-card-actions.css','intro-cards.js','intro-cards.css','weekly-recap.js','weekly-recap.css','daily-recap.js','daily-recap.css','coaching-profile.js','coaching-profile.css','delegation.js','delegation.css','compact-work.css','compact-work.js','live-activity.js','live-activity.css','adoption-reporting.js','demo-preparation.js','demo-preparation.css','task-archive.js','task-archive.css','metrics-focus.js','metrics-focus.css','coaching-focus.js','coaching-focus.css','header-details.js','workbench-updates.js','insight-views.js','insight-views.css','header-variants.css','appearance.js','product-feedback.js','product-feedback.css','presentation.js','automation-settings.js','automation-settings.css','local-changes.js','review-recovery.js','review-recovery.css','operations.js','operations.css','usage-reporting.js','career-opportunities.js','workbench-navigation.js','workbench-navigation.css','header-month.js','header-month.css','codex-usage.js']:
             files['/'+asset]=('app/'+asset,'text/javascript; charset=utf-8' if asset.endswith('.js') else 'text/css; charset=utf-8')
         files['/branding/openai-blossom-white.svg']=('app/branding/openai-blossom-white.svg','image/svg+xml')
+        files['/branding/hex-icon.png']=('app/branding/hex-icon.png','image/png')
         files['/branding/gong-icon.png']=('app/branding/gong-icon.png','image/png')
         files['/branding/lexend-deca.ttf']=('app/branding/lexend-deca.ttf','font/ttf')
         for scene in ('shore','forest','lake'):
             asset=f'/branding/workbench-profile-{scene}.jpg'
             files[asset]=('app'+asset,'image/jpeg')
+        if re.fullmatch(r'/branding/pipeline-landscapes/[a-z-]+\.jpg',route):
+            photo=ROOT/'app'/route.lstrip('/')
+            if photo.is_file():return self.send(200,photo.read_bytes(),'image/jpeg')
+        if route=='/branding/trumpet-icon.png':return self.send(200,(ROOT/'app/branding/trumpet-icon.png').read_bytes(),'image/png')
         if route in files:
             file,mime=files[route]
             body=(self.server.store.root/file).read_bytes()
@@ -849,6 +865,28 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             store=self.selected_store();usage_config=read_json(store.root/'app/usage-collector.json',{})
             if store.mode=='personal' and usage_reporting.configured(usage_config) and route not in {'/api/adoption-reporting','/api/usage-reporting','/api/local-changes'}:
                 usage_reporting.require_acceptance(store.folder,usage_config,named=True)
+            if route=='/api/pipeline-email':
+                from deal_signals import own_pipeline
+                from leadership_pilot import Leadership
+                origin=self.headers.get('Origin')
+                ident,member=body.get('deal_id'),body.get('member')
+                if (store.mode!='personal' or origin not in allowed or self.headers.get('Host')!=origin.removeprefix('http://')
+                        or not isinstance(ident,str) or not re.fullmatch(r'\d{1,15}',ident) or not isinstance(member,str)):
+                    return self.send(403,{'error':'Verified local Pipeline required.'})
+                pilot=Leadership(store.root,allow_sample=False)
+                def authority():return pipeline_activity.authorize(read_json(store.profile_path,store.profile),pilot,member)
+                access=authority()
+                if not access:return self.send(403,{'error':'This Pipeline does not have approved HubSpot reads.'})
+                if member:
+                    packet=pilot.contributor(member) or {}
+                    pipeline=packet.get('pipeline') or {}
+                else:pipeline=own_pipeline(store.root)
+                if ident not in {row['id'] for row in pipeline.get('deals',[])}:
+                    return self.send(404,{'error':'This deal is not in the verified Pipeline.'})
+                try:
+                    return self.send(200,pipeline_activity.refresh(store.root,store.folder,access,ident,lambda:authority()==access,pipeline))
+                except FileExistsError:return self.send(409,{'error':'A refresh is already checking this deal.'})
+                except (ValueError,RuntimeError,OSError):return self.send(503,{'error':'HubSpot activity could not be verified. Saved activity is still available.'})
             if route=='/api/leadership/insights-sheet':
                 import manager_insights_sheet
                 origin=self.headers.get('Origin')
@@ -941,7 +979,13 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
                 with store.lock:
                     result=failure_reporting.update_settings(store.folder,body,read_json(store.root/'app/review-recovery-config.json',{}))
                     result['maintainer_email']=read_json(store.root/'app/product-contact.json',{}).get('feedback_email')
-            elif route=='/api/workbench-update':result=workbench_updates.update(self.selected_store().folder,body)
+            elif route=='/api/workbench-update':
+                if body.get('action')=='update_now':
+                    origin=self.headers.get('Origin')
+                    if store.mode!='personal' or origin not in allowed or self.headers.get('Host')!=origin.removeprefix('http://'):
+                        return self.send(403,{'error':'Open the installed personal Workbench to update.'})
+                    result=workbench_updates.start_immediate(self.server,ROOT,store.folder,body.get('version'))
+                else:result=workbench_updates.update(store.folder,body)
             elif route=='/api/product-feedback':
                 store=self.selected_store();profile=read_json(store.profile_path,store.profile)
                 result=product_feedback.update(store.folder,body,read_json(store.progress_path,{}),read_json(store.root/'app/product-contact.json',{}),profile.get('identity',{}).get('email'),zone=profile.get('organization',{}).get('timezone') or 'UTC')
@@ -1162,6 +1206,8 @@ def main():
         webbrowser.open(f'http://127.0.0.1:{port}/?mode={store.mode}')
         return
     server.store=store
+    server.explicit_update_install=None
+    server.explicit_update_running=False
     url=f'http://127.0.0.1:{server.server_port}'
     try:
         with runtime_lock.exclusive(ROOT/'workspace/.app-runtime.lock'):
@@ -1191,4 +1237,12 @@ def main():
     finally:
         store.dfy.stop()
         server.server_close()
+    if prepared:=getattr(server,'explicit_update_install',None):
+        import automatic_updates, subprocess
+        folder,approval,digest=prepared
+        try:
+            automatic_updates.install(ROOT,folder,approval,expected_digest=digest)
+        except (OSError,ValueError,RuntimeError,TypeError,KeyError,subprocess.TimeoutExpired) as error:
+            workbench_updates.finish(folder,approval['version'],'blocked',str(error))
+        os.execv(sys.executable,[sys.executable,*[arg for arg in sys.argv if arg!='--open']])
 if __name__=='__main__':main()

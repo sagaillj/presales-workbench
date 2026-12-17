@@ -75,9 +75,10 @@ Once Python works, start the server in this standalone folder, for example
 actual local HTTP response quietly. Keep the browser closed until the first review
 and import below have been attempted. Select another unused port if necessary; never stop an unrelated app.
 The normal launch URL is `http://127.0.0.1:<actual-port>/?mode=personal`.
-After the first review and import, use `Start Workbench.command` on macOS
-to open the same workspace in Workbench Desktop when its runtime is available.
-The local URL remains a fallback, including for supported custom ports.
+After the first review and import, run `Start Workbench.command` from this
+folder on macOS. It downloads the verified macOS runtime when needed and opens
+Workbench Desktop. Confirm the desktop window opened. Use the local URL if the
+launcher reports that Desktop could not start.
 
 Verified Manager Edition users can opt into the Workbench-owned hourly light
 check using their existing daytime check preference. Use one hour at a time

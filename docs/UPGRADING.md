@@ -93,3 +93,11 @@ reports in private Team usage. The user accepts personally. Older anonymous
 receipts or download signups cannot authorize that link. Existing named receipts
 remain valid. During an outage, the sender keeps the latest unsent snapshot for
 each week and retries previously attempted payloads unchanged.
+
+The version appears at the bottom of the personal and manager views. The
+existing five-minute release check shows **Update available** when it verifies
+a newer stable version. **Update now** stages that exact package and verifies
+its checksum before stopping the current local server. It uses the same backup,
+manifest checks and workspace-preserving installer as the existing update path.
+Managed installs restart on their existing address. Development checkouts and
+preview holds stay outside this action.
