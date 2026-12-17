@@ -42,7 +42,22 @@ function callsFor(data,month,now,zone){
 function revenueFor(data,month){
  const s=data.snapshot||{},current=s.metrics?.revenue,history=s.scorecard_history?.months?.[month],monthly=s.monthly_metrics?.months?.[month]?.revenue||s.monthly_metrics?.[month]?.revenue;
  const candidates=[current,history,monthly].filter(r=>r?.month===month);
- return latest(candidates)||noRevenue(month);
+ const official=latest(candidates)||noRevenue(month),won=s.hubspot_won?.[month];
+ if(!won&&s.hubspot_won_state&&month===s.hubspot_won_current_month)
+  return {...official,...noRevenue(month),source_basis:'hubspot_won',deals:null};
+
+ if(!won)return official;
+ const officialTiers=new Map((official.deals||[]).map(row=>[String(row.id),row.tier]));
+ const deals=won.deals.map(row=>({...row,tier:officialTiers.get(String(row.id))||'Unclassified'}));
+ const count=tier=>deals.filter(row=>row.tier===tier).length;
+ const target=String(official.full_month_goal_display||'').replaceAll(',','').match(/^\$([\d.]+)([KMB])?$/i);
+ const goal=official.full_month_goal??(target?Number(target[1])*({K:1e3,M:1e6,B:1e9}[target[2]?.toUpperCase()]||1):null);
+ return {...official,...won,deals,source_basis:'hubspot_won',hex_as_of:official.as_of,
+  basis:'HubSpot Closed Won deals with logged PreSales work and verified net MRR.',
+  attainment:official.goal>0?won.actual/official.goal:null,
+  full_month_attainment_display:goal>0?(official.full_month_goal==null&&target?.[2]?'≈':'')+Math.round(won.actual/goal*100)+'%':null,
+  credited_deal_count:deals.length,led_wins:count('Led'),assisted_wins:count('Assisted'),
+  supported_wins:count('Supported'),unclassified_wins:count('Unclassified'),added_24h:null};
 }
 function roadblocksFor(data,month,now,zone){
  const ledger=data.product_roadblocks,rows=ledger?.roadblocks;
@@ -60,7 +75,7 @@ function project(data,selection,now=new Date()){
  // Mid-month is an explicit reference for month-only legacy drilldowns. The
  // separate observed/source clocks above always remain their actual values.
  const referenceDate=month===current?now:new Date(month+'-15T12:00:00Z');
- const sourceMonths=new Set([...Object.keys(s.scorecard_history?.months||{}),...Object.keys(s.monthly_metrics?.months||{}),s.month,month].filter(valid)),history={...(s.scorecard_history?.months||{})},activity={...(data.metric_insights?.monthly_activity||{})};
+ const sourceMonths=new Set([...Object.keys(s.scorecard_history?.months||{}),...Object.keys(s.monthly_metrics?.months||{}),...Object.keys(s.hubspot_won||{}),s.month,month].filter(valid)),history={...(s.scorecard_history?.months||{})},activity={...(data.metric_insights?.monthly_activity||{})};
  for(const key of sourceMonths){history[key]=revenueFor(data,key);activity[key]={...activity[key],calls:callsFor(data,key,now,zone)};}
  const scopedCosts={...data.automation_costs,months:Object.fromEntries(Object.entries(data.automation_costs?.months||{}).filter(([,row])=>row.reporting_scope==='daily_review_verified_windows'))};
  const projected={...data,automation_costs:scopedCosts,header_month:month,header_current_month:current,metric_insights:{...data.metric_insights,monthly_activity:activity},snapshot:{...s,month,scorecard_history:{...s.scorecard_history,months:history},metrics:{...s.metrics,calls,revenue},calls_records:rows,scorecard_reconciliation:revenue.reconciliation||{}}};

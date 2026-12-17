@@ -948,7 +948,7 @@ function helpPanel(profile) {
         'No verified manager action is available in the sources checked.','muted')]);
 }
 function contributorMetrics(profile) {
-  const sourceRows=profile.metrics.scorecards;
+  const sourceRows=WorkbenchCoachingProfile.contributorScorecards(profile.metrics);
   const latest=sourceRows[0]?.period || profile.metrics.capacity?.observed_on.slice(0,7);
   const [year,month]=latest ? latest.split('-').map(Number) : [0,0];
   const firstMonth=profileRange==='quarter' ? 1+Math.floor((month-1)/3)*3 : 1;
@@ -963,10 +963,14 @@ function contributorMetrics(profile) {
   const capacityHistory=profile.metrics.capacity_history.filter(row=>row.observed_on.slice(0,7)>=year+'-'+String(firstMonth).padStart(2,'0'));
   const table=append(el('div',undefined,'contributor-score-table'),...range.map(row=>
     append(el('div',undefined,'contributor-score-row'),
-      el('span',moneyPeriod(row.period)),el('span',row.mrr_actual ?? '—'),
-      el('span',(row.led+row.assisted)+' led/assisted wins'))));
-  return [profileGroup('Hex scorecards',range.length===1 ? 'One verified month is available in this view.' :
-    range.length ? 'Monthly source snapshots' : 'No verified monthly Hex history is loaded.',[controls,table]),
+      el('span',moneyPeriod(row.period)),el('span',WorkbenchCoachingProfile.contributorMoney(row.mrr_actual,row.currency)),
+      el('span',row.source_basis==='hubspot_won'?(row.closed_won_count==null?'HubSpot unavailable':row.closed_won_count+' deals won'):(row.led+row.assisted)+' led/assisted wins'))));
+  const won=range.flatMap(row=>row.worked_wins||[]);
+  const details=won.length?append(el('details',undefined,'compact-summary'),el('summary','Won deals'),
+      append(el('ul'),...won.map(row=>append(el('li'),
+        source('https://app.hubspot.com/contacts/53/record/0-3/'+encodeURIComponent(row.id),row.name),
+        document.createTextNode(' · '+WorkbenchCoachingProfile.contributorMoney(row.mrr)))))):null;
+  return [profileGroup('Revenue by month',range.length?null:'No verified revenue is available.',[controls,table,details].filter(Boolean)),
     profile.metrics.capacity ? profileGroup('Capacity benchmark',null,[
       el('p',[Number.isFinite(profile.metrics.capacity.worked_t30) ? profile.metrics.capacity.worked_t30+' worked deals' : '',
         Number.isFinite(profile.metrics.capacity.benchmark) ? profile.metrics.capacity.benchmark+' benchmark' : ''].filter(Boolean).join(' · '),'muted'),
@@ -1012,6 +1016,28 @@ async function showContributor(id, token, section) {
     if(section==='metrics'){
       WorkbenchCoachingProfile.renderContributorMetrics(scorecard,profile.metrics);
       append(content,scorecard,...contributorMetrics(profile));
+      if(profile.metrics.hubspot_won?.state==='checking'){
+        const sync=el('p','Checking HubSpot wins…','muted');
+        content.prepend(sync);
+        const timer=Date.now();
+        const refresh=async()=>{
+          if(token!==revision||Date.now()-timer>36_000)return;
+          try{
+            const response=await fetch('/api/leadership/contributor?person='+encodeURIComponent(id)+viewQuery(true),{cache:'no-store'});
+            if(!response.ok)return;
+            const updated=await response.json();
+            if(token!==revision)return;
+            if(updated.metrics.hubspot_won?.state==='checking'){
+              setTimeout(refresh,2500);
+              return;
+            }
+            contributorCache.set(id,{at:Date.now(),profile:updated});
+            WorkbenchCoachingProfile.renderContributorMetrics(scorecard,updated.metrics);
+            content.replaceChildren(scorecard,...contributorMetrics(updated).filter(Boolean));
+          }catch(_){sync.textContent='HubSpot refresh unavailable.';}
+        };
+        setTimeout(refresh,2500);
+      }
     }
     else {
       const {hex,...resources}=profile.resources||{};

@@ -1,5 +1,5 @@
 {
-  "release": "0.17.15",
+  "release": "0.17.16",
   "files": {
     ".agents/skills/presales-daily-closeout/SKILL.md": {
       "sha256": "b95b19429da1f8d69d7cb6e1b66f493e372d665d8afe284cb1eee2e7d4171af9",
@@ -54,16 +54,16 @@
       "bytes": 1070
     },
     "PACKAGE-REPORT.json": {
-      "sha256": "9f20835f868229ae4623341d1d6b2829e0a3945d60c3e738d2e3aa6f5b61d29b",
-      "bytes": 49324
+      "sha256": "9ffc2913f10d825c875ccdbef95f4b5e1644077ad461ccc88abee1acb8d000b1",
+      "bytes": 49521
     },
     "README.md": {
       "sha256": "0f82e68ebca0f76b7e244efeb36486c834d30905d55650c9a7517c459131f9c7",
       "bytes": 10837
     },
     "RELEASE-NOTES.md": {
-      "sha256": "954a74884845ab8e4e7898663084de5ede074999c767f6d3c5e32d2468147d66",
-      "bytes": 789
+      "sha256": "9132c227092dd8c49e8177eb326b83c03e080a2edc3d69d5c9fe83750d7fa535",
+      "bytes": 435
     },
     "SETUP-PROMPT.txt": {
       "sha256": "0d6692043fb448e74b5ede40da50b3b8af4027ea2c9c35fab2dc66c1032ffb7d",
@@ -90,7 +90,7 @@
       "bytes": 8747
     },
     "VERSION": {
-      "sha256": "6bd37c39caa0552e9aba60751c2256a7874bea780691073c1f0060a4c5695a89",
+      "sha256": "83ee179c5abc2e12f8d9d5ef899fcdefe4967ea323c49b43bc58a65a3f91e6c8",
       "bytes": 8
     },
     "app/THIRD-PARTY-NOTICES.txt": {
@@ -346,8 +346,8 @@
       "bytes": 41351
     },
     "app/coaching-profile.js": {
-      "sha256": "1f698e674bb1d8081e0f49583c1bbec3276a30bec0b670c6f9c7936e1182f8dd",
-      "bytes": 72035
+      "sha256": "616fcc45019ed4567361403de69b72cc2ada8e7883648b47c238830d4a6c30e2",
+      "bytes": 72852
     },
     "app/codex-usage.js": {
       "sha256": "914d46d55f9d48dce6326889243f85a0f05d49f40636893c7c74d46413e138cf",
@@ -498,16 +498,16 @@
       "bytes": 1197
     },
     "app/header-details.js": {
-      "sha256": "90268cbb3f13877cae47d531f789605eb12dbd6003368e14811db1c71dc7167d",
-      "bytes": 12234
+      "sha256": "cc52e88bdd28b5be3b91a2482cbabb087fdbfed9a8c3ef36afb4f6ed3befc50d",
+      "bytes": 13325
     },
     "app/header-month.css": {
       "sha256": "1fd61527e52125d730cb17c0a79412ad3f05ea9e8735b8ce2fa0f78ace5c5614",
       "bytes": 1766
     },
     "app/header-month.js": {
-      "sha256": "902fd49b2670be12be486cd70f1a4d9ba07c3ab41a2f7aa277246bd5a5bc1042",
-      "bytes": 10068
+      "sha256": "9d9f68b2da924a2b5cb1dd3d42ac217c06cbec9ebcf5cdccfeef864ace3449a9",
+      "bytes": 11346
     },
     "app/header-variants.css": {
       "sha256": "09fdbcd202e17146a5735a179426f165c19b94e27b32327b8586d146e2b2bc84",
@@ -533,6 +533,10 @@
       "sha256": "a195ba05b208dcc1e559b672ef1e08e55e505c262ab1b55f2f3265b3500a630d",
       "bytes": 36485
     },
+    "app/hubspot_won.py": {
+      "sha256": "e46d21fdf2139c28ddf84b980aec1001ef61f9c9eb542eb837e2fd1efcb3d66e",
+      "bytes": 10033
+    },
     "app/index.html": {
       "sha256": "0fc3855aa749a7f09dc46934dbcc324788b9eddc109a97a75b51c0c1a5dcfe34",
       "bytes": 156322
@@ -554,8 +558,8 @@
       "bytes": 11426
     },
     "app/leadership/app.js": {
-      "sha256": "676f1f46ec860801208844ef87c839080465554c3f214486ef424f68b5f6d783",
-      "bytes": 59834
+      "sha256": "b09195152f822f4762b366bb0a1ed49be005d79ede7c9b40035b2b63e2790336",
+      "bytes": 61446
     },
     "app/leadership/index.html": {
       "sha256": "f58a3ba8b21c09f9809eadad32d354e553f1c09dd3b715e2d3ff92221de97e9e",
@@ -642,8 +646,8 @@
       "bytes": 30649
     },
     "app/metrics-focus.js": {
-      "sha256": "aa59dd31b8ac282f8f64924c57a762c1e219e6df1c68d86375c8be756ad66421",
-      "bytes": 51503
+      "sha256": "588b8ecdc3bd973f19a3851d5fafc9919f3593a23254774db7f3c3184ca80372",
+      "bytes": 51781
     },
     "app/onboarding.py": {
       "sha256": "9aeaf5666d0e3c0011cdc7c3fd00f5c04e0b2126c5753b74918e2f751cae601c",
@@ -734,8 +738,8 @@
       "bytes": 15179
     },
     "app/presentation.js": {
-      "sha256": "cf5e818d6be74e77f5429959eeb26efa28fb59daaac60e54bb9acc4a9b616fed",
-      "bytes": 14230
+      "sha256": "c9ca5b73abc8fcb5865db91b908505faf8d438ba5d9a0d234eee2e6df5d4653d",
+      "bytes": 14399
     },
     "app/private-review.css": {
       "sha256": "f1a19a19fbb6353307e8963a431987803ee29e82bc21f5476d248a9676e00f59",
@@ -1214,8 +1218,8 @@
       "bytes": 7218
     },
     "docs/MANAGER-REVIEW.md": {
-      "sha256": "010cefd4acfecbdc56a8a0e4f98cf190a20ec0da6a857c82ee9f15451fad5b5d",
-      "bytes": 12438
+      "sha256": "8fb71e1446b7daca592aec6d768a564c567620e3ecc183415a92ac55562d9a38",
+      "bytes": 13368
     },
     "docs/ONBOARDING.md": {
       "sha256": "79fa4e555ab53ff5e941f5cb9d8b95b0f36dd84634c4bf3518e09ae3396175f0",
@@ -1605,6 +1609,10 @@
       "sha256": "325010e93efbb39051e3232c218c3840e672318f886a9446a1dc7a41883fd7f8",
       "bytes": 5605
     },
+    "scripts/test_hubspot_won.py": {
+      "sha256": "90ed389b680aa69285dea5f3507414d252b46174b48d5f2689e4ded66b5fe36b",
+      "bytes": 3583
+    },
     "scripts/test_import_history.py": {
       "sha256": "9c6095645d2bb751a59c854e45d04edf0e8908b9a82e0dec37eee622ec9a1b5d",
       "bytes": 8401
@@ -1914,8 +1922,8 @@
       "bytes": 337
     },
     "workbench.py": {
-      "sha256": "c351ea36569d7c2d82a97d98aa62d46141626e3a8cb9156d21bc2aea898bc66e",
-      "bytes": 92764
+      "sha256": "19b8eeaa824e7465db8ddff6d8a77603eeae430100c74e3cdaef6a7e5e4788f5",
+      "bytes": 93505
     }
   }
 }

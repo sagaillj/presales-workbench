@@ -29,6 +29,22 @@ direct reports and their displayed pictures. Confirm the manager's current Hex
 scorecard and capacity in Metrics. Keep any unmatched or inaccessible Hex rows
 visible as gaps and preserve the last verified date for retained figures.
 
+## Worked Closed Won revenue
+
+Each teammate's Metrics view starts a bounded background read using the signed-in
+manager's approved HubSpot connection. The report must be in the current verified
+roster. Workbench verifies the exact owner and keeps complete monthly snapshots.
+Only Closed Won deals with attributed PreSales work enter the count. Revenue
+uses HubSpot net MRR in USD. An incomplete or failed read leaves the last
+verified figures available. The worked-wins list links directly to HubSpot.
+
+During the existing team review use approved Hex history and detailed deal rows
+to cross-check attribution and reporting month. Check the upstream refresh time
+separately from the observation clock. Refresh stale data when permitted and
+retain the exact gap for differences after 48 hours. Keep the HubSpot revenue
+basis when Hex catches up. Historical months without a saved CRM inventory can
+use the existing Hex snapshots.
+
 ## Parallel team intake
 
 Run this in the manager's own verified Workbench during the existing evening review.

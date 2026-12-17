@@ -185,21 +185,37 @@ function render(host,profile,{showHeader=true}={}){
   section('Highlights',highlights,'No verified shared highlights yet.'));
  host.replaceChildren(...(showHeader?[header,grid]:[grid]));
 }
+function contributorScorecards(metrics){
+ const hex=metrics.scorecards||[];
+ const won=metrics.hubspot_won||{};
+ const rows=new Map(hex.map(row=>[row.period,row]));
+ if(won.current_month&&!won.months?.[won.current_month]){
+  const month=won.current_month;
+  rows.set(month,{...rows.get(month),period:month,mrr_actual:null,closed_won_count:null,source_basis:'hubspot_won'});
+ }
+ for(const [period,row] of Object.entries(won.months||{})){
+  rows.set(period,{...rows.get(period),period,mrr_actual:row.actual,currency:row.currency,
+                   closed_won_count:row.deals.length,source_basis:'hubspot_won',worked_wins:row.deals});
+ }
+ return [...rows.values()].sort((left,right)=>right.period.localeCompare(left.period));
+}
+function contributorMoney(amount,currency='USD'){
+ return typeof amount==='number'&&/^[A-Z]{3}$/.test(currency||'')?
+  new Intl.NumberFormat('en-US',{style:'currency',currency,maximumFractionDigits:2}).format(amount):amount??'—';
+}
 function renderContributorMetrics(host,metrics={}){
- const month=metrics.scorecards?.[0];
+ const month=contributorScorecards(metrics)[0];
  const activity=metrics.activity;
  const cap=metrics.capacity;
  const period=monthLabel(month?.period);
- const revenue=typeof month?.mrr_actual==='number'&&/^[A-Z]{3}$/.test(month.currency||'')?
-  new Intl.NumberFormat('en-US',{style:'currency',currency:month.currency,maximumFractionDigits:2}).format(month.mrr_actual):month?.mrr_actual;
+ const revenue=contributorMoney(month?.mrr_actual,month?.currency);
  const counts=[month?.led,month?.assisted,month?.supported];
  const metricsGrid=element('dl',null,'workspace-profile-scorecard');
  for(const [title,value,basis] of [
   ['Customer calls',activity?.customer_calls??month?.customer_calls,monthLabel(activity?.customer_calls!=null?activity.period:month?.period)],
   ['Roadblocks',activity?.roadblocks??month?.roadblocks,monthLabel(activity?.roadblocks!=null?activity.period:month?.period)],
-  ['Deals won',counts.every(Number.isInteger)?counts.reduce((total,count)=>total+count,0):null,
-   counts.every(Number.isInteger)?counts[0]+' led · '+counts[1]+' assisted · '+counts[2]+' supported':period],
-  ['Influenced MRR',revenue,period],
+  ['Deals won',month?.source_basis==='hubspot_won'?month.closed_won_count:counts.every(Number.isInteger)?counts.reduce((total,count)=>total+count,0):null,period],
+  ['Influenced MRR',revenue==='—'?null:revenue,period],
   ['Capacity (30 days)',Number.isFinite(cap?.capacity_t30)?cap.capacity_t30.toFixed(1)+'%':null,cap?.observed_on||'Hex unavailable'],
  ]){
   const metric=element('div');
@@ -1391,5 +1407,5 @@ doc.addEventListener('DOMContentLoaded',()=>{
  if(doc.body.classList.contains('manager'))installProfileActions();
 });
 root.addEventListener('storage',event=>{if(event.key===bannerPreference)applyScene(savedScene());});
-root.WorkbenchCoachingProfile={render,renderHeader,renderUsage,renderContributorMetrics,renderContributorSection,mountBanner};
+root.WorkbenchCoachingProfile={render,renderHeader,renderUsage,renderContributorMetrics,contributorScorecards,contributorMoney,renderContributorSection,mountBanner};
 })(globalThis);

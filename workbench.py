@@ -49,6 +49,7 @@ import review_evals
 import usage_reporting
 import backend_metrics
 import pipeline_activity
+import hubspot_won
 import codex_usage
 import career_opportunities
 import demo_preparation
@@ -146,6 +147,13 @@ class Store:
                 raise ValueError('Out-of-office connections changed. Restart Workbench to use the verified account settings.')
             return self.out_of_office
 
+    def won_revenue(self, pilot=None, member=''):
+        if self.mode!='personal':
+            return {}
+        def current():
+            return hubspot_won.authority(read_json(self.profile_path,self.profile),pilot,member)
+        return hubspot_won.project(self.root,self.folder,current(),current)
+
     def state(self):
         with self.lock:
             state=read_json(self.state_path);state['progress']=read_json(self.progress_path)
@@ -159,6 +167,10 @@ class Store:
             state['deal_signals']=deal_signals.public(self.root) if self.mode=='personal' else None
             if self.mode=='personal' and isinstance(state.get('snapshot'),dict):
                 state['snapshot']=self.workspace_schedule(state['snapshot'],profile)
+                won=self.won_revenue()
+                if won:
+                    state['snapshot'].update(hubspot_won=won['months'],hubspot_won_state=won['state'],
+                                             hubspot_won_current_month=won['current_month'])
             state['automation_features']=automation_preferences.state(profile)
             state['automation_features']['execution']=feature_execution.status(self.folder,state['automation_features'],profile)
             state['customization_journal']=local_changes.capture_status(self.root,force=False)
@@ -636,6 +648,7 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             if result:
                 snapshot=read_json(store.state_path,{}).get('snapshot') or {}
                 result['metrics']=own_profile_metrics(snapshot)
+                result['metrics']['hubspot_won']=store.won_revenue()
                 result['pipeline']=pipeline_activity.enrich(own_pipeline(store.root),store.folder,pipeline_activity.authorize(profile,None,''))
             return self.send(200,result)
         if route=='/api/edition':
@@ -693,6 +706,7 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
                     operator=read_json(store.profile_path,store.profile)
                     access=pipeline_activity.authorize(operator,pilot,selected[0])
                     profile['pipeline']=pipeline_activity.enrich(profile['pipeline'],store.folder,access,selected[0])
+                    profile['metrics']['hubspot_won']=store.won_revenue(pilot,selected[0])
                 return self.send(200,profile) if profile else self.send(404,{'error':'Direct report unavailable'})
             if route=='/api/leadership/daily-recap':
                 store=self.selected_store()
