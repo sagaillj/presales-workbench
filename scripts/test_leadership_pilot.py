@@ -97,6 +97,26 @@ class LeadershipTest(unittest.TestCase):
         self.assertEqual(report['metrics'][0]['led'],0)
         self.assertEqual(len(report['members']),2)
 
+    def test_hex_icons_have_verified_destinations_only(self):
+        self.roster()
+        url = 'https://app.hex.tech/reports/user-1'
+        row = {'member':'one','led':1,'assisted':1,'supported':0,'hex_profile_url':url}
+        report = {'manager_email':self.manager, 'verified':True, 'period':'2026-11',
+                  'source_url':'https://app.hex.tech/team','observed_at':self.now,
+                  'observed_on':self.now[:10],'metrics':[row],'members':[row]}
+        scope=self.pilot.scope()
+        def links():
+            return (self.pilot.metrics(scope,report)['metrics'][0].get('hex_profile_url'),
+                    self.pilot.capacity(scope,report)['members']['one'].get('hex_profile_url'))
+        self.assertEqual(links(),(url,url))
+        for invalid in (report['source_url'],'https://example.test/path','https://hex.tech.invalid/path',None):
+            row['hex_profile_url']=invalid
+            self.assertEqual(links(),(None,None))
+        row['hex_profile_url']=url
+        for key in ('metrics','members'):
+            report[key].append({**row,'member':'two'})
+        self.assertEqual(links(),(None,None))
+
     def test_local_roster_preview_does_not_use_manager_coaching_or_scorecard(self):
         self.roster()
         self.save('leadership/private-coaching.json', {'owner_email':self.manager,

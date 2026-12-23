@@ -54,7 +54,7 @@
  width:max-content;max-width:100%;min-width:0;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;
  border:1px solid #c4dcc13d;border-radius:10px;background:#0a1914d9
 }
-.workspace-profile-banner .workspace-profile-nav :is(button,a){flex:none;margin:0;padding:7px 9px;border:1px solid transparent;border-radius:7px;color:#e0ebe0;white-space:nowrap;font:600 12px/1.35 var(--ui-font,system-ui);text-decoration:none}
+.workspace-profile-banner .workspace-profile-nav :is(button,a){flex:none;margin:0;padding:7px 9px;border:1px solid transparent;border-radius:7px;background:#14211e;color:#e0ebe0;white-space:nowrap;font:600 12px/1.35 var(--ui-font,system-ui);text-decoration:none}
 .workspace-profile-banner .workspace-profile-nav :is(button,a)[aria-pressed=true]{background:#e2eddf;color:#163227;border-color:transparent}
 .workspace-profile-banner .workspace-profile-nav :is(button,a):focus-visible{outline-color:#bde2b7}
 .workspace-profile-banner:has(>.workspace-profile-actions){padding-block:55px 20px}
@@ -432,6 +432,7 @@ span.pipeline-shortcut-muted:hover{border-color:var(--line)}
 .pipeline-card>.pipeline-card-header{
  --ink:#fff;--muted:#f0f2f8;--link:#a7f7e9;--teal:#a7f7e9;--surface:#151a24;--paper:#10141e;--line:#495164;
 }
+.pipeline-card>.pipeline-card-header .pipeline-amount{color:var(--ink)}
 .pipeline-card>.pipeline-card-header :is(.pipeline-name,.pipeline-amount,.pipeline-close-date,.pipeline-next-action){
  text-shadow:0 1px 2px #0a0e18,0 1px 7px #0a0e18
 }

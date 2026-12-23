@@ -32,18 +32,39 @@ function displayDate(now,timezone){
  const ending=day%100>=11&&day%100<=13?'th':({1:'st',2:'nd',3:'rd'}[day%10]||'th');
  return parts.map(part=>part.type==='day'?part.value+ending:part.value).join('');
 }
+function batchBusy(queue){
+ return Boolean(queue?.dispatch?.running||queue?.dispatch?.review_required||
+                queue?.items?.some(row=>row.status==='running'));
+}
+function jobLabel(queue,row){
+ if(row.review_required)return 'Check previous outcome';
+ if(row.status!=='queued')return {running:'In progress',complete:'Completed',blocked:'Back on your list'}[row.status];
+ const dispatch=queue?.dispatch;
+ if(dispatch?.review_required)return 'Waiting for a previous outcome check';
+ if(dispatch?.starting_ids?.includes(row.task_id))return 'Starting Codex';
+ if(dispatch?.failed_ids?.includes(row.task_id))return 'Launch needs attention';
+ if(batchBusy(queue))return 'Waiting for another task';
+ if(!dispatch?.ready)return 'Queued · automatic launch unavailable';
+ if(dispatch.failed&&!dispatch.failed_ids?.length)return 'Launch needs attention';
+ return 'Queued';
+}
+function requestMessage(queue,id,name='Task'){
+ const row=queue?.items?.find(entry=>entry.task_id===id)||queue?.activity?.find(entry=>entry.task_id===id);
+ if(row?.return_pending||row?.status==='blocked')return row.reason||name+' needs attention.';
+ const action=queue?.activity?.find(entry=>entry.task_id===id)?.action_label||name;
+ return action+' · '+(jobLabel(queue,row||{task_id:id,status:'queued'})||'Saved');
+}
 function jobRows(queue){
  const doc=root.document;
  const list=doc.createElement('section');list.className='workbench-job-activity';list.setAttribute('aria-label','Done for you activity');
  for(const row of queue?.activity||[]){
-  const labels={queued:queue.dispatch?.ready?'Pending':'Pending · scheduled fallback',running:'In progress',complete:'Completed',blocked:'Back on your list'};
-  const label=labels[row.status];if(!label)continue;
+  const label=jobLabel(queue,row);if(!label)continue;
   const item=doc.createElement('div');item.className='feed-item workbench-job';item.dataset.jobStatus=row.status;
   const icon=doc.createElement('span');icon.className='feed-icon';icon.setAttribute('aria-hidden','true');
   icon.textContent=row.status==='complete'?'✓':row.status==='blocked'?'!':'◷';
   const content=doc.createElement('div');content.className='feed-copy';
   const title=doc.createElement('strong');title.textContent=row.title;
-  const detail=doc.createElement('small');detail.textContent='DFY · '+label+(row.reason?' · '+row.reason:'');
+  const detail=doc.createElement('small');detail.textContent=(row.action_label||'Do for me')+' · '+label+(row.reason?' · '+row.reason:'');
   content.append(title,detail);item.append(icon,content);list.append(item);
  }
  return list.childElementCount?list.outerHTML:'';
@@ -62,7 +83,8 @@ function trackJobs({getQueue,setQueue,redraw,refresh}){
   try{
    const response=await root.fetch(endpoint,{cache:'no-store'});if(!response.ok)return;
    const next=await response.json();
-   if(paused()||getQueue()!==prior||JSON.stringify(prior.activity)===JSON.stringify(next.activity))return;
+   if(paused()||getQueue()!==prior||(JSON.stringify(prior.activity)===JSON.stringify(next.activity)&&
+      JSON.stringify(prior.dispatch)===JSON.stringify(next.dispatch)))return;
    setQueue(next);redraw();
    if(next.activity.some(row=>['complete','blocked'].includes(row.status)&&prior.activity.some(old=>old.task_id===row.task_id&&old.status!==row.status)))refresh();
   }catch{}finally{busy=false;}
@@ -78,5 +100,5 @@ function trackJobs({getQueue,setQueue,redraw,refresh}){
  root.addEventListener('focus',resume);
  resume();
 }
-root.WorkbenchSchedule={actions,displayDate,safeLink,jobRows,trackJobs};
+root.WorkbenchSchedule={actions,displayDate,safeLink,jobRows,trackJobs,batchBusy,jobLabel,requestMessage};
 })(globalThis);

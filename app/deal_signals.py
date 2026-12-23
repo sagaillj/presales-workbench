@@ -15,6 +15,7 @@ from manager_continuity import obj, source
 from manager_policy import crm_matches, source_enabled, team_access
 from manager_sources import crm_filter, native, signed_in
 from recommendation_checks import current_evidence, disputed
+from profile_visuals import display_fields, saved as saved_profile_pipeline
 from usage_reporting import configured, edit_lock, read, require_acceptance, save
 from workbench_edition import public as edition
 
@@ -165,7 +166,7 @@ def query(scope, ids=None):
     """Apply owner filters server-side as well as checking every result locally."""
     assigned, pod = scope['assigned'], scope['pod']
     props = ['hs_object_id','hs_is_closed','dealname','hubspot_owner_id','closedate',
-             'hs_lastmodifieddate', 'dealstage', assigned, scope['forecast'], *scope['fields']]
+             'hs_lastmodifieddate', 'dealstage', 'amount', 'deal_currency_code', 'createdate', assigned, scope['forecast'], *scope['fields']]
     if scope['status']:
         props.append(scope['status'])
     def one_of(key, values):
@@ -244,7 +245,7 @@ def pipeline_deal(key, props, scope, status):
             close_date = date.fromisoformat(str(props.get('closedate'))).isoformat()
         except ValueError:
             close_date = None
-    return {'deal_id':key,'portal_id':scope['portal'],'owner_verified':True,'open':True,
+    return {**display_fields(props),'deal_id':key,'portal_id':scope['portal'],'owner_verified':True,'open':True,
             'name':name,'status':status.title(),'close_date':close_date,
             'stage_id':text(props.get('dealstage'),80),
             'deal_url':f"https://app.hubspot.com/contacts/{scope['portal']}/record/0-3/{key}"}
@@ -255,6 +256,7 @@ def own_pipeline(root, *, now=None):
     from contributor_profile import pipeline
     root = Path(root)
     now = now or datetime.now(timezone.utc)
+    baseline = saved_profile_pipeline(root,now)
     try:
         scope = authority(root,now)
         if scope and scope['role']=='ic':
@@ -262,13 +264,13 @@ def own_pipeline(root, *, now=None):
             if scan.get('binding') == scope['binding']:
                 receipt = obj(scan.get('own_pipeline'))
                 if receipt.get('checked_at') == scan.get('checked_at'):
-                    output = pipeline([receipt],now,False)
-                    if scan.get('state')!='checked' and output['state']=='verified':
+                    output = pipeline([receipt,baseline],now,False)
+                    if scan.get('state')!='checked' and output['state']=='verified' and instant(output['observed_at'])==instant(receipt.get('checked_at')):
                         output['state']='stale'
                     return output
     except (OSError,ValueError,AttributeError,KeyError,TypeError):
         pass
-    return pipeline([],now,False)
+    return pipeline([baseline],now,False)
 
 
 def topics(value):

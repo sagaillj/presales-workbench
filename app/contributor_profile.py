@@ -13,6 +13,10 @@ from manager_continuity import clip, lock, moment, obj, read, rows, source
 from manager_review import coaching, deal_url, readable, safe_packet
 from one_on_one_actions import display as action_status
 from usage_reporting import edit_lock
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+import math
+from urllib.parse import urlsplit
+from workbench_edition import avatar as verified_avatar
 
 PHASES = {'Weekly portfolio', '1:1 prep'}
 STATUSES = {'Active', 'Tracking'}
@@ -170,12 +174,17 @@ def workspace_identity(folder, identity):
     directory = obj(read(Path(folder)/'workbench-usage-directory.json', max_size=PACKET_LIMIT).get('people'))
     person = obj(directory.get(email))
     slack_id = clip(identity.get('slack_id') or person.get('slack_id'), 32)
-    if not email or person.get('email') != email or person.get('slack_id') != slack_id or not person.get('verified_at'):
+    seen = moment(person.get('verified_at'))
+    if not email or person.get('email') != email or person.get('slack_id') != slack_id or not seen or seen>now_at():
         person = {}
-    photo = clip(identity.get('avatar_url') or person.get('avatar_url'), 350)
-    if not (re.fullmatch(r'https://ca\.slack-edge\.com/[A-Z0-9]+-' + re.escape(slack_id) + r'-[0-9a-f]+-(?:72|192|512)', photo)
-            or re.fullmatch(r'https://avatars\.slack-edge\.com/\d{4}-\d\d-\d\d/[\w.-]+', photo)):
-        photo = None
+    receipt = read(Path(folder)/'profile-photo.json',max_size=4096)
+    checked = moment(receipt.get('observed_at'))
+    matched = (checked and checked<=now_at() and receipt.get('email')==email
+               and receipt.get('slack_id')==identity.get('slack_id')==slack_id
+               and receipt.get('workspace_id') and receipt['workspace_id']==identity.get('slack_workspace_id'))
+    photo = verified_avatar(slack_id,receipt.get('avatar_url') if matched else None,
+                   identity.get('avatar_url') if identity.get('slack_id') else None,
+                   person.get('avatar_url'),person.get('image_512'),person.get('image_192'))
     manager = obj(person.get('manager'))
     fields={'avatar_url':photo,'title':clip(identity.get('title'),120),
             'manager':clip(manager.get('name'),120) if manager.get('verified_at') else None}
@@ -218,6 +227,327 @@ def own_profile_metrics(snapshot, capacity=None):
     return {'scorecards':scores,'capacity':cap or None,'capacity_history':[]}
 
 
+STEP_DATE = re.compile(
+    r'^(?:Date:\s*|[A-Z]{2,4}\s*-\s*)?(?P<date>\d{4}-\d{2}-\d{2}|\d{1,2}[/\.]\d{1,2}(?:[/\.]\d{2,4})?)(?:\s*[-–:])?(?:\s+|$)'
+)
+STEP_HISTORY = re.compile(r'\s+(?:Date:\s*)?\d{1,2}[/\.]\d{1,2}(?:[/\.]\d{2,4})?\s*[-–:]\s+')
+
+
+def pipeline_step_headline(text, today):
+    """Keep old CRM log entries in the expanded card."""
+    leading = STEP_DATE.match(text)
+    day = None
+    if leading:
+        stamp = leading['date']
+        try:
+            if '-' in stamp:
+                day = date.fromisoformat(stamp)
+            else:
+                month, number, *explicit_year = map(int,re.split(r'[/\.]',stamp))
+                year = explicit_year[0] if explicit_year else today.year
+                if year < 100:
+                    year += 2000
+                day = date(year,month,number)
+                if not explicit_year and (day-today).days > 183:
+                    day = day.replace(year=year-1)
+                elif not explicit_year and (today-day).days > 183:
+                    day = day.replace(year=year+1)
+        except ValueError:
+            return ''
+        if today-day > timedelta(days=30):
+            return ''
+        text = STEP_HISTORY.split(text[leading.end():],maxsplit=1)[0]
+    text = re.sub(r'^Next steps?\s*[-–:]\s*','',text,flags=re.I).strip()
+    if not text or re.fullmatch(r'[a-zA-Z]{1,4}',text):
+        return ''
+    if re.search(r'\b(?:family|personal) emergency\b',text,re.I) and ',' in text:
+        text = text.split(',',1)[0]
+    if day and day > today:
+        text = f'{day:%b} {day.day} · {text}'
+    return clip(text,200)
+
+
+def pipeline_detail(row, now):
+    created = moment(row.get('createdate') or row.get('created_at'))
+    if created:
+        created = created.astimezone(ZoneInfo('America/New_York')).date().isoformat()
+    else:
+        try:
+            created = date.fromisoformat(row.get('opened_date','')).isoformat()
+        except (TypeError, ValueError):
+            created = None
+    next_step = clip(row.get('hs_next_step') or row.get('sales_next_step'),320)
+    today = now.astimezone(ZoneInfo('America/New_York')).date()
+    assignment = next((value for field in ('presales_solutions_engineer_assigned_date_53',
+                                           'presales_self_assigned_date_53','se_assigned_on')
+                       if isinstance(value := row.get(field),str) and value), '')
+    try:
+        assigned = date.fromisoformat(assignment[:10]).isoformat()
+    except ValueError:
+        assigned = None
+    if assigned and (assigned > today.isoformat() or created and assigned < created):
+        assigned = None
+    return {'opened_date':created, 'se_assigned_on':assigned, 'sales_next_step':next_step,
+            'sales_next_step_headline':pipeline_step_headline(next_step,today),
+            'sales_risk':clip(row.get('risk_to_deal_53') or row.get('sales_risk'),240).replace(';',', ')}
+
+
+def pipeline_meeting(value, now, preview):
+    meeting = obj(value)
+    starts = moment(meeting.get('starts_at'))
+    observed = moment(meeting.get('observed_at'))
+    link = source(meeting.get('source_url'), ('google.com','hubspot.com'))
+    if (meeting.get('verified') is True and readable(meeting,preview) and starts and starts > now
+            and observed and timedelta(0) <= now-observed <= timedelta(hours=24) and link
+            and meeting.get('status') in {'confirmed','scheduled'} and meeting.get('rsvp') != 'declined'):
+        label = {'demo':'Demo','prep':'Prep','call':'Deal call'}.get(meeting.get('kind'),'Meeting')
+        return {'starts_at':starts.isoformat(),'label':label,
+                'title':clip(meeting.get('title'),160),'source_url':link}
+    return None
+
+
+def pipeline_forecast(value, now, preview):
+    """Summarize documented SKU pricing within one currency and billing basis."""
+    row = obj(value)
+    when = moment(row.get('observed_at'))
+    context = source(row.get('conversation_url'))
+    basis = row.get('basis')
+    currency = row.get('currency')
+    line_items = rows(row.get('items'))
+    if (row.get('verified') is not True or not readable(row,preview) or not when
+            or not now-timedelta(days=30) <= when <= now or not context
+            or basis not in ('monthly','annual','contract') or not isinstance(currency,str)
+            or not re.fullmatch(r'[A-Z]{3}',currency) or not line_items or len(line_items)>100):
+        return None
+    amount = Decimal(0)
+    sources, skus = {context}, set()
+    for line in line_items:
+        sku = clip(line.get('sku'),100)
+        price_source = source(line.get('price_url'), ('hubspot.com','gong.io','google.com','slack.com'))
+        quantity = line.get('quantity')
+        if (not sku or sku in skus or not price_source or line.get('verified') is not True
+                or line.get('currency') != currency or line.get('basis') != basis
+                or type(quantity) is not int or not 0 < quantity <= 1_000_000):
+            return None
+        try:
+            unit = Decimal(str(line.get('net_unit_amount')))
+            if not unit.is_finite() or not 0 <= unit <= 100_000_000:
+                return None
+        except (InvalidOperation, ValueError):
+            return None
+        amount += unit*quantity
+        skus.add(sku)
+        sources.add(price_source)
+    result = {'amount':float(amount.quantize(Decimal('0.01'),rounding=ROUND_HALF_UP)),
+            'currency':currency,'basis':basis,'observed_at':when.isoformat(),
+            'context_url':context,'sku_count':len(skus),'price_urls':sorted(sources-{context})}
+    crm = obj(row.get('crm_amount'))
+    crm_at = moment(crm.get('observed_at'))
+    crm_source = source(crm.get('source_url'), ('app.hubspot.com',))
+    if (crm.get('verified') is True and crm_source and crm_at
+            and now-timedelta(days=30) <= crm_at <= now
+            and crm.get('basis') in ('monthly','annual','contract')
+            and (crm_amounts := pipeline_amounts(crm))):
+        result['crm_amount'] = {**crm_amounts, 'basis':crm['basis'], 'source_url':crm_source}
+    return result
+
+
+def pipeline_close_forecast(value, now, preview):
+    """Project only dated, attributable close timing for the current deal."""
+    row = obj(value)
+    when = moment(row.get('observed_at'))
+    evidence = source(row.get('source_url'))
+    reason = clip(row.get('reason'), 220)
+    kind = row.get('kind')
+    precision = row.get('precision', 'day')
+    if (row.get('verified') is not True or not readable(row, preview)
+            or not when or not now-timedelta(days=14) <= when <= now
+            or not reason or not evidence or kind not in ('estimate', 'earliest')
+            or precision not in ('day', 'month')):
+        return None
+    try:
+        start = date.fromisoformat(row.get('start_on', ''))
+        end = date.fromisoformat(row['end_on']) if row.get('end_on') else None
+    except (TypeError, ValueError):
+        return None
+    if (start < now.astimezone(ZoneInfo('America/New_York')).date()
+            or (end and (end < start or kind == 'earliest'))
+            or (precision == 'month' and (start.day != 1 or (end and end.day != 1)))):
+        return None
+    return {'kind': kind, 'precision': precision, 'start_on': start.isoformat(),
+            'end_on': end.isoformat() if end else None, 'source_url': evidence,
+            'observed_at': when.isoformat(), 'reason': reason,
+            **({'buyer_pause': True} if kind == 'earliest' and row.get('buyer_pause') is True else {})}
+
+
+def pipeline_amounts(row):
+    currency = row.get('deal_currency_code') or row.get('currency')
+    if not isinstance(currency,str) or not re.fullmatch(r'[A-Z]{3}',currency):
+        return {}
+    try:
+        amount = float(row['amount'])
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return {}
+    if not math.isfinite(amount) or type(row['amount']) is bool or not 0 <= amount <= 1e15:
+        return {}
+    result = {'amount':amount,'currency':currency}
+    try:
+        home = float(row['amount_in_home_currency'])
+        if math.isfinite(home) and not isinstance(row['amount_in_home_currency'],bool):
+            result['home_amount'] = home
+    except (KeyError, TypeError, ValueError, OverflowError):
+        pass
+    return result
+
+
+def pipeline_partner(value, preview):
+    """Project an explicitly verified partner with optional branded assets."""
+    record = obj(value)
+    name = clip(record.get('name'), 120)
+    if not name or record.get('verified') is not True or not readable(record, preview):
+        return None
+    partner = {'name': name}
+    website = clip(record.get('website'), 180)
+    if re.fullmatch(r'https://[A-Za-z0-9][A-Za-z0-9.-]*\.[A-Za-z]{2,63}/?', website):
+        partner['website'] = website
+    return partner
+
+
+def pipeline_call_volume(value, deal_id, now, preview):
+    """Project attributed, completed CRM calls from a terminal deal read."""
+    rollup = obj(value)
+    observed = moment(rollup.get('observed_at'))
+    if (rollup.get('verified') is not True or not readable(rollup, preview)
+            or rollup.get('source') != 'hubspot_completed_deal_calls'
+            or str(rollup.get('deal_id')) != str(deal_id)
+            or rollup.get('coverage') != 'terminal' or not observed or observed > now):
+        return None
+    keys = ('internal', 'external', 'partner', 'unclassified', 'unattributed')
+    counts = {key: rollup.get(key) for key in keys}
+    if any(type(count) is not int or not 0 <= count <= 100_000 for count in counts.values()):
+        return None
+    clocks = {}
+    for kind in ('presales','customer','unattributed'):
+        key = f'last_{kind}_call_at'
+        if (at := moment(rollup.get(key))) and at <= observed:
+            clocks[key] = at.isoformat()
+    types = []
+    for group in keys[:-1]:
+        values = obj(obj(rollup.get('types')).get(group))
+        clean = [(clip(label, 100), count) for label, count in values.items()
+                 if clip(label, 100) and type(count) is int and 0 < count <= counts[group]]
+        if sum(count for _, count in clean) == counts[group]:
+            types.extend({'group':group,'label':label,'count':count} for label,count in
+                         sorted(clean, key=lambda item: (-item[1], item[0].casefold())))
+    return {**counts, 'total': sum(counts[key] for key in keys[:-1]), 'types': types,
+            'observed_at': observed.isoformat(), **clocks}
+
+
+def pipeline_stage(stages, stage_id, entered_at, checked, now):
+    if not checked or not now-timedelta(days=8) <= checked <= now:
+        return None
+    stages = [{'id': item['id'], 'label': clip(item['label'], 90)}
+              for item in rows(stages) if clip(item.get('id'), 100) and clip(item.get('label'), 90)]
+    current = next((index for index, item in enumerate(stages) if item['id'] == stage_id), None)
+    if current is None:
+        return None
+    entered = moment(entered_at)
+    return {'labels': [item['label'] for item in stages], 'current': current,
+            'entered_at': entered.isoformat() if entered and entered <= checked else None}
+
+
+def pipeline_sales_contact(value):
+    person = obj(value)
+    name = clip(person.get('name'), 100)
+    if person.get('verified') is not True or not name:
+        return None
+    profile = {'name': name}
+    slack_id = person.get('slack_id')
+    team_id = person.get('slack_team_id')
+    if (re.fullmatch(r'[UW][A-Z0-9]{8,}', str(slack_id or ''))
+            and re.fullmatch(r'[TE][A-Z0-9]{8,}', str(team_id or ''))):
+        profile['slack_url'] = f'https://app.slack.com/client/{team_id}/{slack_id}'
+        if photo := verified_avatar(slack_id, person.get('avatar_url')):
+            profile['avatar_url'] = photo
+    return profile
+
+
+def pipeline_momentum(row, now):
+    """Express observed movement without assigning a probability to a deal."""
+    zone = ZoneInfo('America/New_York')
+    calls = obj(row.get('call_volume'))
+    observed = moment(calls.get('observed_at'))
+    current_calls = observed is not None and timedelta(0) <= now-observed <= timedelta(days=4)
+    customer = moment(calls.get('last_customer_call_at')) if current_calls else None
+    meeting = obj(row.get('next_meeting'))
+    starts = moment(meeting.get('starts_at'))
+    upcoming_demo = meeting.get('label') == 'Demo' and starts and now < starts <= now+timedelta(days=7)
+    close = obj(row.get('workbench_close'))
+    pause_at = moment(close.get('observed_at'))
+    if close.get('buyer_pause') is True and pause_at and (not customer or customer <= pause_at):
+        if not upcoming_demo or starts.astimezone(zone).date().isoformat() >= close['start_on']:
+            return {'state':'paused','label':'On hold','reason':close['reason'],'source_url':close['source_url']}
+    if customer and now-customer <= timedelta(days=7):
+        day = customer.astimezone(zone).date()
+        return {'state':'moving','label':'Moving','reason':
+                f'Customer call logged {day:%b} {day.day}.',
+                'source_url':row['url']}
+    if upcoming_demo:
+        day = starts.astimezone(zone).date()
+        return {'state':'moving','label':'Moving','reason':
+                f'Confirmed customer demo {day:%b} {day.day}.',
+                'source_url':meeting['source_url']}
+    last = moment(calls.get('last_presales_call_at')) if current_calls else None
+    if not last or now-last < timedelta(days=21) or (starts and starts > now):
+        return None
+    unresolved = moment(calls.get('last_unattributed_call_at'))
+    if (calls.get('unattributed') and not unresolved) or (unresolved and now-unresolved < timedelta(days=21)):
+        return None
+    cutoff = (now-timedelta(days=21)).astimezone(zone).date().isoformat()
+    note_date = obj(row.get('se_update')).get('source_date')
+    if row.get('weekly_change') or (note_date and note_date > cutoff):
+        return None
+    return {'state':'quiet','label':'Quiet','reason':f'Last logged PreSales call was {(now-last).days} days ago.',
+            'source_url':row['url']}
+
+
+def pipeline_resource_links(values, preview=False):
+    """Project links to verified deal artifacts while respecting preview visibility."""
+    links = {}
+    priority = {'customer_rfi':0,'customer_rfp':0,'rfi_response':1,'rfp_response':1,'requirements_sheet':1}
+    for row in rows(values):
+        if row.get('verified') is not True or not readable(row,preview):
+            continue
+        url = source(row.get('url'),('docs.google.com','drive.google.com','slack.com','mail.google.com'))
+        if not url:
+            continue
+        location = urlsplit(url)
+        host = location.hostname
+        if host == 'docs.google.com':
+            match = re.match(r'^/(document|spreadsheets|presentation)/d/([\w-]+)(?:/|$)',location.path,re.ASCII)
+            namespace = 'drive'
+        elif host == 'drive.google.com':
+            match = re.match(r'^/(file)/d/([\w-]+)(?:/|$)',location.path,re.ASCII)
+            namespace = 'drive'
+        elif host == 'mail.google.com' and re.fullmatch(r'/mail/u/\d*/',location.path):
+            match = re.fullmatch(r'(all|inbox|sent)/([a-zA-Z0-9]+)',location.fragment)
+            namespace = 'gmail'
+        elif host.endswith('.slack.com'):
+            match = re.fullmatch(r'/(files)/[UW][A-Z0-9]+/(F[A-Z0-9]+)(?:/[^/]+)?/?',location.path)
+            namespace = 'slack'
+        else:
+            continue
+        if not match:
+            continue
+        provider, ident = match.groups()
+        key = (namespace,ident)
+        label = clip(row.get('title') or row.get('label'),90)
+        rank = priority.get(row.get('kind'),2)
+        if key not in links or rank<links[key][0]:
+            links[key] = (rank,{'url':url,'label':label or ('Requirements spreadsheet' if provider=='spreadsheets' else 'Deal document')})
+    return [item for _,item in sorted(links.values(),key=lambda entry:entry[0])][:8]
+
+
 def pipeline(values, now, preview):
     records=[]
     for row in rows(values):
@@ -235,8 +565,66 @@ def pipeline(values, now, preview):
             try: end=date.fromisoformat(str(deal.get('close_date'))).isoformat()
             except ValueError: end=None
             unique[ident]={'id':ident,'name':title,'status':deal['status'],'close_date':end,'url':url,
-                           'stage_id':clip(deal.get('stage_id'),80),
+                           'stage_id':clip(deal.get('stage_id'),80),**(pipeline_amounts(deal) if not preview or readable(deal,True) else {}),**(pipeline_detail(deal,now) if not preview or readable(deal,True) else {}),
                            'events':evidence(deal.get('events'),at,preview)[:3]}
+            record = unique[ident]
+            if meeting := pipeline_meeting(deal.get('next_meeting'),now,preview):
+                record['next_meeting'] = meeting
+            stage = obj(deal.get('deal_stage'))
+            if stage.get('verified') is True and readable(stage, preview):
+                if projected := pipeline_stage(stage.get('stages'), stage.get('stage_id'),
+                                               stage.get('entered_at'), moment(stage.get('observed_at')), now):
+                    record['deal_stage'] = projected
+            for field, hosts in (
+                ('slack_url',('slack.com',)), ('gong_url',('gong.io',)),
+                ('room_url',('trumpet.app',)),
+            ):
+                if not preview and (link := source(deal.get(field),hosts)):
+                    record[field] = link
+            for audience in ('internal', 'partner'):
+                channel = obj(obj(deal.get('slack_channels')).get(audience))
+                if (channel.get('verified') is True and readable(channel, preview)
+                        and channel.get('external') is (audience == 'partner')):
+                    if link := source(channel.get('url'), ('slack.com',)):
+                        record[audience+'_slack_url'] = link
+            manager = obj(deal.get('sales_manager'))
+            if manager.get('verified') is True and readable(manager,preview):
+                record['sales_manager'] = clip(manager.get('name'),100)
+                if contact := pipeline_sales_contact(manager):
+                    record['sales_manager_contact'] = contact
+            owner = obj(deal.get('sales_owner'))
+            if readable(owner,preview) and (contact := pipeline_sales_contact(owner)):
+                record['sales_owner_contact'] = contact
+            director = obj(deal.get('sales_director'))
+            if readable(director,preview) and (contact := pipeline_sales_contact(director)):
+                record['sales_director_contact'] = contact
+            health = obj(deal.get('health'))
+            if (health.get('verified') is True and readable(health,preview)
+                    and health.get('source') == 'proves_deal_score_health_53'
+                    and health.get('color') in ('green','yellow','red')):
+                record['health'] = health['color']
+            sales_feedback = obj(deal.get('sales_feedback'))
+            if sales_feedback.get('verified') is True and readable(sales_feedback,preview):
+                record['sales_feedback'] = clip(sales_feedback.get('text'),320)
+                record['sales_feedback_url'] = source(sales_feedback.get('source_url'))
+            if not preview and (company := clip(deal.get('company_name'),180)):
+                record['company_name'] = company
+                website=clip(deal.get('company_website'),180)
+                if re.fullmatch(r'https://[A-Za-z0-9][A-Za-z0-9.-]*\.[A-Za-z]{2,63}/?',website):
+                    record['company_website'] = website
+            if partner := pipeline_partner(deal.get('partner'),preview):
+                record['partner'] = partner
+            if resources := pipeline_resource_links(deal.get('resource_links'),preview):
+                record['resource_links'] = resources
+            if forecast := pipeline_forecast(deal.get('forecast'),at,preview):
+                record['workbench_forecast'] = forecast
+            if forecast := pipeline_close_forecast(deal.get('close_forecast'),at,preview):
+                record['workbench_close'] = forecast
+            if call_volume := pipeline_call_volume(deal.get('call_volume'),ident,now,preview):
+                record['call_volume'] = call_volume
+            note = obj(deal.get('tech_win_friction'))
+            if note.get('verified') is True and readable(note,preview) and clip(note.get('summary'),280):
+                record['tech_win_friction']={'summary':clip(note.get('summary'),280)}
         total=row.get('expected_count')
         current=len(unique)
         complete=(row.get('inventory_complete') is True and type(total) is int and total==current)
@@ -260,6 +648,17 @@ def pipeline(values, now, preview):
         elif prior and prior[2]:
             delta.append('New to the Active or Tracking list')
         changes=[event for event in row['events'] if not prior or moment(event['observed_at'])>prior[0]]
+        recent = [event for event in row['events'] if checked-timedelta(days=7) <= moment(event['observed_at'])]
+        if recent:
+            newest = max(recent,key=lambda event:moment(event['observed_at']))
+            row['weekly_change'] = newest['text']
+            row['weekly_change_url'] = newest['source_url']
+        if prior and prior[0] >= checked-timedelta(days=7):
+            row['weekly_baseline_on'] = prior[0].astimezone(ZoneInfo('America/New_York')).date().isoformat()
+            if delta and not recent:
+                row['weekly_change'] = ' · '.join(delta)
+        if complete and now-checked <= timedelta(days=8) and (momentum := pipeline_momentum(row,now)):
+            row['momentum'] = momentum
         display={key:value for key,value in row.items() if key!='stage_id'}
         deals.append({**display,'delta':delta,'events':changes})
     deals.sort(key=lambda row:(row['status']!='Active',not bool(row['delta'] or row['events']),row['name'].casefold()))

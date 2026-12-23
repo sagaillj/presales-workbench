@@ -33,6 +33,102 @@ def receipt(at, status, close):
 
 
 class ContributorTests(unittest.TestCase):
+    def test_momentum_requires_current_deal_evidence(self):
+        row = {'url': DEAL}
+        calls = {'observed_at': NOW.isoformat(),
+                 'last_presales_call_at': date_offset(-22),
+                 'last_customer_call_at': date_offset(-22),
+                 'unattributed': 0}
+        self.assertIsNone(profile.pipeline_momentum(row, NOW))
+        self.assertEqual(profile.pipeline_momentum({**row, 'call_volume': calls}, NOW)['state'], 'quiet')
+        self.assertIsNone(profile.pipeline_momentum({**row, 'call_volume': {
+            **calls, 'unattributed': 1, 'last_unattributed_call_at': date_offset(-2)}}, NOW))
+        self.assertIsNone(profile.pipeline_momentum({**row, 'call_volume': {
+            **calls, 'observed_at': date_offset(-5)}}, NOW))
+        self.assertIsNone(profile.pipeline_momentum({**row, 'call_volume': calls,
+                         'se_update': {'source_date': date_offset(-2)[:10]}}, NOW))
+        paused = {**row, 'workbench_close': {'buyer_pause': True, 'observed_at': date_offset(-3),
+                  'start_on': date_offset(22)[:10], 'reason': 'Buyer deferred evaluation.', 'source_url': DEAL}}
+        self.assertEqual(profile.pipeline_momentum(paused, NOW)['state'], 'paused')
+        self.assertEqual(profile.pipeline_momentum({**paused, 'call_volume': {
+            **calls, 'last_customer_call_at': date_offset(-1)}}, NOW)['state'], 'moving')
+
+    def test_pipeline_call_volume_requires_a_terminal_exact_deal_read(self):
+        volume = {'deal_id': '1', 'source': 'hubspot_completed_deal_calls',
+                  'verified': True, 'visibility': 'shared', 'coverage': 'terminal',
+                  'observed_at': NOW.isoformat(), 'internal': 2,
+                  'external': 2, 'partner': 1, 'unclassified': 0, 'unattributed': 1,
+                  'types':{'external':{'Discovery - Tech Discovery':1,'Solution Considerations - Presales Led Demo':1},
+                           'internal':{'Internal - Deal Team Sync':1}}}
+        result = profile.pipeline_call_volume(volume, '1', NOW, True)
+        self.assertEqual((result['total'],result['partner'],result['unattributed']), (5,1,1))
+        self.assertEqual([row['label'] for row in result['types']],
+                         ['Discovery - Tech Discovery','Solution Considerations - Presales Led Demo'])
+        self.assertIsNone(profile.pipeline_call_volume(volume, '2', NOW, True))
+        self.assertIsNone(profile.pipeline_call_volume({**volume,'coverage':'partial'}, '1', NOW, True))
+        self.assertIsNone(profile.pipeline_call_volume({**volume,'visibility':'private'}, '1', NOW, True))
+        self.assertIsNone(profile.pipeline_call_volume({**volume,'partner':True}, '1', NOW, False))
+
+    def test_close_forecast_preserves_a_lower_bound_and_requires_current_shared_evidence(self):
+        timing = {'kind': 'earliest', 'precision': 'month', 'start_on': '2027-01-01',
+                  'observed_at': NOW.isoformat(), 'source_url': DEAL,
+                  'reason': 'Buyer moved evaluation to January.', 'verified': True}
+        self.assertEqual(profile.pipeline_close_forecast(timing, NOW, False)['kind'], 'earliest')
+        self.assertIsNone(profile.pipeline_close_forecast(timing, NOW, True))
+        self.assertIsNone(profile.pipeline_close_forecast({**timing, 'end_on': '2027-02-01'}, NOW, False))
+        self.assertIsNone(profile.pipeline_close_forecast({**timing, 'start_on': '2027-01-02'}, NOW, False))
+        self.assertIsNone(profile.pipeline_close_forecast({**timing, 'observed_at': date_offset(-15)}, NOW, False))
+        self.assertEqual(profile.pipeline_close_forecast({**timing, 'kind': 'estimate',
+                         'visibility': 'shared', 'end_on': '2027-02-01'}, NOW, True)['end_on'], '2027-02-01')
+
+    def test_collapsed_crm_headline_skips_history_and_keeps_a_future_note_date(self):
+        today=NOW.date()
+        self.assertEqual(profile.pipeline_step_headline('09/18 - RFP due 09/04 - internal sync',today),'')
+        self.assertEqual(profile.pipeline_step_headline('12/09 - Send the quote. 11/15 - discovery',today),'Send the quote.')
+        self.assertEqual(profile.pipeline_step_headline('01/15 - Send RFP',today),'Jan 15 · Send RFP')
+        self.assertEqual(profile.pipeline_step_headline('2026-12-01 akm',today),'')
+
+    def test_pipeline_meeting_is_future_current_and_shared_in_a_preview(self):
+        event={'observed_at':date_offset(0),'starts_at':date_offset(1),'status':'confirmed',
+               'source_url':CALENDAR,'verified':True,'visibility':'shared','kind':'prep'}
+        self.assertEqual(profile.pipeline_meeting(event,NOW,True)['label'],'Prep')
+        self.assertIsNone(profile.pipeline_meeting({**event,'visibility':'private'},NOW,True))
+        self.assertIsNone(profile.pipeline_meeting({**event,'rsvp':'declined'},NOW,False))
+        self.assertIsNone(profile.pipeline_meeting({**event,'starts_at':date_offset(-1)},NOW,False))
+        self.assertIsNone(profile.pipeline_meeting({**event,'observed_at':date_offset(-2)},NOW,False))
+
+    def test_forecast_requires_current_conversation_and_priced_skus_in_one_basis(self):
+        evidence = {'observed_at':date_offset(-1),'verified':True,'visibility':'private',
+                    'conversation_url':GONG,'basis':'annual','currency':'USD','items':[
+                        {'sku':'Support seats','quantity':3,'net_unit_amount':'120.50','basis':'annual',
+                         'currency':'USD','price_url':DEAL,'verified':True},
+                    ]}
+        forecast = profile.pipeline_forecast(evidence,NOW,False)
+        self.assertEqual((forecast['amount'],forecast['basis'],forecast['sku_count']),(361.5,'annual',1))
+        self.assertNotIn('crm_amount',forecast)
+        crm = {'source_url':DEAL,'observed_at':date_offset(0),'verified':True,
+               'amount':500,'currency':'USD','basis':'annual'}
+        self.assertEqual(profile.pipeline_forecast({**evidence,'crm_amount':crm},NOW,False)['crm_amount']['amount'],500)
+        for unverified in ({**crm,'verified':False},{**crm,'observed_at':date_offset(-31)},{**crm,'basis':'unknown'}):
+            self.assertNotIn('crm_amount',profile.pipeline_forecast({**evidence,'crm_amount':unverified},NOW,False))
+        self.assertIsNone(profile.pipeline_forecast(evidence,NOW,True))
+        self.assertIsNone(profile.pipeline_forecast({**evidence,'conversation_url':''},NOW,False))
+        self.assertIsNone(profile.pipeline_forecast({**evidence,'observed_at':date_offset(-31)},NOW,False))
+        evidence['items'][0]['basis']='monthly'
+        self.assertIsNone(profile.pipeline_forecast(evidence,NOW,False))
+
+    def test_resource_tray_prefers_verified_intake_files_and_preserves_audience(self):
+        proposal = {'url':'https://docs.google.com/document/d/proposal/edit','title':'RFI response',
+                    'kind':'rfi_response','verified':True,'visibility':'shared'}
+        request = {'url':'https://work.enterprise.slack.com/files/U123/F045/requirements.pdf',
+                   'title':'Customer RFI PDF','kind':'customer_rfi','verified':True,'visibility':'private'}
+        duplicate = {**proposal,'url':proposal['url']+'?usp=sharing'}
+        misplaced = {**request,'url':'https://work.slack.com/archives/C123/p123'}
+        unverified = {**request,'verified':False,'url':'https://work.slack.com/files/U123/F046/draft.pdf'}
+        links = profile.pipeline_resource_links([proposal,duplicate,misplaced,unverified,request])
+        self.assertEqual([row['label'] for row in links],['Customer RFI PDF','RFI response'])
+        self.assertEqual([row['label'] for row in profile.pipeline_resource_links([request,proposal],True)],['RFI response'])
+
     def test_first_review_covers_all_reports_and_preserves_a_verified_lane(self):
         scope={**SCOPE,'members':[{'id':f'report-{i}'} for i in range(8)]}
         planned=profile.initial_checks(scope,{},at=NOW)

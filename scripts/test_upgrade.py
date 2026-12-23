@@ -4,12 +4,74 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 spec=importlib.util.spec_from_file_location('upgrade',Path(__file__).with_name('upgrade_existing.py'));m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 def make(root,text):
     root.mkdir();(root/'workbench.py').write_text(text);(root/'VERSION').write_text('0.0.1')
     (root/'BUNDLE-MANIFEST.json').write_text(json.dumps({'files':{n:{'sha256':hashlib.sha256((root/n).read_bytes()).hexdigest()} for n in ['workbench.py','VERSION']}}))
+
+def add_file(root, name, content):
+    p=root/name
+    p.parent.mkdir(exist_ok=True,parents=True)
+    p.write_bytes(content)
+    files=m.entries(root)
+    files[name]={'sha256':m.digest(p)}
+    (root/'BUNDLE-MANIFEST.json').write_text(json.dumps({'files':files}))
+
 class UpgradeTests(unittest.TestCase):
+    def test_restores_only_missing_bundled_images_and_fonts(self):
+        with tempfile.TemporaryDirectory() as t:
+            a,b=Path(t)/'new',Path(t)/'existing'
+            missing=['app/branding/hex-icon.png','app/branding/pipeline-landscapes/shore.jpg',
+                     'app/branding/lexend-deca.ttf','desktop/Workbench.icns']
+            edited='app/branding/slack-icon.svg'
+            for root in a,b:
+                make(root,'original')
+                for name in [*missing,edited,'app/branding/CREDITS.md','app/personal.js']:
+                    add_file(root,name,b'original')
+            add_file(a,missing[1],b'new scene')
+            for name in [*missing,'app/branding/CREDITS.md','app/personal.js']:
+                (b/name).unlink()
+            (b/edited).write_bytes(b'local customization')
+            result=m.upgrade(a,b)
+            self.assertCountEqual(result['restored_assets'],missing)
+            self.assertIn('hex-icon.png',(Path(result['backup'])/'LOCAL-CHANGES.before-repair.md').read_text())
+            for name in missing:self.assertEqual((a/name).read_bytes(),(b/name).read_bytes())
+            self.assertEqual((b/edited).read_bytes(),b'local customization')
+            self.assertFalse((b/'app/personal.js').exists())
+            self.assertFalse((b/'app/branding/CREDITS.md').exists())
+            self.assertEqual(m.upgrade(a,b)['restored_assets'],[])
+
+    def test_corrupt_repair_source_rejected_before_writing(self):
+        with tempfile.TemporaryDirectory() as t:
+            a,b=Path(t)/'new',Path(t)/'existing'
+            name='app/branding/hex-icon.png'
+            for root in a,b:
+                make(root,'original')
+                add_file(root,name,b'original')
+            (b/name).unlink()
+            (a/name).write_bytes(b'unverified')
+            with self.assertRaisesRegex(ValueError,'failed manifest'):m.upgrade(a,b)
+            self.assertFalse((b/name).exists())
+            self.assertFalse((b/'workspace').exists())
+
+    def test_failed_repair_readback_rolls_back_upgrade(self):
+        with tempfile.TemporaryDirectory() as t:
+            a,b=Path(t)/'new',Path(t)/'existing'
+            name='app/branding/hex-icon.png'
+            for root in a,b:
+                make(root,root.name)
+                add_file(root,name,b'original')
+            (b/name).unlink()
+            manifest=(b/'BUNDLE-MANIFEST.json').read_bytes()
+            digest=m.digest
+            with patch.object(m,'digest',side_effect=lambda p:'bad' if p==(b/name).resolve() else digest(p)):
+                with self.assertRaisesRegex(ValueError,'failed verification'):m.upgrade(a,b)
+            self.assertFalse((b/name).exists())
+            self.assertEqual((b/'workbench.py').read_text(),'existing')
+            self.assertEqual((b/'BUNDLE-MANIFEST.json').read_bytes(),manifest)
+
     def test_upgrade_preserves_private_profile_and_progress(self):
         with tempfile.TemporaryDirectory() as t:
             a,b=Path(t)/'new',Path(t)/'existing';make(a,'new');make(b,'old')

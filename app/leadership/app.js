@@ -83,6 +83,26 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyManage
 window.addEventListener('storage',event=>{
   if(event.key===managerThemeKey||event.key==='workbench-theme')applyManagerTheme();
 });
+const managerSettingsTabs=[...managerSettings?.querySelectorAll('.manager-settings-tabs [role="tab"]')||[]];
+function selectManagerSettingsTab(current){
+  for(const tab of managerSettingsTabs){
+    const active=tab===current;
+    tab.setAttribute('aria-selected',String(active));
+    tab.tabIndex=active?0:-1;
+    document.getElementById(tab.getAttribute('aria-controls')).hidden=!active;
+  }
+}
+for(const tab of managerSettingsTabs){
+  tab.addEventListener('click',()=>selectManagerSettingsTab(tab));
+  tab.addEventListener('keydown',event=>{
+    const next=event.key==='Home'?managerSettingsTabs[0]:event.key==='End'?managerSettingsTabs.at(-1):
+      ['ArrowLeft','ArrowRight'].includes(event.key)?managerSettingsTabs.find(item=>item!==tab):null;
+    if(!next)return;
+    event.preventDefault();
+    selectManagerSettingsTab(next);
+    next.focus();
+  });
+}
 managerSettingsToggle?.addEventListener('click',()=>managerSettings.showModal());
 managerSettings?.querySelector('.manager-settings-close').addEventListener('click',()=>managerSettings.close());
 managerSettings?.addEventListener('close',()=>managerSettingsToggle.focus());
@@ -230,7 +250,8 @@ function closeProfile() {
   }
 }
 function memberHexLink(member, href) {
-  const link = href ? source(href) : linkToProfile(member.id, '');
+  if (!href) return null;
+  const link = source(href);
   link.className = 'member-slack';
   link.title = 'Open ' + member.name + '’s Hex scorecard';
   link.setAttribute('aria-label', link.title);
@@ -261,9 +282,9 @@ function reportCard(member) {
     icon.alt = '';
     slack.append(icon);
   }
-  const score = data.scorecard?.members?.[member.id];
-  const hexUrl = member.hex_profile_url || score?.hex_profile_url || metrics?.hex_profile_url;
-  const hex = data.mode === 'sample' && !hexUrl ? null : memberHexLink(member, hexUrl);
+  const report = data.scorecards?.[selectedMonth] || data.metrics;
+  const score = report?.mode === 'verified' && report.metrics?.find(row => row.member === member.id);
+  const hex = memberHexLink(member, score?.hex_profile_url || metrics?.hex_profile_url);
   const capacity = Number.isFinite(metrics?.capacity_t30) ?
     append(el('p',undefined,'member-capacity'),el('span','Capacity'),el('strong',capacityValue(metrics,'capacity_t30'))) : null;
   if(capacity)capacity.title = '30-day capacity · Observed ' + calendarDate(snapshot.observed_on);

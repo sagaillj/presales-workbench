@@ -1,4 +1,7 @@
-import json,tempfile,unittest
+import importlib.util,json,tempfile,unittest
+from io import BytesIO
+from types import SimpleNamespace
+from unittest.mock import patch
 from pathlib import Path
 from datetime import datetime,timezone,timedelta
 import sys
@@ -13,6 +16,36 @@ class UpdateQueueTest(unittest.TestCase):
   tag='v9.1.0';return {'id':123,'tag_name':tag,'html_url':'https://github.com/sagaillj/presales-workbench/releases/tag/'+tag,'assets':[{'name':n,'browser_download_url':'https://github.com/sagaillj/presales-workbench/releases/download/'+tag+'/'+n} for n in ['presales-workbench-starter-latest.zip','presales-workbench-starter-latest.sha256']]}
  def check(self,**kw):return updates.state(self.root,now=self.now,fetch=self.fetch,installed='0.5.1',**kw)
  def action(self,**body):return updates.update(self.root,body,now=self.now,fetch=self.fetch,installed='0.5.1')
+ def test_manual_check_returns_same_install_context_as_footer_refresh(self):
+  spec=importlib.util.spec_from_file_location('portable_update_routes',Path(__file__).resolve().parents[1]/'workbench.py')
+  app=importlib.util.module_from_spec(spec);spec.loader.exec_module(app)
+  store=SimpleNamespace(root=self.root,mode='personal',folder=self.root/'workspace'/'personal')
+  store.folder.mkdir(parents=True)
+  (self.root/'VERSION').write_text('0.5.1')
+  (self.root/'BUNDLE-MANIFEST.json').write_text('{}')
+  handler=app.Handler.__new__(app.Handler)
+  handler.server=SimpleNamespace(server_address=('127.0.0.1',8771),store=store)
+  handler.path='/api/workbench-update?mode=personal'
+  handler.selected_store=lambda:store
+  handler.send=lambda status,value:(status,value)
+  def post(**action):
+   raw=json.dumps(action).encode()
+   handler.rfile=BytesIO(raw);handler.headers={'Content-Length':str(len(raw))}
+   status,result=handler.do_POST()
+   self.assertEqual(status,200,result)
+   return result
+  release_status=updates.feedback.release_status
+  with patch.object(app,'ROOT',self.root), patch.object(updates.feedback,'release_status',side_effect=lambda installed,fetch:release_status(installed,self.fetch)):
+   checked=post(action='check')
+   self.assertTrue(checked['available'])
+   self.assertTrue(checked['managed_install'])
+   self.assertEqual(checked['installed'],'0.5.1')
+   self.assertEqual(handler.do_GET(),(200,checked))
+   self.assertTrue(post(action='install_at_launch',enabled=False)['managed_install'])
+   (store.folder.parent/'workbench-local-preview.json').write_text('{"active":true}')
+   self.assertTrue(post(action='check')['update_hold'])
+   (self.root/'.git').mkdir()
+   self.assertFalse(post(action='check')['managed_install'])
  def test_daily_cache_and_opt_out(self):
   self.assertTrue(self.check()['available']);self.check();self.assertEqual(self.hits,1)
   self.now+=timedelta(days=1);self.check();self.assertEqual(self.hits,2)

@@ -222,3 +222,8 @@ tr:last-child td{border-bottom:0}
  .manager .kpis{grid-template-columns:minmax(0,1fr)}
  .manager .kpi{min-width:0;overflow-wrap:anywhere}
 }
+
+.manager-settings-tabs{display:flex;gap:6px;margin-bottom:15px;border-bottom:1px solid var(--line)}
+.manager-settings-tabs button{padding:8px 9px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--muted);font:inherit;font-size:12px;cursor:pointer}
+.manager-settings-tabs button[aria-selected=true]{border-bottom-color:var(--teal);color:var(--ink)}
+.manager-settings [hidden]{display:none!important}

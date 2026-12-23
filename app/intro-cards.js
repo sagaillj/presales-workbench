@@ -96,6 +96,7 @@ globalThis.WorkbenchIntroCards=(()=>{
    controls.innerHTML='<button type="submit" class="quiet-button">Do this for me</button><button type="button" class="quiet-button" title="Add context to Do this for me" aria-label="Add context to Do this for me" aria-expanded="false">⌄</button>';
    const [submit,extra]=controls.children;
    submit.setAttribute('form',form.id);
+   submit.textContent=slack?'Send Slack and book':'Book meeting';
    submit.title=slack?'Send your Slack draft, then book the selected 30-minute time.':'Book the selected 30-minute time.';
    submit.disabled=task.delegation_issue?.return_pending===true||task.returned_snapshot===true;
    extra.onclick=()=>{
@@ -113,6 +114,7 @@ globalThis.WorkbenchIntroCards=(()=>{
      const response=await fetch(api('/api/do-for-me'),{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({action:'queue',task_id:id,input_revision:schema.revision,context:values.get('context')||'',inputs})});
      if(!response.ok)throw Error((await response.json()).error||'Could not queue this introduction.');
+     document.dispatchEvent(new Event('workbench-dfy-activity'));
      await load();
     }catch(problem){error.textContent=problem.message;error.hidden=false;}
     finally{submit.disabled=false;}

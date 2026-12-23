@@ -10,3 +10,5 @@ Follow ../../../docs/ONBOARDING.md. Keep onboarding in the assistant chat with n
 Default recurring setup creates only the agreed daily main review. Daytime communication checks start OFF; saved suggested times do not enable them. Create their native job only after explicit user opt-in and schedules.light.enabled is true. Preserve existing user choices and verified active legacy light jobs on upgrade; never stop them because the new-user default changed.
 
 During the approved first review, show the first verified, useful action in chat as soon as it is ready. Follow the first-action guidance in ../../../docs/ONBOARDING.md. Keep going with the remaining checks and never manufacture a task.
+
+During the approved review follow ../../../docs/PROFILE-VISUALS.md for matching headshots, pipeline coverage, logos and Hex. Preserve verified evidence and user choices.

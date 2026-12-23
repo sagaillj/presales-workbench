@@ -117,14 +117,8 @@ function installProfileActions(){
  if(profileActions)return profileActions;
  const gear=doc.getElementById('settings-toggle');
  if(!gear)return null;
- const stack=gear.closest('.ooo-utility-stack');
- const review=stack?.querySelector('.manual-review-controls');
- if(review)stack.before(review);
  const actions=element('div',null,'workspace-profile-actions');
  const buttons=element('div',null,'workspace-profile-tools');
- const leave=doc.getElementById('ooo-toggle');
- if(leave)buttons.prepend(leave);
- if(stack&&!stack.children.length)stack.remove();
  const carousel=element('div',null,'workspace-banner-arrows');
  carousel.setAttribute('role','group');carousel.setAttribute('aria-label','Cycle profile backgrounds');
  const keys=Object.keys(bannerScenes);
@@ -1136,7 +1130,11 @@ function pipelineCloseRange(filter,today){
  return {from:boundary(month-1+offset,1),to:boundary(month+offset,0)};
 }
 function pipelineDealScenes(deals){
- return new Map(deals.slice(0,pipelineFallbackScenes.length).map((row,index)=>[row.id,pipelineFallbackScenes[index]]));
+ // Deterministic for the same deal set, even across different sort orders.
+ const scenes=new Map();
+ const sorted=deals.slice().sort((a,b)=>String(a.id).localeCompare(String(b.id)));
+ sorted.forEach((row,index)=>scenes.set(row.id,pipelineFallbackScenes[index % pipelineFallbackScenes.length]));
+ return scenes;
 }
 function renderPipeline(grid,profile,pipeline){
  grid.classList.add('profile-pipeline');
@@ -1149,7 +1147,7 @@ function renderPipeline(grid,profile,pipeline){
  }
  const key=profile.person?.id||profile.id||profile.email||profile.name||'personal';
  const access=pipeline.email_access;
- const engineer={name:profile.name||profile.shared_profile?.name,avatar_url:profile.avatar_url||profile.shared_profile?.avatar_url};
+ const engineer={name:profile.person?.name||profile.name||profile.shared_profile?.name,avatar_url:profile.person?.avatar_url||profile.avatar_url||profile.shared_profile?.avatar_url};
  const today=pipelineDay.format(new Date());
  const deals=(pipeline.deals||[]).filter(deal=>['Active','Tracking'].includes(deal.status));
  const scenes=pipelineDealScenes(deals);
@@ -1336,7 +1334,11 @@ async function load(host,section){
  host.setAttribute('aria-busy','true');
  try{
   const profile=await getProfile(section==='pipeline');
-  if(host.dataset.section===section)renderContributorSection(host,profile||{},section);
+  if(host.dataset.section===section){
+   renderContributorSection(host,profile||{},section);
+   const header=doc.getElementById('workspace-profile-header');
+   if(header&&profile)renderHeader(header,profile);
+  }
  }catch{
   if(host.dataset.section===section)host.replaceChildren(element('p','Couldn’t load this section of your profile.'));
  }finally{if(host.dataset.section===section)host.removeAttribute('aria-busy');}
@@ -1370,7 +1372,7 @@ function install(){
  const header=doc.getElementById('workspace-profile-header');
  const banner=header?.closest('.workspace-profile-banner');
  if(banner)mountBanner(banner,{controls:true});
- const showHeader=()=>{if(header&&!header.dataset.loaded)getProfile().then(profile=>{
+ const showHeader=()=>{if(header&&(!header.dataset.loaded||!header.querySelector('.workspace-profile-portrait img')))getProfile(!!header.dataset.loaded).then(profile=>{
   renderHeader(header,profile);
   header.dataset.loaded='true';
  }).catch(()=>{});};

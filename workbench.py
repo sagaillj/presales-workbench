@@ -293,7 +293,7 @@ class Store:
                 packet['build_guard'] = build['build_guard']
             if approval:
                 packet['approval'] = approval
-            return {'status': delegation_queue.enqueue(self.folder, packet, dispatch_now=self.dfy.runner is not None)}
+            return {'status': delegation_queue.enqueue(self.folder, packet, dispatch_now=True)}
     def project_demo_tasks(self,state,progress):
         state['progress']=progress
         state['profile']=read_json(self.profile_path,self.profile)
@@ -511,6 +511,13 @@ def same_server(root,port,mode):
         return False
     finally:
         conn.close()
+
+def update_response(store, installed, state):
+    """The footer renders both manual Settings checks and background refreshes."""
+    managed=(store.mode=='personal' and (store.root/'BUNDLE-MANIFEST.json').is_file()
+             and not (store.root/'.git').exists())
+    return {**state,'installed':installed,'managed_install':managed,
+            'update_hold':workbench_updates.local_preview_hold(store.folder,store.root)}
 
 class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
     def metrics_folder(self):
@@ -745,6 +752,28 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             return self.send(200,self.pilot_reporting(store,config))
         if route=='/api/adoption-reporting':
             store=self.selected_store();return self.send(200,adoption_reporting.settings(store.folder,read_json(store.root/'app/usage-collector.json',{})))
+        if route.startswith('/profile-logo/'):
+            from leadership_pilot import Leadership
+            import profile_visuals
+            store=self.selected_store()
+            match=re.fullmatch(r'/profile-logo/([1-9][0-9]{0,19})/(company|partner)/([a-f0-9]{64})\.png',route)
+            selected=query.get('member',[''])
+            if (match and store.mode=='personal' and len(selected)==1 and
+                    self.headers.get('Host') in {f'127.0.0.1:{port}',f'localhost:{port}'}):
+                member=selected[0]
+                pilot=Leadership(store.root,allow_sample=False) if member else None
+                access=pipeline_activity.authorize(read_json(store.profile_path,{}),pilot,member)
+                if access:
+                    ident,kind,digest=match.groups()
+                    data=profile_visuals.image(store.folder,ident,kind,digest)
+                    if data:
+                        pipeline=(pilot.contributor(member) or {}).get('pipeline',{}) if member else deal_signals.own_pipeline(store.root)
+                        deal=next((row for row in pipeline.get('deals',[]) if row['id']==ident),None)
+                        if deal:
+                            logos=profile_visuals.logos(store.folder,access,deal)
+                            url=(logos if kind=='company' else logos.get('partner',{})).get('logo_url','')
+                            if url.partition('?')[0]==route:return self.send(200,data,'image/png')
+            return self.send(404,{'error':'Logo unavailable'})
         if route.startswith('/deal-logo/') and route.endswith('.png'):
             asset=demo_preparation.deal_logo_asset(self.selected_store().folder,route.removeprefix('/deal-logo/').removesuffix('.png'))
             if asset:return self.send(200,asset.read_bytes(),'image/png')
@@ -822,7 +851,7 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
             installed=(ROOT/'VERSION').read_text().strip()
             if store.mode!='personal':return self.send(200,{'installed':installed,'available':False})
             state=workbench_updates.state(store.folder,installed=installed,root=ROOT)
-            return self.send(200,{**state,'installed':installed,'managed_install':not (ROOT/'.git').exists()})
+            return self.send(200,update_response(store,installed,state))
         if route=='/api/review-failure-reporting':
             store=self.selected_store();sync=store.sync_review_recovery();result=failure_reporting.settings(store.folder,read_json(store.root/'app/review-recovery-config.json',{}));result['recovery_ingestion_state']=sync['state'];result['maintainer_email']=read_json(store.root/'app/product-contact.json',{}).get('feedback_email');return self.send(200,result)
         if route=='/api/release':return self.send(200,product_feedback.release_status())
@@ -994,12 +1023,14 @@ class Handler(backend_metrics.HandlerMetrics,BaseHTTPRequestHandler):
                     result=failure_reporting.update_settings(store.folder,body,read_json(store.root/'app/review-recovery-config.json',{}))
                     result['maintainer_email']=read_json(store.root/'app/product-contact.json',{}).get('feedback_email')
             elif route=='/api/workbench-update':
+                installed=(ROOT/'VERSION').read_text().strip()
                 if body.get('action')=='update_now':
                     origin=self.headers.get('Origin')
                     if store.mode!='personal' or origin not in allowed or self.headers.get('Host')!=origin.removeprefix('http://'):
                         return self.send(403,{'error':'Open the installed personal Workbench to update.'})
                     result=workbench_updates.start_immediate(self.server,ROOT,store.folder,body.get('version'))
-                else:result=workbench_updates.update(store.folder,body)
+                else:result=workbench_updates.update(store.folder,body,installed=installed)
+                result=update_response(store,installed,result)
             elif route=='/api/product-feedback':
                 store=self.selected_store();profile=read_json(store.profile_path,store.profile)
                 result=product_feedback.update(store.folder,body,read_json(store.progress_path,{}),read_json(store.root/'app/product-contact.json',{}),profile.get('identity',{}).get('email'),zone=profile.get('organization',{}).get('timezone') or 'UTC')
@@ -1099,9 +1130,7 @@ def main():
         profile=read_json(location,read_json(ROOT/'profile.example.json'))
         try:
             with signed_in(ROOT) as (client,thread):
-                profile_data=native(client,thread,'slack.slack_read_user_profile',
-                                    {'response_format':'detailed'},monotonic()+10)
-            evidence=workbench_edition.receipt(profile,profile_data)
+                evidence=workbench_edition.signed_in_receipt(profile,client,thread,native)
         except (ValueError,RuntimeError,OSError,TimeoutError) as error:
             raise SystemExit('Workbench edition is pending. '+str(error)) from error
         from usage_reporting import edit_lock
@@ -1109,9 +1138,19 @@ def main():
             saved=read_json(location,profile)
             if str(saved.get('identity',{}).get('email','')).casefold()!=evidence['email']:
                 raise SystemExit('The Workbench email changed during verification.')
-            saved['edition']=evidence
+            user=saved['identity']
+            if user.get('slack_id') and user['slack_id']!=evidence['slack_id']:
+                raise SystemExit('The Slack account changed during verification.')
+            if not user.get('slack_id'):
+                user.pop('avatar_url',None)
+            user['slack_id']=evidence['slack_id']
+            if evidence.get('avatar_url'):
+                user['avatar_url']=evidence['avatar_url']
+            if evidence.get('edition') or not workbench_edition.public(saved.get('edition'),evidence['email'])['verified']:
+                saved['edition']=evidence
             atomic_json(location,saved)
-        print(json.dumps(workbench_edition.public(evidence,evidence['email'])))
+        print(json.dumps({**workbench_edition.public(evidence,evidence['email']),
+                          'photo':'verified' if evidence.get('avatar_url') else 'unavailable'}))
         return
     if args.command=='one-on-one-task-import':
         payload=read_json(Path(args.packet),{})
@@ -1229,7 +1268,8 @@ def main():
             print('Workbench '+url,flush=True)
             if getattr(args,'open',False):webbrowser.open(url+'/?mode='+store.mode)
             if store.mode=='personal':
-                import local_checks
+                import local_checks, profile_startup
+                profile_startup.start(ROOT)
                 from manager_hourly import start as start_manager_hourly
                 from deal_assignment_fast import Watcher, portable_preferences
                 def intake_profile():

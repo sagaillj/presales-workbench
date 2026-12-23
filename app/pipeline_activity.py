@@ -5,6 +5,7 @@ from time import monotonic
 from urllib.parse import urlencode, urlsplit
 
 from manager_continuity import moment
+from profile_visuals import logos
 from manager_policy import crm_matches, source_enabled, team_access
 from manager_sources import crm_filter, native, signed_in
 from usage_reporting import edit_lock, read, save
@@ -54,6 +55,7 @@ def enrich(pipeline,folder,access,member=''):
     def project(deal):
         if deal.get('url') != f'https://app.hubspot.com/contacts/{portal}/record/0-3/{deal["id"]}':
             return deal
+        deal = {**deal,**logos(folder,access,deal)}
         cached = items.get(cache_key(access,deal['id']))
         if not cached:
             return deal

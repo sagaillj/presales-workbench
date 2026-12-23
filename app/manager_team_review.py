@@ -5,6 +5,7 @@ from datetime import datetime, timezone, timedelta
 from time import monotonic
 
 from contributor_profile import merge_packet
+from profile_visuals import display_fields
 from manager_policy import team_access, crm_matches
 from usage_reporting import read, save, edit_lock
 from manager_continuity import clip, moment, obj, rows
@@ -67,7 +68,7 @@ def search_open(call, owners, owner_property, status_property):
     args = {'objectType': 'DEAL', 'query': None, 'offset': None, 'limit': PAGE_SIZE,
             'filterGroups': [{'associatedWith': [], 'filters': filters}],
             'sorts': [{'propertyName': 'hs_object_id', 'direction': 'ASCENDING'}],
-            'properties': ['dealname', 'closedate', 'dealstage', owner_property, status_property, 'hs_is_closed']}
+            'properties': ['dealname', 'closedate', 'dealstage', 'amount', 'deal_currency_code', 'createdate', owner_property, status_property, 'hs_is_closed']}
     found = {}
     total = None
     offsets = set()
@@ -82,7 +83,7 @@ def search_open(call, owners, owner_property, status_property):
         for row in page:
             props = obj(obj(row).get('properties'))
             ident = str(obj(row).get('id', ''))
-            if (not ident.isdigit() or ident in found or str(props.get('hs_object_id',ident))!=ident
+            if (not ident.isascii() or not ident.isdigit() or obj(row).get('archived') or obj(row).get('objectType','DEAL')!='DEAL' or ident in found or str(props.get('hs_object_id',ident))!=ident
                     or str(props.get(owner_property)) not in owners
                     or props.get(status_property) not in STATUSES or props.get('hs_is_closed') not in (False, 'false')
                     or not clip(props.get('dealname'), 180)):
@@ -139,7 +140,7 @@ def collect_shard(root, email, config, members, observed, deadline, connect, gua
                     if str(props[owner_property]) != owner:
                         continue
                     close = moment(props.get('closedate'))
-                    current.append({'portal_id': portal, 'deal_id': ident, 'name': clip(props['dealname'], 180),
+                    current.append({**display_fields(props),'portal_id': portal, 'deal_id': ident, 'name': clip(props['dealname'], 180),
                                     'status': props[status_property], 'open': True, 'owner_verified': True,
                                     'close_date': close.date().isoformat() if close else None,
                                     'stage_id': clip(props.get('dealstage'), 80),

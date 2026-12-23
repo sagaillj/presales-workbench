@@ -17,8 +17,9 @@ test('portable demo rows render with the common ordering and completion controls
 
 test('the build action explains scope and provides hover and keyboard help',()=>{const html=ui.bodyHTML(card);assert.match(html,/>Build this for me<\/button>/);assert.doesNotMatch(html,/paste|prompt|copy/i);assert.ok(html.includes('aria-label="How demo preparation works"'));assert.ok(html.includes('aria-describedby="demo-build:123-help"'));assert.ok(html.includes('role="tooltip" id="demo-build:123-help"'));assert.ok(html.includes('existing DDG account or job'));assert.match(html,/No messages or invitations are sent/);const css=fs.readFileSync(path.join(__dirname,'../app/demo-preparation.css'),'utf8');assert.ok(css.includes('.demo-agenda-editor'));assert.ok(css.includes('.demo-build-help:hover'));assert.ok(css.includes('.demo-build-help:focus-within'));});
 
-function clickFixture({demo=true,ready=true}={}){
+function clickFixture({demo=true,ready=true,slack=false}={}){
  const task=demo?{task_id:card.id,demo_build:{...card,build_attempt:'attempt-1'}}:{task_id:'general-task'};
+ if(slack)task.external_view='first-touchpoints';
  const requests=[],messages=[],listeners={},nodes=[];
  const element=()=>({dataset:{},classList:{add(){}},addEventListener(){},setAttribute(){},append(){},
   querySelector:()=>({}),before(){},hasAttribute:()=>false});
@@ -27,6 +28,8 @@ function clickFixture({demo=true,ready=true}={}){
  const container={dataset:{taskCard:task.task_id},querySelector(selector){
   if(selector===(demo?'[data-build-demo]':'[data-task-handoff]'))return primary;
   if(selector==='[data-demo-agenda]'&&demo)return agenda;
+  if(slack&&selector.includes('[data-reply-slack]'))return {};
+  if(slack&&selector.includes('[role="tabpanel"]'))return {querySelector:()=>({value:'Edited draft'})};
   if(selector==='[data-delegate-id]'&&primary.dataset.delegateId)return primary;
   return null;
  }};
@@ -35,10 +38,11 @@ function clickFixture({demo=true,ready=true}={}){
   querySelectorAll:selector=>selector==='[data-task-card]'?[container]:[],
   createElement:()=>{const node=element();nodes.push(node);return node;}};
  const data={morning_plan:{priorities:[task],internal:[]},delegation_queue:{items:[],dispatch:{ready}}};
- const api={document,Event:class{},fetch:async(url,opts)=>{
+ const api={document,WorkbenchReplies:{slackMarkup:value=>value},Event:class{},fetch:async(url,opts)=>{
   requests.push({url,body:JSON.parse(opts.body)});
   return {ok:true,json:async()=>({status:'queued'})};
  }};
+ vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../app/workbench-schedule.js'),'utf8'),api);
  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../app/delegation.js'),'utf8'),api);
  const mount=()=>api.WorkbenchDelegation.mount({data,api:path=>path,load:async()=>{},toast:message=>messages.push(message)});
  mount();mount();
@@ -51,7 +55,7 @@ test('one click queues the visible agenda once, with scope and no second generic
  await Promise.all([f.click(),f.click()]);
  assert.deepEqual(f.requests,[{url:'/api/do-for-me',body:{action:'queue',task_id:card.id,build_revision:'scope-1',
   build_attempt:'attempt-1',agenda_revision:3,flow:['Edited step','Second step']}}]);
- assert.match(f.messages[0],/queued/);
+ assert.match(f.messages[0],/queued/i);
  assert.doesNotMatch(f.messages[0],/started|complete/);
 });
 test('a missing runner never downgrades a demo to a scheduled or copied request',async()=>{
@@ -64,6 +68,13 @@ test('a missing runner never downgrades a demo to a scheduled or copied request'
 test('ordinary delegated work uses the direct action without a demo payload',async()=>{
  const f=clickFixture({demo:false});
  assert.equal(f.primary.textContent,'Do this for me');
+ assert.match(f.primary.title,/Draft-only requests stay drafts/);
  await f.click();
  assert.deepEqual(f.requests,[{url:'/api/do-for-me',body:{action:'queue',task_id:'general-task'}}]);
+});
+test('approved outreach explains the send before a single click and preserves the edit',async()=>{
+ const f=clickFixture({demo:false,slack:true});
+ assert.equal(f.primary.textContent,'Send Slack draft');
+ await Promise.all([f.click(),f.click()]);
+ assert.deepEqual(f.requests,[{url:'/api/do-for-me',body:{action:'queue',task_id:'general-task',slack_text:'Edited draft'}}]);
 });

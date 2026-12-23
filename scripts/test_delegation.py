@@ -41,6 +41,8 @@ class Delegation(unittest.TestCase):
                 'recipient_name': 'Rep', 'delivery': dm, 'channel': 'Slack'}]}
             workbench.atomic_json(store.state_path, state)
             store.delegate({'action': 'queue', 'task_id': 'draft-plan', 'context': 'Use the current brief'})
+            self.assertIsNone(store.dfy.runner)
+            self.assertTrue(entries(store.folder)['items']['draft-plan']['dispatch_now'])
             self.assertNotIn('draft-plan', [item.get('task_id') for item in store.state()['morning_plan']['internal']])
             claim = transition(store.folder, 'draft-plan', 'claim', run='first')
             self.assertEqual(claim['context'], 'Use the current brief')

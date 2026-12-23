@@ -1,6 +1,6 @@
 # Going out of office
 
-Open the palm button from Personal or Manager Workbench. Both views use your own verified work account. Select an inclusive date range, choose the destinations to update, and check the status of each destination after Save. Open a saved row to see its provider status and source links. Edit reuses the existing calendar records when Workbench can verify them.
+Open **Settings** and select **Out of office** in Personal or Manager Workbench. Both views use your own verified work account. Select an inclusive date range, choose the destinations to update, and check the status of each destination after Save. Open a saved row to see its provider status and source links. Edit reuses the existing calendar records when Workbench can verify them.
 
 Workbench reads a bounded window of existing holds from Google Calendar. An exact shared-calendar match appears with the primary hold. Import leaves Slack and Gmail untouched. Workbench shows when it could only check part of the window.
 

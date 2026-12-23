@@ -22,6 +22,7 @@ class AutomaticUpdateTest(unittest.TestCase):
   self.calls=[];self.hits=0;self.latest='1.1.0'
   new=Path(self.tmp.name)/'new';(new/'scripts').mkdir(parents=True);(new/'app').mkdir()
   for name in ['scripts/upgrade_existing.py','app/local_changes.py']:(new/name).write_bytes((SOURCE/name).read_bytes())
+  logo=new/'app/branding/hex-icon.png';logo.parent.mkdir();logo.write_bytes((SOURCE/'app/branding/hex-icon.png').read_bytes())
   (new/'VERSION').write_text(self.latest);(new/'workbench.py').write_text('new header\nkeep\nfooter\n');manifest(new,self.latest)
   data=io.BytesIO()
   with zipfile.ZipFile(data,'w') as z:
@@ -173,6 +174,15 @@ class AutomaticUpdateTest(unittest.TestCase):
  def test_running_app_stops_installation(self):
   with exclusive(self.root/'workspace/.app-runtime.lock'):result=self.run_daily(install_now=True)
   self.assertEqual(result['approval']['status'],'blocked');self.assertIn('still running',result['approval']['detail']);self.assertEqual((self.root/'VERSION').read_text(),'1.0.0')
+ def test_launch_install_restores_missing_hex_icon_without_touching_personal_logos(self):
+  stock=self.root/'app/branding/hex-icon.png';stock.parent.mkdir(parents=True)
+  original=(SOURCE/'app/branding/hex-icon.png').read_bytes()
+  stock.write_bytes(original);manifest(self.root,'1.0.0');stock.unlink()
+  private=self.folder/'deal-logos/1234.png';private.parent.mkdir();private.write_bytes(b'local only')
+  self.opt_in()
+  self.assertTrue(self.launch())
+  self.assertEqual(stock.read_bytes(),original)
+  self.assertEqual(private.read_bytes(),b'local only')
  def test_real_install_preserves_progress_and_reapplies_local_edit(self):
   before=self.progress.read_bytes();local_changes.capture(self.root);(self.root/'workbench.py').write_text('old header\nkeep\nmy local footer\n')
   result=self.run_daily(install_now=True);self.assertEqual(result['approval']['status'],'installed',result);self.assertEqual((self.root/'VERSION').read_text(),self.latest);self.assertEqual(self.progress.read_bytes(),before);self.assertEqual((self.root/'workbench.py').read_text(),'new header\nkeep\nmy local footer\n');self.assertTrue(result['installation']['restart_required']);self.assertFalse(result['available'])

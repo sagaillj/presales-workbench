@@ -12,7 +12,7 @@ globalThis.WorkbenchDelegation=(()=>{
  const actionDescription=(task,card)=>directDraft(task,card)
   ?'Send the Slack draft shown here to '+(task.recipient_name||task.intake?.rep||task.intake?.ae||'the assigned rep')+'.'
   :task.demo_build?'Build and verify the demo with your agenda and approved DDG access.'
-  :'Try to complete this task now: '+(task.short_action||task.label||task.title||'this task');
+  :'Start this action as soon as Codex is free. Draft-only requests stay drafts. '+(task.short_action||task.label||task.title||'');
 
  async function change(body){
   const response=await fetch(route('/api/do-for-me'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -22,29 +22,27 @@ globalThis.WorkbenchDelegation=(()=>{
   try{await refresh();}
   catch{notify('Request saved. Refresh Workbench to see its status.');return;}
   if(body.action==='cancel'){notify('Returned to work');return;}
-  const row=current?.delegation_queue?.items?.find(entry=>entry.task_id===body.task_id);
-  const name=body.build_revision?'Demo build':'Task';
-  if(row?.return_pending||row?.status==='blocked'){notify(row.reason||name+' needs attention.');return;}
-  const status=row?.status||packet.status;
-  if(status==='running'){notify(name+' in progress.');return;}
-  notify(name+(current?.delegation_queue?.dispatch?.ready?' queued.':' queued. Automatic launch is unavailable.'));
+  notify(WorkbenchSchedule.requestMessage(current?.delegation_queue,body.task_id,body.build_revision?'Demo build':'Task'));
  }
  function countdown(){
   const value=dialog.querySelector('time'),queue=current?.delegation_queue,dispatch=queue?.dispatch;
   const run=dialog.querySelector('[data-run-now]');
   run.hidden=!queue?.items?.some(row=>row.status==='queued');
-  run.disabled=!dispatch?.ready||dispatch.running===true||run.dataset.pending==='true';
+  const busy=WorkbenchSchedule.batchBusy(queue);
+  run.disabled=!dispatch?.ready||busy||run.dataset.pending==='true';
   run.title=dispatch?.ready?'Start the queued DFY batch now':'Connect the verified local runner to start now.';
   dialog.querySelector('[data-batch-status]').textContent=dispatch?.ready?'New requests run as soon as the runner is free. Run now includes earlier pending tasks.':'Automatic launch is unavailable. Only a configured scheduled check can pick up these tasks.';
-  if(dispatch?.running||queue?.items?.some(row=>row.status==='running'&&!row.return_pending)){value.textContent='DFY job running';return;}
+  if(dispatch?.review_required){value.textContent='Check the previous outcome in Activity before retrying.';return;}
+  if(busy){value.textContent=dispatch?.starting_ids?.length?'Starting Codex':'Task in progress';return;}
+  if(!dispatch?.ready){value.textContent='';return;}
   if(dispatch?.failed){value.textContent='DFY launch needs attention.';return;}
   if(!dispatch?.next_at){value.textContent='';return;}
   const seconds=Math.max(0,Math.ceil((Date.parse(dispatch.next_at)-Date.now())/1000));
-  value.textContent=seconds?'Batch window ends in '+Math.floor(seconds/60)+'m '+(seconds%60)+'s':dispatch.ready?'Batch ready to start':'Batch ready';
+  value.textContent=seconds?'Batch window ends in '+Math.floor(seconds/60)+'m '+(seconds%60)+'s':'Ready to start';
  }
  function batchContents(){
   const items=(current?.delegation_queue?.items||[]).filter(active).slice().reverse();
-  dialog.querySelector('ul').innerHTML=items.map(row=>'<li><strong>'+html(row.title)+'</strong><span>'+html(row.status==='running'?'In progress':'Queued')+'</span>'+
+  dialog.querySelector('ul').innerHTML=items.map(row=>'<li><strong>'+html(row.title)+'</strong><span>'+html(WorkbenchSchedule.jobLabel(current.delegation_queue,row))+'</span>'+
    (row.status==='queued'?'<button type="button" class="quiet-button" data-return="'+html(row.task_id)+'">Return to work</button>':'')+'</li>').join('');
   if(dialog.open&&!items.length)dialog.close();
   if(items.length)countdown();
@@ -71,11 +69,13 @@ globalThis.WorkbenchDelegation=(()=>{
    const button=event.target.closest('button');
    if(button?.hasAttribute('data-close')){dialog.close();return;}
    if(button?.hasAttribute('data-run-now')){
+    if(button.disabled||WorkbenchSchedule.batchBusy(current?.delegation_queue))return;
     button.dataset.pending='true';button.disabled=true;
     try{
      if(!current?.delegation_queue?.dispatch?.ready)throw Error('Connect the verified local runner to start now.');
      const response=await fetch(route('/api/do-for-me'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'run_now'})});
      const packet=await response.json();
+     if(packet.status==='busy'){await refreshOpenBatch();notify('Another task is still running.');return;}
      if(!response.ok||packet.status!=='requested')throw Error(packet.error||'No queued batch could start.');
      notify('DFY start requested');
      await refresh();
@@ -103,9 +103,10 @@ globalThis.WorkbenchDelegation=(()=>{
   const button=existing||document.createElement('button');
   if(!existing){button.type='button';button.className='quiet-button';done.before(button);}
   button.classList.add('delegate-card-button');
-  button.textContent=task.demo_build?'Build this for me':'Do this for me';
+  button.textContent=task.demo_build?'Build this for me':directDraft(task,card)?'Send Slack draft':'Do this for me';
   button.disabled=!!task.demo_build&&!current.delegation_queue.dispatch?.ready;
   button.title=button.disabled?'Connect the verified local runner to build this demo.':actionDescription(task,card);
+  button.setAttribute('aria-description',button.title);
   button.dataset.delegateId=card.dataset.taskCard;
   const info=card.querySelector('.demo-build-tooltip');
   if(info&&button.disabled)info.textContent=button.title;
@@ -152,13 +153,14 @@ globalThis.WorkbenchDelegation=(()=>{
   const editor=document.createElement('dialog');
   editor.className='delegate-batch delegate-context-dialog';
   editor.setAttribute('aria-label',label);
-  editor.innerHTML='<form><label>Extra context <textarea rows="4" name="context" maxlength="1600"></textarea></label><p role="alert" hidden></p><button type="button" class="quiet-button" data-cancel>Cancel</button> <button type="submit" class="quiet-button">'+(body.build_revision?'Build this for me':'Do this for me')+'</button></form>';
+  editor.innerHTML='<form><p>'+html(label)+'</p><label>Extra context <textarea rows="4" name="context" maxlength="1600"></textarea></label><p role="alert" hidden></p><button type="button" class="quiet-button" data-cancel>Cancel</button> <button type="submit" class="quiet-button">'+(body.build_revision?'Build this for me':body.slack_text?'Send Slack draft':'Do this for me')+'</button></form>';
   document.body.append(editor);
   editor.addEventListener('close',()=>editor.remove());
   editor.querySelector('[data-cancel]').addEventListener('click',()=>editor.close());
   editor.querySelector('form').addEventListener('submit',async event=>{
    event.preventDefault();
    const save=editor.querySelector('[type="submit"]'),error=editor.querySelector('[role="alert"]');
+   if(save.disabled)return;
    save.disabled=true;error.hidden=true;
    try{await change({...body,context:editor.querySelector('textarea').value});editor.close();}
    catch(problem){error.textContent=problem.message;error.hidden=false;save.disabled=false;}

@@ -109,6 +109,16 @@ def rows(value):
     return [x for x in value if isinstance(x, dict)] if isinstance(value, list) else []
 
 
+def member_scorecard(row, report, entries):
+    """Only an unambiguous, separate Hex link from the verified member report."""
+    value = source_url(row.get('hex_profile_url'), ('hex.tech','hex.site'))
+    if (not value or value == report.get('source_url') or len(value) > 2048
+            or any(other.get('member') != row.get('member') and other.get('hex_profile_url') == value
+                   for other in entries)):
+        return {}
+    return {'hex_profile_url': value}
+
+
 def directory_profile(row, directory=None):
     profile = {}
     slack_id = label(row.get('slack_id'))
@@ -118,13 +128,10 @@ def directory_profile(row, directory=None):
         person = manager_continuity.obj((directory or {}).get(address))
         saved_photo = (person.get('avatar_url') if address and person.get('email') == address
                        and person.get('slack_id') == slack_id and stamp(person.get('verified_at')) else None)
-        for candidate in (row.get('avatar_url'), row.get('image_192'), row.get('image_512'),
-                          row.get('image_original'), saved_photo):
-            avatar = label(candidate, 350)
-            if (re.fullmatch(r'https://ca\.slack-edge\.com/[A-Z0-9]+-' + slack_id + r'-[0-9a-f]+-(72|192|512)', avatar)
-                    or re.fullmatch(r'https://avatars\.slack-edge\.com/\d{4}-\d\d-\d\d/[\w.-]+', avatar)):
-                profile['avatar_url'] = avatar
-                break
+        avatar = workbench_edition.avatar(slack_id,row.get('avatar_url'),row.get('image_512'),
+                                           row.get('image_192'),row.get('image_original'),saved_photo)
+        if avatar:
+            profile['avatar_url'] = avatar
     zone = label(row.get('timezone'), 80)
     if zone:
         try:
@@ -239,6 +246,7 @@ class Leadership:
                     value = row.get(key)
                     if type(value) is int and value >= 0:
                         item[key] = value
+                item.update(member_scorecard(row, report, rows(report.get('metrics'))))
                 metrics.append(item)
         unique = {x['member'] for x in metrics if sum(y['member'] == x['member'] for y in metrics) == 1}
         header = report.get('header')
@@ -302,6 +310,7 @@ class Leadership:
                 if type(value) in (int, float) and 0 <= value <= 1_000_000 and math.isfinite(value):
                     if key in CAPACITY_RATES or type(value) is int:
                         values[key] = value
+            values.update(member_scorecard(row, report, rows(report.get('members'))))
             metrics[member] = values
         return {'observed_on':observed_on, 'source_url':url,
                 'members':{member: values for member, values in metrics.items() if member not in duplicates}}

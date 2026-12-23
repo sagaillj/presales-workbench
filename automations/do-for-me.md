@@ -13,6 +13,9 @@ for setup and runner behavior.
   `python3 scripts/do_for_me.py ready` once in this installation. Choose a unique
   run ID per claimed task and retain it through settlement.
 
+A request to draft or prepare ends with an unsent draft. Only carry out a send or
+booking when that exact action is authorized. Never infer it from context.
+
 Exit on an empty queue. Skip stale rows. No inbox sweep, daily review or usage
 accounting. Verify the approved account and capabilities this run. Reuse verified
 account/workspace checks within the batch. Stay in approved source scope. Prefer
@@ -84,8 +87,11 @@ either action cannot be verified. Use the ordinary completion path afterwards.
 
 ## Queue-driven launch
 
-Verified local runner in this workspace: new requests start immediately, legacy
-unmarked entries retain 30 minutes and Run now starts all eligible pending work.
+A click saves just the selected task for immediate launch, even while offline.
+The verified local runner starts it as soon as it is available and free.
+Keep unrelated older entries on their existing 30-minute window. Only an
+explicit Run now request promotes the full eligible queue. Never retry a
+previous claim with an unknown outcome. Check Activity for the prior result.
 Activity shows claims, completions and returns with blockers. Run now and
 Build this for me require a verified local runner. Ordinary queued tasks can
 still be picked up by an authorized scheduled check.

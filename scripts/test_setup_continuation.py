@@ -62,12 +62,31 @@ class SetupContinuationTests(unittest.TestCase):
         self.assertFalse(status['native_schedule_verified'])
     def test_portable_settings_expose_accessible_sections_without_losing_controls(self):
         tree=SettingsTree();tree.feed((ROOT/'app/index.html').read_text())
-        self.assertEqual(set(tree.panels),{'general','automatic','diagnostics'})
+        self.assertEqual(set(tree.panels),{'general','automatic','out-of-office','diagnostics'})
+        self.assertIn('settings-tab-out-of-office',tree.ids)
+        self.assertIn('settings-panel-out-of-office',tree.ids)
         self.assertIn('operations-panel',tree.panels['diagnostics'])
         self.assertEqual(len(tree.ids),len(set(tree.ids)))
         for control in ['appearance-settings','extra-sources-settings','release-settings','metric-definitions']:
             self.assertIn(control,tree.panels['general']);self.assertNotIn(control,tree.panels['automatic'])
         for control in ['automation-settings','cadence-settings','demo-prep-settings']:
             self.assertIn(control,tree.panels['automatic']);self.assertNotIn(control,tree.panels['general'])
+
+    def test_out_of_office_is_in_both_settings_dialogs_only(self):
+        js=(ROOT/'app/ooo.js').read_text()
+        self.assertIn('[data-settings-panel="out-of-office"]',js)
+        self.assertIn('workbench:coverage-change',js)
+        self.assertNotIn('ooo-toggle',js)
+        for path,dialog,tab,panel in [
+            ('index.html','settings-dialog','settings-tab-out-of-office','settings-panel-out-of-office'),
+            ('leadership/index.html','manager-settings','manager-tab-out-of-office','manager-settings-out-of-office')
+        ]:
+            with self.subTest(view=path):
+                page=(ROOT/'app'/path).read_text()
+                self.assertEqual(page.count('data-settings-panel="out-of-office"'),1)
+                self.assertNotIn('ooo-toggle',page)
+                settings=page.split('<dialog id="'+dialog+'"',1)[1].split('</dialog>',1)[0]
+                self.assertRegex(settings,rf'id="{tab}"[^>]*role="tab"[^>]*aria-controls="{panel}"[^>]*>Out of office</button>')
+                self.assertRegex(settings,rf'id="{panel}"[^>]*data-settings-panel="out-of-office"[^>]*aria-labelledby="{tab}"[^>]*hidden')
 
 if __name__=='__main__':unittest.main()

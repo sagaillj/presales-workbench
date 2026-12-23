@@ -99,3 +99,19 @@ test('IC scripts install once per page',()=>{
  const scripts=Array.from(source('index.html').matchAll(/<script [^>]*src="([^"]+)"/g),m=>m[1]);
  assert.ok(scripts.includes('/workbench-updates.js'));assert.equal(new Set(scripts).size,scripts.length);
 });
+
+test('Activity notices dispatch progress even before Codex claims the exact task',async()=>{
+ const f=fixture(),{scope}=f;
+ f.run('workbench-schedule.js');
+ const jobs=scope.WorkbenchSchedule;
+ const first={task_id:'first',status:'queued'},second={task_id:'second',status:'queued'};
+ let queue={activity:[first,second],dispatch:{ready:true}},renders=0;
+ scope.reply={activity:queue.activity,dispatch:{ready:true,running:true,starting_ids:['first']}};
+ jobs.trackJobs({getQueue:()=>queue,setQueue:q=>{queue=q;},redraw:()=>renders++,refresh:()=>assert.fail('No settlement yet')});
+ await flush();
+ assert.equal(renders,1);assert.equal(jobs.jobLabel(queue,first),'Starting Codex');
+ assert.equal(jobs.jobLabel(queue,second),'Waiting for another task');
+ const held={items:[{status:'running',return_pending:true}],dispatch:{ready:true,review_required:true}};
+ assert.ok(jobs.batchBusy(held));assert.match(jobs.jobLabel(held,second),/previous outcome/);
+ assert.match(jobs.jobLabel({dispatch:{ready:false}},first),/unavailable/);
+});

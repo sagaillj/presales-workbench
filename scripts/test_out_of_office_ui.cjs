@@ -26,3 +26,20 @@ test('imported entries retain disclosure and eligible Edit action',async()=>{
   assert.match(card,/data-step-status="imported"/);
   assert.match(card,/<\/details><button[^>]+aria-label="Edit Sabbatical"/);
 });
+
+test('use the selected workspace for status, saves and holidays',async()=>{
+  await loaded;
+  const {endpoint}=globalThis.WorkbenchOutOfOffice;
+  assert.equal(endpoint('', '?mode=demo'), '/api/out-of-office?mode=demo');
+  assert.equal(endpoint('', '?mode=personal&settings=1'), '/api/out-of-office?mode=personal');
+  assert.equal(endpoint('/holidays?month=2027-04', '?mode=demo'), '/api/out-of-office/holidays?month=2027-04&mode=demo');
+  assert.equal(endpoint('', ''), '/api/out-of-office');
+});
+
+test('a gear without an out of office panel never creates a standalone button',async()=>{
+  await loaded;
+  globalThis.WorkbenchOutOfOffice.install({
+    querySelector:selector=>{assert.equal(selector,'[data-settings-panel="out-of-office"]');return null;},
+    createElement:()=>assert.fail('Unexpected standalone button')
+  });
+});

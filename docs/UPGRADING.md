@@ -14,6 +14,13 @@ access, installs schedules or sends anything. Restart the existing Workbench and
 verify your version, progress and an existing saved task. For a first install use
 the normal onboarding instead. Keep the prior ZIP for rollback.
 
+The installer restores missing bundled icons, fonts and background images
+from the verified release, even when their checksums were unchanged between
+versions. It verifies each restored file and records its path in
+`restored_assets`. The backup includes the prior customization journal when
+assets are repaired. Existing edits still follow the normal conflict checks.
+Private headshots, customer logos and deleted code are outside this repair.
+
 ## While Workbench is open
 
 An eligible copy checks the public GitHub release hint every five minutes
@@ -101,3 +108,7 @@ its checksum before stopping the current local server. It uses the same backup,
 manifest checks and workspace-preserving installer as the existing update path.
 Managed installs restart on their existing address. Development checkouts and
 preview holds stay outside this action.
+
+## Profile and pipeline visuals
+
+Follow [Profile and pipeline setup](PROFILE-VISUALS.md) during this approved workflow. Verify rendered headshots, assigned deals and logos, and current Hex coverage. Retry only missing or changed evidence within current scope.

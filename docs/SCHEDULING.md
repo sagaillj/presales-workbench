@@ -178,7 +178,11 @@ pause through the native automation controls for this exact installation and
 only with the user's approval. Upgrades never pause or create a schedule.
 If a test fails or the local runner is unavailable, keep the existing check
 active and show the connector gap. Run now is available after verification.
-New requests start immediately after saving when the verified runner is online.
+A click marks just the chosen task for immediate launch. While offline the
+request stays saved for the next verified startup or authorized scheduled check.
+Activity distinguishes starting Codex, waiting for another task and reviewing
+an unresolved claim. Check that outcome before retrying. Run now includes
+earlier eligible requests and is unavailable while a task holds a claim.
 Automatic launch requires an awake system and the running local Workbench process.
 
 

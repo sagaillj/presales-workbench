@@ -376,3 +376,7 @@ reports in private Team usage. The user accepts personally. Older anonymous
 receipts or download signups cannot authorize that link. Existing named receipts
 remain valid. During an outage, the sender keeps the latest unsent snapshot for
 each week and retries previously attempted payloads unchanged.
+
+## Profile and pipeline visuals
+
+Follow [Profile and pipeline setup](PROFILE-VISUALS.md) during this approved workflow. Verify rendered headshots, assigned deals and logos, and current Hex coverage. Retry only missing or changed evidence within current scope.

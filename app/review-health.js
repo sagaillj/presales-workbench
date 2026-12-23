@@ -3,7 +3,7 @@
 'use strict';
 const doc=root.document;
 if(!doc||doc.body.hasAttribute('data-manager-preview'))return;
-const host=doc.getElementById('settings-panel-diagnostics')||doc.getElementById('manager-settings');
+const host=doc.getElementById('settings-panel-diagnostics')||doc.getElementById('manager-settings-general')||doc.getElementById('manager-settings');
 if(!host)return;
 const mode=new URLSearchParams(root.location.search).get('mode');
 const suffix=mode==='personal'?'?mode=personal':'';
@@ -22,7 +22,7 @@ dialog.append(top,view,status,actions);
 doc.body.append(dialog);
 const launch=button('Review health',()=>{if(!dialog.open)dialog.showModal();load();});
 launch.className='rt-open review-health-launch';
-if(host.id==='manager-settings')host.append(launch);else host.prepend(launch);
+if(host.id.startsWith('manager-settings'))host.append(launch);else host.prepend(launch);
 let data,loading=false,sending=false,last=0;
 const states={reading:'Reading',checked:'Read finished',gap:'Unverified',needs_user:'Needs you'};
 function render(){

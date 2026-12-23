@@ -157,6 +157,18 @@ def schedule(folder, now=None, automation_root=None, receipt=None):
                     return {'next_at': candidate.isoformat(), 'timezone': zone.key}
 
 
+def action_label(row):
+    """Show the approved kind of action without exposing the message or recipient."""
+    approval = row.get('approval') or {}
+    if approval.get('type') == 'slack_outreach':
+        return 'Send Slack draft'
+    if approval.get('type') == 'calendar_invite':
+        return 'Send Slack and book' if approval.get('slack') else 'Book meeting'
+    if row.get('build_guard'):
+        return 'Build demo'
+    return None
+
+
 def dashboard(folder, progress, *, ledger=None):
     ledger=entries(folder) if ledger is None else ledger
     batch=public(folder,progress,ledger=ledger)
@@ -171,13 +183,14 @@ def dashboard(folder, progress, *, ledger=None):
             continue
         at=row.get('finished_at') or row.get('started_at') or row.get('queued_at')
         try:
-            if state in {'complete','blocked'} and datetime.fromisoformat(at)<earliest:
+            if state in {'complete','blocked'} and not visible.get('return_pending') and datetime.fromisoformat(at)<earliest:
                 continue
         except (TypeError,ValueError):
             continue
         activity.append({'task_id':ident,'title':row['title'],'at':at,'status':state,
+                         'action_label':action_label(row),'review_required':bool(visible.get('return_pending')),
                          'reason':visible.get('reason') if state=='blocked' else None})
-    activity.sort(key=lambda row:(row['status'] in {'queued','running'},row['at']),reverse=True)
+    activity.sort(key=lambda row:(row['review_required'],row['status'] in {'queued','running'},row['at']),reverse=True)
     return {**batch,'activity':activity[:30],'schedule':schedule(folder)}
 
 

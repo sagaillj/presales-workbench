@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Read and claim this installation’s private Workbench delegation queue."""
 import argparse
-from datetime import datetime, timezone
 import json
 from pathlib import Path
 import sys
@@ -9,7 +8,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'app'))
 import delegation_plan
-from delegation_dispatch import batch_window
+from delegation_dispatch import ready_batch
 from dfy_runner import qualify, verified_settings
 import delegation_queue as queue
 from delegation_queue import entries, matches_rule, public, read, save, schedule, transition
@@ -42,14 +41,9 @@ def main():
     elif args.action in {'ready', 'list'}:
         output = public(folder, read(folder / 'progress.json', {}))
         if args.action == 'ready':
-            output['items'] = [row for row in output['items'] if row['status'] == 'queued' and (not args.only or row['task_id'] in args.only)]
             email = read(ROOT / 'workspace/profile.json', {}).get('identity', {}).get('email')
-            if not args.only and email and verified_settings(ROOT, folder, email):
-                now = datetime.now(timezone.utc)
-                deadline = batch_window(output['items'], now=now)['next_at']
-                if deadline and datetime.fromisoformat(deadline) > now:
-                    output['items'] = []
-                    output['coalescing_until'] = deadline
+            ready = not args.only and email and verified_settings(ROOT, folder, email)
+            output.update(ready_batch(output['items'], only=args.only, runner_ready=bool(ready)))
             output['parallel'] = delegation_plan.plan(entries(folder)['items'],
                                                      [row['task_id'] for row in output['items']])
     elif args.action == 'record-schedule':

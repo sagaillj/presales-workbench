@@ -2,8 +2,11 @@
 'use strict';
 
 const API='/api/out-of-office';
+function endpoint(path,search){
+ const mode=new URLSearchParams(search).get('mode');
+ return API+path+(['personal','demo'].includes(mode)?(path.includes('?')?'&':'?')+'mode='+mode:'');
+}
 const HUB='Going out of office';
-const PALM=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 21c3-1 6-1 9 0m-3-1c-.1-4 1.1-8 3.2-11.2m0 0c-2.5-3.6-6.6-4.2-9.1-2C7.3 7 9.4 8.3 10 10m3.2-1.2C12.6 5.3 14.6 3 17 3c-1.4 1.9-1.8 3.7-1.3 5.3m-2.5.5c2.7-1.8 6.1-1.2 7.9 1.6-2.7-1-4.9-.7-6.4.8M13.2 8.8c.8 1.8 1.1 3.8.4 5.6-.8-1.5-1.7-2.5-2.8-3.1"/></svg>`;
 const ICONS={
  calendar:`<svg class="ooo-brand" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285f4" d="M4 2h16a2 2 0 0 1 2 2v14l-4 4H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/><path fill="#fff" d="M6 6h12v12H6z"/><path fill="#34a853" d="M18 6h4v12h-4z"/><path fill="#fbbc04" d="M6 18h12v4H6z"/><path fill="#ea4335" d="m18 22 4-4h-4z"/><text x="12" y="14.7" font-family="Arial,sans-serif" font-size="8" font-weight="700" text-anchor="middle" fill="#4285f4">31</text></svg>`,
  slack:'<img class="ooo-brand" src="/branding/slack-icon.svg" alt="">',
@@ -78,18 +81,20 @@ function safeLink(value){
 }
 
 async function request(body){
- const response=await root.fetch(API,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
+ const response=await root.fetch(endpoint('',root.location.search),body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
  const state=await response.json();
  if(!response.ok)throw Error(state.error||state.message||'Out-of-office details are unavailable.');
  return state;
 }
 
 function formMarkup(){
- return `<header class="ooo-header"><div><h2 id="ooo-title" tabindex="-1" autofocus>${HUB}</h2><p id="ooo-timezone" class="ooo-note"></p></div><button type="button" class="ooo-close" data-ooo-close aria-label="Close out of office"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></header>
- <div class="ooo-body">
+ return `<header class="ooo-header"><div><h2 id="ooo-title">${HUB}</h2><p id="ooo-timezone" class="ooo-note"></p></div></header>
+ <div class="ooo-body" data-ooo-unavailable hidden><p class="ooo-gap" role="alert"></p><button type="button" class="quiet-button">Retry</button></div>
+ <div class="ooo-body" data-ooo-editor hidden>
  <form id="ooo-form" novalidate>
   <div class="ooo-edit-banner" data-ooo-edit-banner hidden><strong>Editing out of office</strong><button type="button" class="ooo-clear" data-ooo-cancel-edit>Cancel edit</button></div>
-  <label>Title<input type="text" name="title" value="Out of office" maxlength="120" required></label>
+  <div class="ooo-editor-columns">
+   <div class="ooo-editor-calendar">
   <section class="ooo-range-picker" aria-label="Out-of-office date range">
    <input type="hidden" name="start_date"><input type="hidden" name="end_date">
    <div class="ooo-month">
@@ -104,6 +109,9 @@ function formMarkup(){
    </div>
   </section>
   <div class="ooo-dates" data-ooo-times hidden><label>Start time<input name="start_time" type="time" value="09:00"></label><label>End time<input name="end_time" type="time" value="17:00"></label></div>
+   </div>
+   <div class="ooo-editor-settings">
+    <label>Title<input type="text" name="title" value="Out of office" maxlength="120" required></label>
   <div class="ooo-destinations">
    <div class="ooo-destination-tabs" role="tablist" aria-label="Destination settings">${destinations.map(([key,name],i)=>`<button type="button" role="tab" id="ooo-tab-${key}" aria-controls="ooo-panel-${key}" aria-selected="${i===0}" tabindex="${i===0?0:-1}">${ICONS[key]}${name}</button>`).join('')}</div>
    <div class="ooo-destination-toggles" role="group" aria-label="Update destinations">${destinations.map(([key,name])=>`<label><input type="checkbox" name="${key}_enabled" aria-label="Include ${name}" checked></label>`).join('')}</div>
@@ -127,6 +135,8 @@ function formMarkup(){
      <p class="ooo-note" data-ooo-gmail-dates></p>
      <p class="ooo-gap" data-ooo-capability="gmail" hidden></p>
    </section>
+   </div>
+  </div>
   <div class="ooo-form-actions"><p class="ooo-note" data-ooo-notice role="status"></p><button type="submit" class="ooo-save" disabled>Save out of office</button></div>
  </form>
  <section class="ooo-current" aria-labelledby="ooo-current-title"><h3 id="ooo-current-title">Current and upcoming</h3><p class="ooo-note" data-ooo-import-status hidden></p><div data-ooo-current aria-live="polite"><p class="ooo-note">Loading out-of-office entries…</p></div></section>
@@ -176,21 +186,16 @@ function entryMarkup(entry,state,open=false){
 }
 
 function install(doc){
- const gear=doc.getElementById('settings-toggle')||doc.querySelector('[data-ooo-anchor]');
- if(!gear||doc.getElementById('ooo-toggle'))return;
- const stack=doc.createElement('div');
- stack.className='ooo-utility-stack';
- gear.before(stack);
- const toggle=doc.createElement('button');
- toggle.type='button';toggle.id='ooo-toggle';toggle.className='ooo-toggle';
- toggle.setAttribute('aria-label',HUB);toggle.title=HUB;
- toggle.setAttribute('aria-haspopup','dialog');toggle.setAttribute('aria-controls','ooo-dialog');toggle.innerHTML=PALM;
- const review=gear.previousElementSibling;
- if(review?.matches('.manual-review-controls'))stack.append(review);
- stack.append(gear,toggle);
- const dialog=doc.createElement('dialog');dialog.id='ooo-dialog';dialog.className='ooo-dialog';dialog.setAttribute('aria-labelledby','ooo-title');dialog.innerHTML=formMarkup();
+ const panel=doc.querySelector('[data-settings-panel="out-of-office"]');
+ const settings=panel?.closest('dialog');
+ if(!settings||panel.querySelector('#ooo-form'))return;
+ const dialog=doc.createElement('div');
+ dialog.className='ooo-dialog ooo-settings';
+ dialog.innerHTML=formMarkup();
+ panel.append(dialog);
  const confirm=doc.createElement('dialog');confirm.id='ooo-confirm';confirm.className='ooo-dialog ooo-confirm';confirm.setAttribute('aria-labelledby','ooo-confirm-title');
- doc.body.append(dialog,confirm);
+ doc.body.append(confirm);
+ const visible=()=>settings.open&&!panel.hidden;
  const form=dialog.querySelector('#ooo-form');
  const field=name=>form.elements.namedItem(name);
  const save=form.querySelector('.ooo-save');
@@ -257,7 +262,7 @@ function install(doc){
   decorateHolidays();
   if(holidays.has(month))return;
   holidays.set(month,null);
-  root.fetch(API+'/holidays?month='+encodeURIComponent(month),{cache:'no-store'})
+  root.fetch(endpoint('/holidays?month='+encodeURIComponent(month),root.location.search),{cache:'no-store'})
    .then(response=>response.ok?response.json():null)
    .then(result=>{holidays.set(month,result?.holidays||{});if(shownMonth===month)decorateHolidays();})
    .catch(()=>holidays.set(month,{}));
@@ -398,13 +403,13 @@ function install(doc){
  }
  function scheduleStatus(){
   root.clearTimeout(pollTimer);
- if(!dialog.open||(!state?.calendar_import_running&&!state?.entries?.some(entry=>entry.browser_state)))return;
+ if(!visible()||(!state?.calendar_import_running&&!state?.entries?.some(entry=>entry.browser_state)))return;
   pollTimer=root.setTimeout(async ()=>{
    const previous=state;
    if(!busy){
     try{
      const next=await request();
-     if(dialog.open&&!busy&&state===previous){
+     if(visible()&&!busy&&state===previous){
       if(!next.calendar_import_running&&!next.entries.some(entry=>entry.browser_state)&&previous.entries.some(entry=>entry.browser_state))inform('Update check finished. See each destination below.');
       receive(next);
       return;
@@ -414,13 +419,20 @@ function install(doc){
    scheduleStatus();
   },2300);
  }
+ const unavailable=dialog.querySelector('[data-ooo-unavailable]');
+ const retry=unavailable.querySelector('button');
+ const editor=dialog.querySelector('[data-ooo-editor]');
+ retry.addEventListener('click',show);
  async function show(){
-  dialog.showModal();
   if(busy)return;
-  loading(true);
-  try{receive(await request());}
-  catch(error){inform(error.message||'Could not load out-of-office details.',true);}
-  finally{loading(false);}
+  loading(true);retry.disabled=true;
+  try{
+   receive(await request());
+   unavailable.hidden=true;editor.hidden=false;
+  }catch(error){
+   unavailable.querySelector('[role="alert"]').textContent=error.message||'Could not load out-of-office details.';
+   unavailable.hidden=false;editor.hidden=true;
+  }finally{loading(false);retry.disabled=false;}
  }
  async function act(body,feedback){
   if(busy)return false;
@@ -434,9 +446,17 @@ function install(doc){
   catch(error){inform(error.message||'Could not complete the request.',true);return false;}
   finally{loading(false);}
  }
- toggle.addEventListener('click',show);
- dialog.addEventListener('click',event=>{if(event.target===dialog||event.target.closest('[data-ooo-close]'))dialog.close();});
- dialog.addEventListener('close',()=>{root.clearTimeout(pollTimer);toggle.focus();});
+ let wasVisible=false;
+ function syncSettings(){
+  const open=visible();
+  if(open&&!wasVisible)void show();
+  if(!open&&wasVisible)root.clearTimeout(pollTimer);
+  wasVisible=open;
+ }
+ const changes=new root.MutationObserver(syncSettings);
+ changes.observe(settings,{attributes:true,attributeFilter:['open']});
+ changes.observe(panel,{attributes:true,attributeFilter:['hidden']});
+ syncSettings();
  for(const button of monthButtons)button.addEventListener('click',()=>{
   const newMonth=shiftMonth(shownMonth,Number(button.dataset.oooMonth));
   if(newMonth<state.today.slice(0,7))return;
@@ -509,7 +529,7 @@ function install(doc){
   editAfterSave=null;
   const invalid=Array.from(form.elements).find(control=>control.willValidate&&!control.validity.valid);
   if(invalid){
-   const panel=invalid.closest('[role="tabpanel"]');
+   const panel=invalid.closest('.ooo-destination[role="tabpanel"]');
    if(panel)activateTab(doc.getElementById(panel.getAttribute('aria-labelledby')));
    invalid.reportValidity();
    return;
@@ -579,7 +599,7 @@ function install(doc){
  confirm.addEventListener('close',()=>{pendingDelete=null;pendingSwitch=null;});
 }
 
-root.WorkbenchOutOfOffice={install,gmailDates,entryMarkup,range};
+root.WorkbenchOutOfOffice={install,gmailDates,entryMarkup,range,endpoint};
 if(typeof module!=='undefined'&&module.exports)module.exports=root.WorkbenchOutOfOffice;
 if(root.document){if(root.document.readyState==='loading')root.document.addEventListener('DOMContentLoaded',()=>install(root.document));else install(root.document);}
 })(globalThis);

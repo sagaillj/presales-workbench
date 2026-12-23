@@ -61,6 +61,11 @@
 </dialog>
 <dialog id="manager-settings" class="manager-settings" aria-labelledby="manager-settings-title">
   <header><h2 id="manager-settings-title">Settings</h2><button type="button" class="manager-settings-close" aria-label="Close Settings">×</button></header>
+  <div class="manager-settings-tabs" role="tablist" aria-label="Settings sections">
+    <button type="button" id="manager-tab-general" role="tab" aria-selected="true" aria-controls="manager-settings-general">General</button>
+    <button type="button" id="manager-tab-out-of-office" role="tab" aria-selected="false" aria-controls="manager-settings-out-of-office" tabindex="-1">Out of office</button>
+  </div>
+  <section id="manager-settings-general" role="tabpanel" aria-labelledby="manager-tab-general">
   <label for="manager-appearance">Manager view appearance</label>
   <select id="manager-appearance">
     <option value="inherit">Use Workbench theme</option>
@@ -69,6 +74,8 @@
   </select>
   <a href="/?mode=personal&amp;settings=1">Open all Workbench settings ↗</a>
   <a href="/?mode=personal&amp;settings=1&amp;diagnostics=1">Diagnostics ↗</a>
+  </section>
+  <section id="manager-settings-out-of-office" data-settings-panel="out-of-office" role="tabpanel" aria-labelledby="manager-tab-out-of-office" hidden></section>
 </dialog>
 </body>
 </html>

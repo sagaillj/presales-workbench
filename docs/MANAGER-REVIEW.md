@@ -209,3 +209,7 @@ For the running record, weekly work ownership, and source packet, see
 [Contributor profiles](CONTRIBUTOR-PROFILES.md).
 
 The optional [team patterns pilot](TEAM-PATTERNS.md) uses only current authorized evidence in the existing daily review. Follow the [pilot controls](SIGNAL-PILOT.md) first.
+
+## Profile and pipeline visuals
+
+Follow [Profile and pipeline setup](PROFILE-VISUALS.md) during this approved workflow. Verify rendered headshots, assigned deals and logos, and current Hex coverage. Retry only missing or changed evidence within current scope.

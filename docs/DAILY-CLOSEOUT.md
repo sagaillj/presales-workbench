@@ -261,3 +261,7 @@ is unfinished, save the exact owning stage in the run with
 action. Surface it as required work unfinished. A scheduled call without
 attendance or held-call evidence stays in verification. Missing optional Slack
 history remains a source note.
+
+## Profile and pipeline visuals
+
+Follow [Profile and pipeline setup](PROFILE-VISUALS.md) during this approved workflow. Verify rendered headshots, assigned deals and logos, and current Hex coverage. Retry only missing or changed evidence within current scope.
